@@ -1,0 +1,60 @@
+# PanotpiCore — Implementation Plan
+
+**Goal:** Enterprise Architecture Management (EAM) platform (Ardoq / LeanIX style) implementing the **Schwarz Architecture Runtime Model (ARM)**, designed for **10,000 users**, with **built-in versioning**, **lean local auth swappable to Company IdP (OIDC/SIAM)**, and **native MCP server support**.
+
+---
+
+## Documentation & Governance
+
+- [ARCHITECTURE.MD](./ARCHITECTURE.MD) — System architecture overview linking to all ADRs and Specs.
+- [CHANGELOG.MD](./CHANGELOG.MD) — Versioned release history (Keep a Changelog + SemVer).
+- `/adr/` — Architecture Decision Records (`0001`–`0005`).
+- `/spec/` — Numbered functional & technical specifications (`0001`–`0016`, indexed in [ARCHITECTURE.MD](./ARCHITECTURE.MD)).
+- [AGENTS.md](./AGENTS.md) — Exact build, lint, test, and migration commands.
+
+---
+
+## Phase 1 — Foundation, Governance & Scaffolding
+- [x] Create `PLAN.MD`, `ARCHITECTURE.MD`, `CHANGELOG.MD`, `/adr/0001..0005`, and `/spec/0001-arm-diagram-auto-generation.md`
+- [x] Scaffold `backend/` using `github.com/SchwarzIT/go-template` (`Makefile`, `golangci-lint`, `log/slog`, `automaxprocs`, `distroless` Dockerfile)
+- [x] Scaffold `frontend/` aligned with `vue-blueprint.schwarz` (Vue 3 + TypeScript strict + Vite + Pinia + Vue Router + SCSS + `sit-onyx` + `vue-i18n` + `@vue-flow/core`)
+- [x] Add `deploy/docker-compose.yml` (PostgreSQL 16 + backend + frontend) and `/api/v1/health` + `/ready` endpoints
+- [x] Update `AGENTS.md` with verified commands
+
+---
+
+## Phase 2 — Meta-Model, Versioning Schema & Lean Auth
+- [x] Versioned DB migrations (`0001_init`): `meta_types`, `meta_relation_types`, `components`, `relations`, append-only `component_versions` & `relation_versions`, `diagrams`, and `tsvector` GIN full-text search
+- [x] Seed Schwarz ARM + EAM canonical meta-model types and relation types
+- [x] Auth abstraction (`internal/auth`): `Authenticator` interface, `Principal`, Phase 1 `LocalAuthenticator` (JWT + bcrypt + dev admin seed), and RBAC (`Viewer`, `Contributor`, `Architect`, `Admin`)
+- [x] Frontend `useAuthStore` + `AuthProvider` (`local` vs `oidc`) with Onyx login view
+- [x] Core REST API (`/api/v1`): CRUD, pagination, filtering, `If-Match` optimistic locking, and version history endpoints
+- [x] Core Onyx UI: `OnyxAppLayout`, `OnyxNavBar`, `OnyxTable` inventory with search/filter/create, and `OnyxPageLayout` + `OnyxTabs` Fact Sheet detail & version history view
+
+---
+
+## Phase 3 — Visual ARM Diagrams, Auto-Generation & Capability Maps
+- [x] Implement `/spec/0001-arm-diagram-auto-generation.md`:
+  - `GET /api/v1/arm/diagrams/generate` (`scope=product|domain`, enforcing ARM Platform rules)
+  - Vue Flow + `elkjs` deterministic auto-layout (compound Domain/Team/Platform containers, cross-domain edges)
+  - Live vs. Pinned diagram persistence with coordinate merging and diff notices
+  - SVG export stamped with timestamp & PanotpiCore deep-link
+- [x] Hierarchical Capability Map (`CapabilityMapView.vue` + heatmap overlay + `/api/v1/capabilities/map`)
+- [x] N-hop upstream/downstream impact analysis (`/api/v1/arm/impact/{id}` + Impact tab in Fact Sheet detail)
+
+---
+
+## Phase 4 — Native MCP Server, Company IdP & 10k-User Scale
+- [x] Native MCP Server (`/mcp`, documented in `docs/mcp.md`) sharing `Authenticator` + RBAC:
+  - Resources: `eam://metamodel`, `eam://capabilities/map`, `eam://components/{id}`, `eam://arm/product/{id}`, `eam://arm/domain/{id}`
+  - Tools: `search_components`, `get_arm_context`, `generate_arm_diagram`, `query_capability_heatmap`, `get_impact_analysis`, `get_component_history`, `upsert_component`, `create_relation`
+- [ ] Company IdP (`OIDCAuthenticator` with JWKS cache + group-to-role mapping) and frontend `oidc` mode
+- [x] 10,000-user hardening (`SPEC-0013`): Migration `0011` (`pg_trgm`, closure table, keyset indexes, `async_jobs`), Cursor/Infinite Scroll, Redis/Memory cache (`internal/cache`), `gzip` + Prometheus `/metrics`, async export jobs, K8s manifests (`deploy/k8s/panopticore.yaml`), and `k6` load test suite (`deploy/loadtest/k6-10k-users.js`)
+
+---
+
+## Phase 5 — Quality, Security & Test Coverage Hardening (`SPEC-0015`)
+- [x] **Security Hardening (`t-qa-01`):** Production secret enforcement (`APP_ENV=production`), `http.MaxBytesReader` (2 MB JSON cap), strict per-IP rate limit on `/api/v1/auth/login` & `/refresh`, CSV formula injection protection (`sanitizeCSVCell`), and HTTP security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`).
+- [x] **Code Modularization & Bundle Splitting (`t-qa-02`):** Lazy route imports in `router/index.ts` and Vite `manualChunks` (`vendor-elk`, `vendor-vue-flow`, `vendor-onyx`, `vendor-vue`) reducing initial entry bundle from `2,306 KB` to **`57.9 KB`** (`18.0 KB` gzip).
+- [x] **Backend Test Coverage & Postgres Integration Suite (`t-qa-03`):** Direct unit tests for `internal/auth` (`81.5%`) and `internal/store` (`64.8%`), expanded `internal/mcp` tests (`50.3%`), and `//go:build integration` test suite (`postgres_integration_test.go`) verified against PostgreSQL 16 (`internal/...` total statement coverage raised from `45.1%` to **`65.2%`**).
+- [x] **Frontend Unit Tests (`t-qa-04`):** Vitest suites for `relationLabels.spec.ts`, `csvSanitize.spec.ts`, `auth.spec.ts`, and `preferences.spec.ts` (`11/11` tests across 4 files).

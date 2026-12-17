@@ -1,0 +1,656 @@
+<script setup lang="ts">
+import { OnyxButton, OnyxCard, OnyxInput, OnyxTag } from "sit-onyx";
+import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { useRoute, useRouter } from "vue-router";
+import {
+  apiClient,
+  type AdvancedFilterDTO,
+  type AttributeDefinitionDTO,
+  type ElementTypeDTO,
+  type FilterRuleDTO,
+  type MetaType,
+  type SavedFilterDTO,
+} from "@/api/client";
+import { useAuthStore } from "@/stores/auth";
+
+const props = defineProps<{
+  scope: "inventory" | "capabilities";
+  metaTypes: MetaType[];
+  elementTypes: ElementTypeDTO[];
+  attributeDefs: AttributeDefinitionDTO[];
+  modelValue: AdvancedFilterDTO;
+}>();
+
+const emit = defineEmits<{
+  "update:modelValue": [value: AdvancedFilterDTO];
+  apply: [];
+}>();
+
+const { t } = useI18n();
+const authStore = useAuthStore();
+const route = useRoute();
+const router = useRouter();
+
+const expanded = ref(false);
+const savedFilters = ref<SavedFilterDTO[]>([]);
+const selectedPresetId = ref("");
+const showSaveForm = ref(false);
+const saveName = ref("");
+const saveShared = ref(false);
+const statusMessage = ref("");
+
+interface FieldDescriptor {
+  id: string;
+  label: string;
+  group: "fixed" | "attribute" | "bom";
+  kind: "select" | "text" | "number" | "date" | "checkbox" | "tags" | "bom_package";
+  options?: { value: string; label: string }[];
+}
+
+const allFields = computed<FieldDescriptor[]>(() => {
+  const fixed: FieldDescriptor[] = [
+    {
+      id: "type",
+      label: t("inventory.colType"),
+      group: "fixed",
+      kind: "select",
+      options: props.metaTypes.map((mt) => ({ value: mt.key, label: mt.label })),
+    },
+    {
+      id: "element_type_id",
+      label: t("admin.tabElementTypes"),
+      group: "fixed",
+      kind: "select",
+      options: props.elementTypes.map((et) => ({
+        value: et.id,
+        label: `${et.meta_type_key} → ${et.label}`,
+      })),
+    },
+    {
+      id: "lifecycle_phase",
+      label: t("inventory.colLifecycle"),
+      group: "fixed",
+      kind: "select",
+      options: ["Plan", "PhaseIn", "Active", "PhaseOut", "EndOfLife"].map((p) => ({
+        value: p,
+        label: p,
+      })),
+    },
+    { id: "name", label: t("inventory.colName"), group: "fixed", kind: "text" },
+    { id: "description", label: t("inventory.colDescription"), group: "fixed", kind: "text" },
+    { id: "tags", label: "Tags", group: "fixed", kind: "tags" },
+  ];
+
+  const custom: FieldDescriptor[] = props.attributeDefs.map((def) => {
+    let kind: FieldDescriptor["kind"] = "text";
+    if (def.field_type === "select" || def.field_type === "radio") kind = "select";
+    else if (def.field_type === "multiselect") kind = "tags";
+    else if (def.field_type === "checkbox") kind = "checkbox";
+    else if (def.field_type === "number") kind = "number";
+    else if (def.field_type === "date") kind = "date";
+
+    return {
+      id: `attr:${def.key}`,
+      label: def.label,
+      group: "attribute",
+      kind,
+      options: def.options.map((o) => ({ value: o.value, label: o.label })),
+    };
+  });
+
+  const bom: FieldDescriptor[] = [
+    { id: "bom:package", label: t("bom.filterPackageVersion"), group: "bom", kind: "bom_package" },
+    { id: "bom:name", label: t("bom.filterName"), group: "bom", kind: "text" },
+    { id: "bom:vendor", label: t("bom.filterVendor"), group: "bom", kind: "text" },
+    { id: "bom:license", label: t("bom.filterLicense"), group: "bom", kind: "text" },
+  ];
+
+  return [...fixed, ...custom, ...bom];
+});
+
+function fieldById(id: string): FieldDescriptor | undefined {
+  return allFields.value.find((f) => f.id === id);
+}
+
+function operatorsForField(fieldId: string): { value: string; label: string }[] {
+  const f = fieldById(fieldId);
+  const kind = f?.kind ?? "text";
+  if (kind === "bom_package") {
+    return [{ value: "eq", label: t("bom.usesPackage") }];
+  }
+  if (kind === "checkbox") {
+    return [{ value: "eq", label: "=" }];
+  }
+  if (kind === "select") {
+    return [
+      { value: "eq", label: "=" },
+      { value: "neq", label: "≠" },
+      { value: "in", label: "∈ (in)" },
+      { value: "not_in", label: "∉ (not in)" },
+      { value: "is_empty", label: t("filters.opEmpty") },
+      { value: "is_not_empty", label: t("filters.opNotEmpty") },
+    ];
+  }
+  if (kind === "number" || kind === "date") {
+    return [
+      { value: "eq", label: "=" },
+      { value: "neq", label: "≠" },
+      { value: "gt", label: ">" },
+      { value: "gte", label: "≥" },
+      { value: "lt", label: "<" },
+      { value: "lte", label: "≤" },
+      { value: "is_empty", label: t("filters.opEmpty") },
+      { value: "is_not_empty", label: t("filters.opNotEmpty") },
+    ];
+  }
+  return [
+    { value: "contains", label: t("filters.opContains") },
+    { value: "not_contains", label: t("filters.opNotContains") },
+    { value: "eq", label: "=" },
+    { value: "neq", label: "≠" },
+    { value: "is_empty", label: t("filters.opEmpty") },
+    { value: "is_not_empty", label: t("filters.opNotEmpty") },
+  ];
+}
+
+function syncToUrl(next: AdvancedFilterDTO) {
+  const query = { ...route.query };
+  if (next.rules.length > 0) {
+    try {
+      query.filter = btoa(unescape(encodeURIComponent(JSON.stringify(next))));
+    } catch {
+      // ignore encoding error
+    }
+  } else {
+    delete query.filter;
+  }
+  void router.replace({ query });
+}
+
+function emitFilter(next: AdvancedFilterDTO, triggerApply = true) {
+  emit("update:modelValue", next);
+  syncToUrl(next);
+  if (triggerApply) emit("apply");
+}
+
+function setCombinator(comb: "AND" | "OR") {
+  emitFilter({ combinator: comb, rules: [...props.modelValue.rules] });
+}
+
+function addRule() {
+  expanded.value = true;
+  const defaultField = props.attributeDefs[0] ? `attr:${props.attributeDefs[0].key}` : "type";
+  const defaultOp = operatorsForField(defaultField)[0]?.value ?? "eq";
+  const f = fieldById(defaultField);
+  const defaultVal =
+    f?.kind === "checkbox" ? true : f?.options?.[0]?.value ?? "";
+  emitFilter(
+    {
+      combinator: props.modelValue.combinator,
+      rules: [...props.modelValue.rules, { field: defaultField, operator: defaultOp, value: defaultVal }],
+    },
+    false,
+  );
+}
+
+function updateRule(idx: number, patch: Partial<FilterRuleDTO>) {
+  const rules = props.modelValue.rules.map((r, i) => {
+    if (i !== idx) return r;
+    const updated = { ...r, ...patch };
+    if (patch.field) {
+      const ops = operatorsForField(patch.field);
+      updated.operator = ops[0]?.value ?? "eq";
+      const f = fieldById(patch.field);
+      updated.value =
+        f?.kind === "bom_package"
+          ? { name: "", version_op: "eq", version: "", vendor: "" }
+          : f?.kind === "checkbox"
+            ? true
+            : f?.options?.[0]?.value ?? "";
+    }
+    return updated;
+  });
+  emitFilter({ combinator: props.modelValue.combinator, rules }, false);
+}
+
+function removeRule(idx: number) {
+  const rules = props.modelValue.rules.filter((_, i) => i !== idx);
+  emitFilter({ combinator: props.modelValue.combinator, rules }, true);
+}
+
+function clearAll() {
+  selectedPresetId.value = "";
+  emitFilter({ combinator: "AND", rules: [] }, true);
+}
+
+function bomPackageObj(val: unknown): { name: string; version_op: string; version: string; vendor: string } {
+  const obj = (typeof val === "object" && val !== null ? val : {}) as Record<string, unknown>;
+  return {
+    name: String(obj.name ?? ""),
+    version_op: String(obj.version_op ?? "eq"),
+    version: String(obj.version ?? ""),
+    vendor: String(obj.vendor ?? ""),
+  };
+}
+
+function updateBomPackage(idx: number, patch: Partial<{ name: string; version_op: string; version: string; vendor: string }>) {
+  const current = bomPackageObj(props.modelValue.rules[idx]?.value);
+  updateRule(idx, { value: { ...current, ...patch } });
+}
+
+function chipLabel(rule: FilterRuleDTO): string {
+  if (rule.field === "bom:package") {
+    const pkg = bomPackageObj(rule.value);
+    const parts = [pkg.name || "*"];
+    if (pkg.version) parts.push(`${pkg.version_op} ${pkg.version}`);
+    if (pkg.vendor) parts.push(`(${pkg.vendor})`);
+    return `BOM: ${parts.join(" ")}`;
+  }
+  const f = fieldById(rule.field);
+  const name = f?.label ?? rule.field;
+  if (rule.operator === "is_empty") return `${name} ${t("filters.opEmpty")}`;
+  if (rule.operator === "is_not_empty") return `${name} ${t("filters.opNotEmpty")}`;
+  const val = Array.isArray(rule.value) ? rule.value.join(", ") : String(rule.value ?? "");
+  return `${name} ${rule.operator} ${val}`;
+}
+
+async function loadSavedFilters() {
+  if (!authStore.accessToken) return;
+  try {
+    const res = await apiClient.listSavedFilters(authStore.accessToken, props.scope);
+    savedFilters.value = res.items;
+  } catch {
+    // non-fatal
+  }
+}
+
+function applyPreset() {
+  const found = savedFilters.value.find((f) => f.id === selectedPresetId.value);
+  if (!found) return;
+  emitFilter(found.filter, true);
+}
+
+async function handleSavePreset() {
+  if (!authStore.accessToken || !saveName.value.trim()) return;
+  try {
+    const saved = await apiClient.saveFilter(authStore.accessToken, {
+      name: saveName.value.trim(),
+      scope: props.scope,
+      is_shared: saveShared.value,
+      filter: props.modelValue,
+    });
+    saveName.value = "";
+    saveShared.value = false;
+    showSaveForm.value = false;
+    selectedPresetId.value = saved.id;
+    statusMessage.value = t("filters.savedNotice");
+    await loadSavedFilters();
+  } catch {
+    // ignore
+  }
+}
+
+async function handleDeletePreset() {
+  if (!authStore.accessToken || !selectedPresetId.value) return;
+  try {
+    await apiClient.deleteSavedFilter(authStore.accessToken, selectedPresetId.value);
+    selectedPresetId.value = "";
+    await loadSavedFilters();
+  } catch {
+    // ignore
+  }
+}
+
+onMounted(() => {
+  // Restore filter from URL ?filter=... if present
+  const raw = route.query.filter;
+  if (typeof raw === "string" && raw) {
+    try {
+      const parsed = JSON.parse(decodeURIComponent(escape(atob(raw)))) as AdvancedFilterDTO;
+      if (parsed && Array.isArray(parsed.rules)) {
+        emit("update:modelValue", {
+          combinator: parsed.combinator === "OR" ? "OR" : "AND",
+          rules: parsed.rules,
+        });
+        emit("apply");
+      }
+    } catch {
+      // ignore invalid url param
+    }
+  }
+  void loadSavedFilters();
+});
+</script>
+
+<template>
+  <div class="adv-filter">
+    <!-- Top bar: toggle builder, saved presets, active chips -->
+    <div class="adv-filter__bar">
+      <OnyxButton
+        :label="expanded ? t('filters.hideBuilder') : t('filters.showBuilder', { count: modelValue.rules.length })"
+        mode="outline"
+        density="compact"
+        @click="expanded = !expanded"
+      />
+      <OnyxButton :label="t('filters.addRule')" mode="outline" density="compact" @click="addRule" />
+
+      <select
+        v-if="savedFilters.length > 0"
+        v-model="selectedPresetId"
+        class="adv-filter__select adv-filter__select--sm"
+        @change="applyPreset"
+      >
+        <option value="">{{ t("filters.savedPresets") }}</option>
+        <option v-for="sf in savedFilters" :key="sf.id" :value="sf.id">
+          {{ sf.name }}{{ sf.is_shared ? " (Team)" : "" }}
+        </option>
+      </select>
+
+      <OnyxButton
+        v-if="selectedPresetId"
+        :label="t('admin.delete')"
+        color="danger"
+        mode="plain"
+        density="compact"
+        @click="handleDeletePreset"
+      />
+
+      <OnyxButton
+        v-if="modelValue.rules.length > 0"
+        :label="t('filters.savePreset')"
+        mode="plain"
+        density="compact"
+        @click="showSaveForm = !showSaveForm"
+      />
+      <OnyxButton
+        v-if="modelValue.rules.length > 0"
+        :label="t('filters.resetAll')"
+        mode="plain"
+        color="danger"
+        density="compact"
+        @click="clearAll"
+      />
+    </div>
+
+    <!-- Active Filter Chips -->
+    <div v-if="modelValue.rules.length > 0" class="adv-filter__chips">
+      <OnyxTag :label="modelValue.combinator" color="primary" density="compact" />
+      <span
+        v-for="(rule, idx) in modelValue.rules"
+        :key="idx"
+        class="adv-filter__chip"
+        @click="removeRule(idx)"
+      >
+        <OnyxTag :label="`${chipLabel(rule)} ×`" color="info" density="compact" />
+      </span>
+    </div>
+
+    <!-- Save Preset Inline Form -->
+    <OnyxCard v-if="showSaveForm" class="adv-filter__save">
+      <form class="adv-filter__save-form" @submit.prevent="handleSavePreset">
+        <OnyxInput v-model="saveName" :label="t('filters.presetName')" required />
+        <label class="adv-filter__check">
+          <input v-model="saveShared" type="checkbox" />
+          <span>{{ t("filters.shareWithTeam") }}</span>
+        </label>
+        <OnyxButton :label="t('admin.save')" type="submit" density="compact" />
+      </form>
+    </OnyxCard>
+
+    <p v-if="statusMessage" class="adv-filter__status">{{ statusMessage }}</p>
+
+    <!-- Visual Rule Builder -->
+    <OnyxCard v-if="expanded" class="adv-filter__builder">
+      <div class="adv-filter__comb">
+        <span>{{ t("filters.combinatorLabel") }}:</span>
+        <select
+          :value="modelValue.combinator"
+          class="adv-filter__select adv-filter__select--sm"
+          @change="setCombinator(($event.target as HTMLSelectElement).value as 'AND' | 'OR')"
+        >
+          <option value="AND">AND ({{ t("filters.matchAll") }})</option>
+          <option value="OR">OR ({{ t("filters.matchAny") }})</option>
+        </select>
+      </div>
+
+      <div v-for="(rule, idx) in modelValue.rules" :key="idx" class="adv-filter__rule">
+        <!-- Field selector -->
+        <select
+          :value="rule.field"
+          class="adv-filter__select"
+          @change="updateRule(idx, { field: ($event.target as HTMLSelectElement).value })"
+        >
+          <optgroup :label="t('filters.fixedFields')">
+            <option v-for="f in allFields.filter((x) => x.group === 'fixed')" :key="f.id" :value="f.id">
+              {{ f.label }}
+            </option>
+          </optgroup>
+          <optgroup :label="t('filters.customAttributes')">
+            <option v-for="f in allFields.filter((x) => x.group === 'attribute')" :key="f.id" :value="f.id">
+              {{ f.label }}
+            </option>
+          </optgroup>
+          <optgroup :label="t('bom.tabTitle')">
+            <option v-for="f in allFields.filter((x) => x.group === 'bom')" :key="f.id" :value="f.id">
+              {{ f.label }}
+            </option>
+          </optgroup>
+        </select>
+
+        <!-- Operator selector -->
+        <select
+          :value="rule.operator"
+          class="adv-filter__select"
+          @change="updateRule(idx, { operator: ($event.target as HTMLSelectElement).value })"
+        >
+          <option v-for="op in operatorsForField(rule.field)" :key="op.value" :value="op.value">
+            {{ op.label }}
+          </option>
+        </select>
+
+        <!-- Value control -->
+        <template v-if="rule.operator !== 'is_empty' && rule.operator !== 'is_not_empty'">
+          <!-- Correlated BOM Package + SemVer Version -->
+          <div v-if="fieldById(rule.field)?.kind === 'bom_package'" class="adv-filter__bom-inputs">
+            <input
+              type="text"
+              :value="bomPackageObj(rule.value).name"
+              :placeholder="t('bom.colName')"
+              class="adv-filter__select"
+              @input="updateBomPackage(idx, { name: ($event.target as HTMLInputElement).value })"
+            />
+            <select
+              :value="bomPackageObj(rule.value).version_op"
+              class="adv-filter__select"
+              @change="updateBomPackage(idx, { version_op: ($event.target as HTMLSelectElement).value })"
+            >
+              <option value="eq">=</option>
+              <option value="neq">≠</option>
+              <option value="prefix">Prefix</option>
+              <option value="lt">&lt;</option>
+              <option value="lte">≤</option>
+              <option value="gt">&gt;</option>
+              <option value="gte">≥</option>
+            </select>
+            <input
+              type="text"
+              :value="bomPackageObj(rule.value).version"
+              placeholder="1.5.19"
+              class="adv-filter__select"
+              @input="updateBomPackage(idx, { version: ($event.target as HTMLInputElement).value })"
+            />
+            <input
+              type="text"
+              :value="bomPackageObj(rule.value).vendor"
+              :placeholder="t('bom.colVendor')"
+              class="adv-filter__select"
+              @input="updateBomPackage(idx, { vendor: ($event.target as HTMLInputElement).value })"
+            />
+          </div>
+
+          <!-- Checkbox boolean -->
+          <select
+            v-else-if="fieldById(rule.field)?.kind === 'checkbox'"
+            :value="String(Boolean(rule.value))"
+            class="adv-filter__select"
+            @change="updateRule(idx, { value: ($event.target as HTMLSelectElement).value === 'true' })"
+          >
+            <option value="true">True / Ja</option>
+            <option value="false">False / Nein</option>
+          </select>
+
+          <!-- Select single -->
+          <select
+            v-else-if="
+              fieldById(rule.field)?.kind === 'select' &&
+              rule.operator !== 'in' &&
+              rule.operator !== 'not_in'
+            "
+            :value="String(rule.value ?? '')"
+            class="adv-filter__select"
+            @change="updateRule(idx, { value: ($event.target as HTMLSelectElement).value })"
+          >
+            <option value="">—</option>
+            <option v-for="opt in fieldById(rule.field)?.options ?? []" :key="opt.value" :value="opt.value">
+              {{ opt.label }}
+            </option>
+          </select>
+
+          <!-- Multi-value (in / not_in) -->
+          <input
+            v-else-if="rule.operator === 'in' || rule.operator === 'not_in'"
+            type="text"
+            :value="Array.isArray(rule.value) ? rule.value.join(', ') : String(rule.value ?? '')"
+            placeholder="Cloud, SaaS"
+            class="adv-filter__select"
+            @input="
+              updateRule(idx, {
+                value: ($event.target as HTMLInputElement).value
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              })
+            "
+          />
+
+          <!-- Number / Date / Text -->
+          <input
+            v-else
+            :type="
+              fieldById(rule.field)?.kind === 'number'
+                ? 'number'
+                : fieldById(rule.field)?.kind === 'date'
+                  ? 'date'
+                  : 'text'
+            "
+            :value="String(rule.value ?? '')"
+            class="adv-filter__select"
+            @input="updateRule(idx, { value: ($event.target as HTMLInputElement).value })"
+          />
+        </template>
+
+        <OnyxButton
+          :label="t('admin.delete')"
+          color="danger"
+          mode="outline"
+          density="compact"
+          @click="removeRule(idx)"
+        />
+      </div>
+
+      <div class="adv-filter__footer">
+        <OnyxButton :label="t('filters.addRule')" mode="outline" density="compact" @click="addRule" />
+        <OnyxButton :label="t('filters.applyAction')" density="compact" @click="emit('apply')" />
+      </div>
+    </OnyxCard>
+  </div>
+</template>
+
+<style scoped lang="scss">
+.adv-filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--onyx-spacing-xs);
+
+  &__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--onyx-spacing-xs);
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--onyx-spacing-2xs);
+  }
+
+  &__chip {
+    cursor: pointer;
+  }
+
+  &__comb {
+    display: flex;
+    align-items: center;
+    gap: var(--onyx-spacing-sm);
+    margin-bottom: var(--onyx-spacing-sm);
+    font-size: 0.875rem;
+  }
+
+  &__rule {
+    display: grid;
+    grid-template-columns: minmax(11rem, 1fr) minmax(8rem, 0.7fr) minmax(11rem, 1.5fr) auto;
+    gap: var(--onyx-spacing-sm);
+    align-items: center;
+    margin-bottom: var(--onyx-spacing-xs);
+  }
+
+  &__bom-inputs {
+    display: grid;
+    grid-template-columns: 1.2fr 0.6fr 0.9fr 1fr;
+    gap: var(--onyx-spacing-2xs);
+  }
+
+  &__footer {
+    display: flex;
+    gap: var(--onyx-spacing-xs);
+    margin-top: var(--onyx-spacing-sm);
+  }
+
+  &__save-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--onyx-spacing-md);
+  }
+
+  &__check {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--onyx-spacing-2xs);
+    font-size: 0.875rem;
+    height: 2.5rem;
+  }
+
+  &__select {
+    height: 2.25rem;
+    padding: 0 var(--onyx-spacing-sm);
+    border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
+    border-radius: var(--onyx-radius-sm);
+    background: var(--onyx-color-base-background-blank);
+    color: var(--onyx-color-text-icons-neutral-intense);
+
+    &--sm {
+      height: 2rem;
+    }
+  }
+
+  &__status {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--onyx-color-text-icons-success-intense);
+  }
+}
+</style>

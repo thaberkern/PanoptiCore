@@ -1,0 +1,93 @@
+# Aufgaben
+
+## Hierarchische Capability Maps, Custom Attributes & Element-Typen (Specs)
+
+- [x] Migration 0002: capability_levels, Product, SoftwareComponent, attribute_definitions & attribute_assignments @status("Erledigt") #backend #metamodel #capability-map #custom-attributes !high <!-- id: t-cap-01 -->
+  Implementiert gemäß spec/0002-hierarchical-capability-maps.md & spec/0003-custom-attributes.md inkl. strikter N-1-Hierarchie und Backend-Validierung.
+- [x] Admin-Interface für Capability-Levels & Custom Attributes (/admin) @status("Erledigt") #frontend #admin #capability-map #custom-attributes !high <!-- id: t-cap-02 -->
+  CRUD-APIs (/api/v1/admin/capability-levels & /api/v1/admin/attributes) und Onyx-Admin-View mit Zuordnungsmatrix & is_required.
+- [x] Dynamischer Attribut-Renderer in Fact-Sheet-Formularen @status("Erledigt") #frontend #onyx #custom-attributes !high <!-- id: t-attr-01 -->
+  DynamicAttributesForm in InventoryView & ComponentDetailView eingebunden.
+- [x] Dynamische Rollup- & Heatmap-Engine (/api/v1/capabilities/analytics) @status("Erledigt") #backend #analytics #capability-map !high <!-- id: t-cap-03 -->
+  Rekursive Aggregation inkl. hosting_model-Auswertung (Application-Attribut + RUNS_ON-Fallback) und beliebiger Custom Attributes.
+- [x] Capability Map Ansichten: Hierarchische Liste, Nested Box Map, Treemap Heatmap & Vue Flow Graph @status("Erledigt") #frontend #onyx #vue-flow #capability-map !high <!-- id: t-cap-04 -->
+  Alle 4 Ansichten inkl. Breadcrumb-Drilldown und dynamischer Heatmap-Dimension umgesetzt.
+- [x] Migration 0003 & Implementierung: Element-Typen (Pflichtfeld) & Attribut-Sets @status("Erledigt") #backend #frontend #metamodel #admin !high <!-- id: t-etype-01 -->
+  Frei definierbare Element-Typen je Ebene (Capability, Product, Application, SoftwareComponent, MicroComponent) als Pflichtfeld, wiederverwendbare Attribut-Sets an Basis-/Subtypen, Live-Formularwechsel und Admin-Tabs gemäß spec/0004-element-types-and-attribute-sets.md.
+- [x] Fact-Sheet-Subscriptions & Owner-Cockpit ("Meine Capabilities") @status("Erledigt") #backend #frontend #governance #capability-map !medium <!-- id: t-cap-05 -->
+  Generische subscriptions-Tabelle (Responsible, Accountable, Observer) für Fact Sheets und Capability-Levels sowie Filter "Meine Capabilities" inkl. Frage-Presets (Cloud-Readiness, EoL-Risiko, Sourcing, Redundanz).
+- [x] Einfache Relations-Zuordnung an Entitäten (UI + strikte Backend-Validierung) @status("Erledigt") #backend #frontend #onyx #relations !high <!-- id: t-rel-01 -->
+  Umsetzung gemäß spec/0005-entity-relation-assignment-ui.md: bidirektionale Smart-Labels (DE/EN), gefilterter Ziel-Picker, Inline Quick-Create fehlender Ziel-Entitäten, aufklappbare Gültigkeits-/Metadatenfelder, Entfernen-Button sowie strikte Meta-Modell-Typprüfung & Duplikatschutz im Backend.
+- [x] Linke Seitenleisten-Navigation mit zweifarbigen Icons & Versionsanzeige @status("Erledigt") #frontend #onyx #ui !medium <!-- id: t-nav-01 -->
+  Umsetzung gemäß spec/0006-left-sidebar-navigation.md: OnyxAppLayout navBarAlignment="left", OnyxNavBar orientation="vertical", zweifarbige Duotone-Icons je Menüeintrag und dynamische Versionsanzeige aus package.json.
+- [x] Advanced Inventory Filters (AND/OR Rule Builder, Saved Views, URL-Sharing & MCP) @status("Erledigt") #backend #frontend #mcp #filter !high <!-- id: t-flt-01 -->
+  Umsetzung gemäß spec/0007-advanced-inventory-filters.md: Migration 0005 (saved_filters), POST /api/v1/components/query + Capability-Analytics-Filterung, MCP-Tool query_components, wiederverwendbare <AdvancedFilterBar> (Chips, Visual Rule Builder, URL-Sync, gespeicherte Filter) in InventoryView & CapabilityMapView.
+- [x] Automatischer Login-Redirect & Silent Token Refresh bei abgelaufener Session @status("Erledigt") #frontend #auth !high <!-- id: t-auth-01 -->
+  Umsetzung gemäß spec/0008-authentication-and-session-handling.md: Zentraler 401-Interceptor mit Single-Flight Silent Refresh, automatischer Weiterleitung auf /login?reason=session_expired&redirect=..., proaktiver JWT-exp-Prüfung im Router-Guard und Rückkehr zur ursprünglichen Seite nach erneutem Login.
+- [x] Inventory Liste & Hierarchie-Baum, serverseitige Sortierung, Paging (>30k) & konfigurierbare Spalten (SPEC-0011) @status("Erledigt") #backend #frontend #onyx #inventory !high <!-- id: t-inv-01 -->
+  Umsetzung gemäß spec/0011-inventory-list-tree-and-columns.md: Icon-Umschalter Liste/Tree oben rechts, serverseitige Sortierung nach allen Spalten, Paging & Lazy-Tree-Loading, Migration 0008 (inventory_column_configs) mit Admin-Standard & individueller User-Konfiguration.
+- [x] Component Bill of Materials (SBOM), CycloneDX/SPDX Import & Cross-Inventory SemVer-Filter (SPEC-0012) @status("Erledigt") #backend #frontend #mcp #sbom !high <!-- id: t-bom-01 -->
+  Umsetzung gemäß spec/0012-component-bill-of-materials.md: Migration 0009 (component_bom_entries), CRUD & CycloneDX/SPDX-Importer (/api/v1/components/{id}/bom), korrelierter BOM-Filter (Name + SemVer-Range + Hersteller) mit Hierarchie-Rollup in Inventory & MCP sowie SBOM-Tab in ComponentDetailView.
+- [x] Admin CSV-Import-Wizard (4 Phasen: Upload, Spalten-Mapping, Werte-Mapping, Import — Start mit Capability Map, SPEC-0014) @status("Erledigt") #backend #frontend #admin #import !high <!-- id: t-csv-01 -->
+  Umsetzung gemäß spec/0014-admin-csv-import-wizard.md: Migration 0011 (csv_import_templates), CSV-Parser (Auto-Delimiter/BOM), Wide- & Parent-Ref-Hierarchie-Import, Distinct-Value-Mapping, Dry-Run-Validierung, Upsert/Skip-Strategie und 4-Phasen Onyx-Wizard im Admin-Bereich.
+- [x] Admin-UI Ergonomie: Verschiebbare Capability-Levels & Icon-Buttons für Aktionen (SPEC-0016) @status("Erledigt") #backend #frontend #admin #onyx !medium <!-- id: t-adm-01 -->
+  Umsetzung gemäß spec/0016-admin-ui-ergonomics-and-level-reordering.md: Atomarer Endpunkt PUT /api/v1/admin/capability-levels/reorder (Hoch/Runter + Drag & Drop) sowie einheitliche OnyxIconButton-Aktionen (iconEdit, iconTrash, iconArrowSmallUp/Down) in AdminView, InventoryColumnsEditor und AdminKpisManager.
+
+## Phase 4 — Nativer MCP-Server, Company IdP & 10k-User Scale
+
+- [x] Nativer MCP-Server im Go-Backend (/mcp) @status("Erledigt") #backend #mcp #phase4 !high <!-- id: t-p4-01 -->
+  Streamable HTTP / SSE MCP-Endpunkt unter /mcp mit geteiltem Authenticator & RBAC. Resources: eam://metamodel, eam://components/{id}, eam://arm/product/{id}, eam://arm/domain/{id}. Tools: search_components, get_arm_context, generate_arm_diagram, query_capability_heatmap, get_impact_analysis, get_component_history, upsert_component, create_relation.
+- [ ] Company IdP Integration (OIDC / SIAM) @status("Offen") #backend #frontend #auth #phase4 !high <!-- id: t-p4-02 -->
+  OIDCAuthenticator mit JWKS-Cache und Group-to-Role-Mapping (Viewer, Contributor, Architect, Admin) sowie Frontend OIDC-Redirect-Flow unter VITE_AUTH_PROVIDER=oidc.
+- [x] 10.000-User Hardening & >30k Artefakte Skalierung (SPEC-0013) @status("Erledigt") #backend #frontend #k8s #performance #phase4 !high <!-- id: t-p4-03 -->
+  Umsetzung gemäß spec/0013-high-performance-scaling-architecture.md: Migration 0010 (component_hierarchy_closure + pg_trgm/JSONB Indizes), SQL-Pushdown für Advanced/BOM-Filter, Keyset/Cursor-Pagination + Infinite Scroll, Cache-Layer (Memory/Redis), gzip + Prometheus /metrics, Frontend Code-Splitting, Async Bulk Jobs, K8s-Manifeste (HPA/PgBouncer/Redis) & k6-Lasttest-Suite (200 parallele VUs / 35k Artefakte).
+
+## Phase 5 — Qualität, Sicherheit & Testabdeckung (SPEC-0015)
+
+- [x] Security Hardening: Prod-Secret-Checks, MaxBytesReader, Login-Rate-Limit, Security-Header & CSV-Injection-Schutz (SPEC-0015) @status("Erledigt") #backend #frontend #security !high <!-- id: t-qa-01 -->
+  Erzwinge starke JWT_SECRET/ADMIN_PASSWORD unter APP_ENV=production, 2MB JSON-Body-Limit (http.MaxBytesReader), striktes Login-Rate-Limiting, CSV-Injection-Schutz (sanitizeCSVCell) und HTTP Security-Header (nosniff, DENY, Referrer-Policy, Permissions-Policy in Go & Nginx).
+- [x] Code-Modularisierung & Frontend Bundle-Splitting (SPEC-0015) @status("Erledigt") #backend #frontend #quality !medium <!-- id: t-qa-02 -->
+  Route-Level Code-Splitting (lazy dynamic imports in router/index.ts) & Vite manualChunks (vendor-elk, vendor-vue-flow, vendor-onyx, vendor-vue): Entry-Chunk von 2.306 KB auf 57,9 KB (18,0 KB gzip) reduziert.
+- [x] Backend-Testabdeckung ausbauen & PostgreSQL Integrationstests (SPEC-0015) @status("Erledigt") #backend #testing !high <!-- id: t-qa-03 -->
+  Direkte Unit-Tests für internal/auth (81,5%) und internal/store (64,8%), Ausbau von internal/mcp (50,3%) sowie //go:build integration Test-Suite (RunRepositoryContractSuite) gegen PostgreSQL 16 (Gesamtabdeckung internal/... von 45,1% auf 65,2% gesteigert).
+- [x] Frontend Unit-Tests erweitern (SPEC-0015) @status("Erledigt") #frontend #testing !medium <!-- id: t-qa-04 -->
+  Vitest-Tests für relationLabels (DE/EN Smart-Labels & Filterung), csvSanitize (CWE-1236 Formula-Injection-Schutz), JWT-Expiry/Auth & Preferences (11/11 Tests in 4 Test-Suites grün).
+
+## Generic Public REST API (v1)
+
+- [x] OpenAPI 3.1 Spezifikation befüllen & ausliefern (backend/api/openapi.v1.yml) @status("Erledigt") #backend #api #openapi !high <!-- id: t-api-01 -->
+  Vollständige Contract-First-Spezifikation aller /api/v1-Endpunkte, Schemas & Error-Codes in backend/api/openapi.v1.yml inkl. GET /api/v1/openapi.yaml (und optionalem /api/v1/docs) gemäß spec/0009-generic-public-rest-api.md.
+- [x] RFC 9457 Problem Details, X-Request-Id & einheitliche Pagination @status("Erledigt") #backend #api !high <!-- id: t-api-02 -->
+  Umstellung von writeError auf application/problem+json (inkl. code, request_id, errors[]), X-Request-Id-Middleware/slog-Tracing sowie einheitliche { items, total, limit, offset }-Pagination + ?sort= auf allen Listen-Endpunkten.
+- [x] Personal Access Tokens (PAT / M2M Auth) & Token-Management-API @status("Erledigt") #backend #auth #api !high <!-- id: t-api-03 -->
+  Migration api_tokens (SHA-256 token_hash, Präfix pc_pat_..., Scopes/Roles, expires_at, revoked_at), Integration in auth.Authenticator sowie GET/POST/DELETE /api/v1/auth/tokens.
+- [x] Partielle Updates (PATCH /components/{id}), Opt-In Expansion (?include=relations) & Bulk Upsert @status("Erledigt") #backend #api !high <!-- id: t-api-04 -->
+  JSON Merge Patch (RFC 7396) inkl. Key-Merge auf attributes, kanonische Einzelressource unter GET /components/{id} mit ?include=relations, Idempotency-Key-Support sowie POST /api/v1/components/bulk (atomic/partial).
+- [x] Edge-Middleware: Konfigurierbares CORS & Token-Bucket Rate Limiting @status("Erledigt") #backend #security #api !medium <!-- id: t-api-05 -->
+  CORS_ALLOWED_ORIGINS-Middleware sowie Rate-Limiter mit X-RateLimit-*-Headern und 429 + Retry-After gemäß spec/0009-generic-public-rest-api.md.
+
+## Data-Driven EAM KPIs & Target Management
+
+- [x] Migration 0007_kpis, KPI-Domänenmodell & Default-Seed-KPIs @status("Erledigt") #backend #kpi #metamodel !high <!-- id: t-kpi-01 -->
+  Tabellen kpi_definitions, kpi_targets & kpi_snapshots (Migration 0007), Repository-Implementierung in PostgresStore & MemoryStore sowie 8 Standard-EAM-KPIs (Cloud Readiness, EoL-Risiko, Ownership, Pflichtattribute, Data Freshness, Orphans, Capability Coverage) gemäß spec/0010-data-driven-eam-kpis.md.
+- [x] Deklarative KPI-Evaluation-Engine & strukturelle meta:-Filter-Prädikate @status("Erledigt") #backend #kpi #analytics !high <!-- id: t-kpi-02 -->
+  Erweiterung von filter_eval.go um meta:has_owner, meta:attributes_complete, meta:has_relation & meta:updated_within_days sowie Berechnungs-Engine für ratio_pct, count, number_agg, Scope-Auflösung (global/capability/domain/team), Ampel-Bewertung, gap_to_target & violating_components.
+- [x] Generische KPI REST API (/api/v1/kpis), OpenAPI 3.1 & MCP-Tools @status("Erledigt") #backend #api #mcp #kpi !high <!-- id: t-kpi-03 -->
+  Contract-first CRUD + PATCH + Targets + Live-Evaluation (/kpis/evaluate) + Snapshots (/kpis/snapshots) gemäß spec/0009-generic-public-rest-api.md in openapi.v1.yml sowie MCP-Tools evaluate_kpis & get_kpi_trend.
+- [x] Onyx KPI Scorecard im Dashboard & 1-Klick-Drilldown ins Inventory @status("Erledigt") #frontend #onyx #kpi !high <!-- id: t-kpi-04 -->
+  Dashboard-Scorecard mit Zielwert-Anzeige, Ampel-Badge, Trend-Delta, Scope-Umschalter und direktem Drilldown auf abweichende Komponenten in InventoryView.
+- [x] Admin-UI für KPIs & Zielwerte sowie Capability-Map KPI-Overlay @status("Erledigt") #frontend #admin #kpi #capability-map !medium <!-- id: t-kpi-05 -->
+  Admin-Tab zum Anlegen/Bearbeiten deklarativer KPIs (mit <AdvancedFilterBar>-Regeln) & Scope-spezifischer Zielwerte sowie optionaler KPI-Ampel-Heatmap in CapabilityMapView.
+- [x] KPI Scorecard: Heatmap-Ansicht mit Drilldown & klickbare Status-Pills als Schnellfilter @status("Erledigt") #frontend #onyx #kpi !medium <!-- id: t-kpi-06 -->
+  Erweiterung von spec/0010-data-driven-eam-kpis.md & KpiScorecard.vue: Ansichtsumschalter (Rows | Heatmap), vollflächige Ampel-Kachel-Heatmap je Topic mit interaktivem Drilldown-Panel (Violations + Inventory-Link) sowie klickbare Status-Pills (On Target, Warning, Off Target, No Data) als Schnellfilter.
+- [x] Systemlandschaft-KPI-Heatmap mit Hierarchie-Drilldown & -Rollup (Capability L1..Lx / Domain -> Product -> Application -> ...) @status("Erledigt") #backend #frontend #api #kpi !high <!-- id: t-kpi-07 -->
+  Erweiterung von spec/0010-data-driven-eam-kpis.md, GET /api/v1/kpis/{id}/landscape (inkl. OpenAPI 3.1) und KpiScorecard.vue: Einfärbung der Systemlandschaft anhand gewählter KPI & Zielerreichung, tiefer tauchen (Drilldown) und höher steigen (Breadcrumbs / Level höher) entlang Capability L1..Lx / Domain -> Product -> Application -> SoftwareComponent -> MicroComponent inkl. Status-Pill-Schnellfilter.
+
+## Abgeschlossene Meilensteine
+
+- [x] Phase 1: Foundation, Governance, ADRs & Scaffolding (v0.1.0) @status("Erledigt") #phase1 !high <!-- id: t-p1-01 -->
+  Monorepo-Struktur, Go-Backend (SchwarzIT/go-template), Vue 3 + Onyx Frontend, Docker Compose, PLAN.MD, ARCHITECTURE.MD, ADR 0001-0005, spec/0001-arm-diagram-auto-generation.md.
+- [x] Phase 2: Meta-Modell, 3-Layer Versioning, Lean Auth & Core Onyx UI (v0.2.0) @status("Erledigt") #phase2 !high <!-- id: t-p2-01 -->
+  Migration 0001_init, PostgresStore & MemoryStore, LocalAuthenticator + RBAC, /api/v1 CRUD + If-Match Optimistic Locking + Version History, Onyx Login/Inventory/Detail UI.
+- [x] Phase 3: Auto ARM Diagramme, Capability Map, Impact-Analyse, Icon/Darkmode/i18n (v0.3.0) @status("Erledigt") #phase3 !high <!-- id: t-p3-01 -->
+  ARM Generator (Product & Domain), Vue Flow + elkjs Auto-Layout, Live vs. Pinned Diagrams, SVG Export, Capability Map, N-Hop Impact Analysis, PanotpiCore Favicon/Logo, Light/Dark/Auto & DE/EN i18n, Relations-Klarnamen mit Links.

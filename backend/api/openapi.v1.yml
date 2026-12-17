@@ -1,0 +1,1695 @@
+openapi: 3.1.0
+info:
+  title: PanoptiCore REST API
+  version: 0.8.0
+  description: |
+    Generic Enterprise Architecture Management (EAM) & Schwarz Architecture Runtime Model (ARM) REST API.
+    Governed by `spec/0009-generic-public-rest-api.md`.
+  contact:
+    name: PanoptiCore Engineering
+servers:
+  - url: /api/v1
+    description: PanoptiCore API v1
+tags:
+  - name: System
+    description: Liveness, readiness, and OpenAPI contract discovery
+  - name: Auth
+    description: Authentication and principal inspection
+  - name: MetaModel
+    description: Self-describing EAM/ARM types, relation types, and attributes
+  - name: Components
+    description: Versioned EAM/ARM Fact Sheet nodes and advanced queries
+  - name: Relations
+    description: Versioned directed graph edges between components
+  - name: ARM
+    description: Automatic ARM diagram generation, pinned layouts, and N-hop impact analysis
+  - name: Capabilities
+    description: Hierarchical capability maps and rollup analytics
+  - name: Subscriptions
+    description: RACI-style Fact Sheet and capability level ownership
+  - name: Filters
+    description: Saved inventory and capability filter presets
+  - name: KPIs
+    description: Data-driven EAM KPIs, scoped target values, live evaluation, and trend snapshots
+  - name: Admin
+    description: Administrative configuration for capability levels, attributes, element types, and attribute sets
+
+security:
+  - BearerAuth: []
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Health check
+      security: []
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /openapi.yaml:
+    get:
+      tags: [System]
+      summary: Download OpenAPI 3.1 specification
+      security: []
+      responses:
+        "200":
+          description: OpenAPI 3.1 YAML specification
+          content:
+            application/yaml:
+              schema:
+                type: string
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated token pair
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Refresh access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: Refreshed token pair
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Get current authenticated principal
+      responses:
+        "200":
+          description: Current principal and auth provider
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, principal]
+                properties:
+                  provider:
+                    type: string
+                  principal:
+                    $ref: "#/components/schemas/Principal"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /auth/tokens:
+    get:
+      tags: [Auth]
+      summary: List Personal Access Tokens (PATs)
+      parameters:
+        - name: all
+          in: query
+          description: Admin-only flag to list tokens of all users
+          schema: { type: boolean }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated list of API tokens
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, limit, offset]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/APIToken" }
+                  total: { type: integer }
+                  limit: { type: integer }
+                  offset: { type: integer }
+    post:
+      tags: [Auth]
+      summary: Create a Personal Access Token (PAT)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                roles:
+                  type: array
+                  items: { $ref: "#/components/schemas/Role" }
+                expires_in_days: { type: integer, minimum: 1 }
+                expires_at: { type: string, format: date-time }
+      responses:
+        "201":
+          description: PAT created (plaintext token is returned once)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APITokenCreated"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /auth/tokens/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    delete:
+      tags: [Auth]
+      summary: Revoke a Personal Access Token
+      responses:
+        "204":
+          description: Token revoked
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /users:
+    get:
+      tags: [Auth]
+      summary: List users
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/User"
+
+  /metamodel:
+    get:
+      tags: [MetaModel]
+      summary: Get complete runtime meta-model
+      responses:
+        "200":
+          description: Registered node types, relation types, capability levels, element types, attributes, and attribute sets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetaModel"
+
+  /components:
+    get:
+      tags: [Components]
+      summary: List components
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: type
+          in: query
+          schema: { type: string }
+        - name: lifecycle_phase
+          in: query
+          schema: { $ref: "#/components/schemas/LifecyclePhase" }
+        - name: tag
+          in: query
+          schema: { type: string }
+        - name: sort
+          in: query
+          description: Sort field and direction (e.g. name:asc, updated_at:desc)
+          schema: { type: string }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated list of components
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComponentPage"
+    post:
+      tags: [Components]
+      summary: Create a component
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ComponentWriteRequest"
+      responses:
+        "201":
+          description: Component created
+          headers:
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Component"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /components/query:
+    post:
+      tags: [Components]
+      summary: Query components using boolean AND/OR rules
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ComponentQueryRequest"
+      responses:
+        "200":
+          description: Paginated query results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComponentPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /components/bulk:
+    post:
+      tags: [Components]
+      summary: Bulk create or update components (up to 100 items)
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                mode: { type: string, enum: [atomic, partial], default: partial }
+                items:
+                  type: array
+                  maxItems: 100
+                  items: { $ref: "#/components/schemas/ComponentWriteRequest" }
+      responses:
+        "200":
+          description: All bulk items succeeded
+        "207":
+          description: Partial mode completed with per-item errors
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /components/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      tags: [Components]
+      summary: Get component by ID
+      parameters:
+        - name: include
+          in: query
+          description: Comma-separated optional expansions (e.g. relations)
+          schema: { type: string }
+      responses:
+        "200":
+          description: Canonical component resource (with optional embedded relations)
+          headers:
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Component"
+                  - type: object
+                    properties:
+                      relations:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/EnrichedRelation"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Components]
+      summary: Replace a component
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ComponentWriteRequest"
+      responses:
+        "200":
+          description: Component updated
+          headers:
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Component"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    patch:
+      tags: [Components]
+      summary: Partially update a component (RFC 7396 JSON Merge Patch)
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              type: object
+              additionalProperties: true
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Component patched
+          headers:
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Component"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [Components]
+      summary: Soft-delete a component
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - name: reason
+          in: query
+          schema: { type: string }
+      responses:
+        "204":
+          description: Component deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /components/{id}/versions:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      tags: [Components]
+      summary: List immutable version history of a component
+      responses:
+        "200":
+          description: Component version snapshots
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ComponentVersion"
+
+  /relations:
+    get:
+      tags: [Relations]
+      summary: List relations
+      parameters:
+        - name: component_id
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: List of relations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Relation"
+    post:
+      tags: [Relations]
+      summary: Create a directed relation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RelationCreateRequest"
+      responses:
+        "201":
+          description: Relation created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Relation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /relations/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    delete:
+      tags: [Relations]
+      summary: Delete a relation
+      parameters:
+        - name: reason
+          in: query
+          schema: { type: string }
+      responses:
+        "204":
+          description: Relation deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /subscriptions:
+    get:
+      tags: [Subscriptions]
+      summary: List subscriptions
+      parameters:
+        - name: component_id
+          in: query
+          schema: { type: string }
+        - name: user_id
+          in: query
+          schema: { type: string }
+        - name: capability_level_number
+          in: query
+          schema: { type: integer }
+        - name: mine
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: List of subscriptions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Subscription"
+    post:
+      tags: [Subscriptions]
+      summary: Create a subscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Subscription"
+      responses:
+        "201":
+          description: Subscription created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Subscription"
+
+  /subscriptions/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    delete:
+      tags: [Subscriptions]
+      summary: Delete a subscription
+      responses:
+        "204":
+          description: Subscription deleted
+
+  /filters:
+    get:
+      tags: [Filters]
+      summary: List saved filter presets
+      parameters:
+        - name: scope
+          in: query
+          schema: { type: string, enum: [inventory, capabilities] }
+      responses:
+        "200":
+          description: Saved filters
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SavedFilter"
+    post:
+      tags: [Filters]
+      summary: Save or update a filter preset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedFilter"
+      responses:
+        "200":
+          description: Filter saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedFilter"
+
+  /filters/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    delete:
+      tags: [Filters]
+      summary: Delete a saved filter
+      responses:
+        "204":
+          description: Filter deleted
+
+  /arm/diagrams/generate:
+    get:
+      tags: [ARM]
+      summary: Auto-generate an ARM diagram
+      parameters:
+        - name: root_id
+          in: query
+          required: true
+          schema: { type: string }
+        - name: scope
+          in: query
+          schema: { type: string, enum: [product, domain] }
+        - name: depth
+          in: query
+          schema: { type: integer }
+        - name: show_data
+          in: query
+          schema: { type: boolean, default: true }
+        - name: show_capabilities
+          in: query
+          schema: { type: boolean, default: true }
+        - name: show_platforms
+          in: query
+          schema: { type: boolean, default: true }
+        - name: group_by
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Generated ARM diagram DTO
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoDiagramDTO"
+
+  /arm/diagrams:
+    get:
+      tags: [ARM]
+      summary: List pinned diagrams
+      responses:
+        "200":
+          description: List of pinned diagrams
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PinnedDiagram"
+    post:
+      tags: [ARM]
+      summary: Save a pinned diagram layout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PinnedDiagram"
+      responses:
+        "200":
+          description: Pinned diagram saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PinnedDiagram"
+
+  /arm/diagrams/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      tags: [ARM]
+      summary: Get pinned diagram by ID
+      responses:
+        "200":
+          description: Pinned diagram
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PinnedDiagram"
+    delete:
+      tags: [ARM]
+      summary: Delete pinned diagram
+      responses:
+        "204":
+          description: Diagram deleted
+
+  /arm/impact/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      tags: [ARM]
+      summary: Compute N-hop upstream/downstream impact analysis
+      parameters:
+        - name: depth
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Impact analysis result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImpactAnalysisDTO"
+
+  /capabilities/map:
+    get:
+      tags: [Capabilities]
+      summary: Get hierarchical capability map
+      responses:
+        "200":
+          description: Capability map tree
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CapabilityMapNode"
+
+  /capabilities/analytics:
+    get:
+      tags: [Capabilities]
+      summary: Compute capability rollup analytics
+      parameters:
+        - name: root_id
+          in: query
+          schema: { type: string }
+        - name: max_depth
+          in: query
+          schema: { type: integer }
+        - name: metric
+          in: query
+          schema: { type: string }
+        - name: owner_user_id
+          in: query
+          schema: { type: string }
+        - name: mine
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Capability analytics result
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      tags: [Capabilities]
+      summary: Compute filtered capability rollup analytics
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                root_id: { type: string }
+                max_depth: { type: integer }
+                metric: { type: string }
+                mine: { type: boolean }
+                filter: { $ref: "#/components/schemas/AdvancedFilter" }
+      responses:
+        "200":
+          description: Filtered capability analytics result
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /kpis:
+    get:
+      tags: [KPIs]
+      summary: List KPI definitions
+      parameters:
+        - name: include
+          in: query
+          schema: { type: string, example: targets }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated list of KPI definitions
+    post:
+      tags: [KPIs]
+      summary: Create a KPI definition (Architect/Admin)
+      responses:
+        "201":
+          description: KPI created
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /kpis/evaluate:
+    get:
+      tags: [KPIs]
+      summary: Evaluate live KPIs against targets
+      parameters:
+        - name: scope_type
+          in: query
+          schema: { type: string, enum: [global, capability, domain, team], default: global }
+        - name: scope_id
+          in: query
+          schema: { type: string }
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: include
+          in: query
+          schema: { type: string, example: violating_components }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated KPI evaluation scorecard
+
+  /kpis/snapshots:
+    post:
+      tags: [KPIs]
+      summary: Record KPI evaluation snapshots (Architect/Admin)
+      responses:
+        "201":
+          description: Snapshots recorded
+
+  /kpis/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      tags: [KPIs]
+      summary: Get KPI definition by ID
+      parameters:
+        - name: include
+          in: query
+          schema: { type: string, example: targets }
+      responses:
+        "200":
+          description: KPI definition
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [KPIs]
+      summary: Replace KPI definition (Architect/Admin)
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: KPI updated
+        "409":
+          $ref: "#/components/responses/Conflict"
+    patch:
+      tags: [KPIs]
+      summary: Partially update KPI definition (Architect/Admin)
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: KPI patched
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [KPIs]
+      summary: Delete KPI definition (Admin only)
+      responses:
+        "204":
+          description: KPI deleted
+
+  /kpis/{id}/targets:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    put:
+      tags: [KPIs]
+      summary: Upsert global or scoped target value for a KPI (Architect/Admin)
+      responses:
+        "200":
+          description: Target saved
+
+  /kpis/{id}/targets/{targetId}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+      - name: targetId
+        in: path
+        required: true
+        schema: { type: string }
+    delete:
+      tags: [KPIs]
+      summary: Delete a KPI target override (Architect/Admin)
+      responses:
+        "204":
+          description: Target deleted
+
+  /kpis/{id}/snapshots:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      tags: [KPIs]
+      summary: List historical KPI snapshots
+      parameters:
+        - name: scope_type
+          in: query
+          schema: { type: string, enum: [global, capability, domain, team], default: global }
+        - name: scope_id
+          in: query
+          schema: { type: string }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated historical snapshots
+
+  /kpis/{id}/landscape:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      tags: [KPIs]
+      summary: Evaluate KPI across one hierarchy level of the system landscape (drilldown/rollup heatmap)
+      parameters:
+        - name: entry_type
+          in: query
+          schema: { type: string, enum: [capability, domain], default: capability }
+        - name: parent_id
+          in: query
+          description: Optional parent Component UUID to drill into
+          schema: { type: string }
+      responses:
+        "200":
+          description: Landscape heatmap tiles and breadcrumbs for bidirectional drilldown/rollup
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /admin/capability-levels:
+    get:
+      tags: [Admin]
+      summary: List capability levels
+      responses:
+        "200":
+          description: Capability levels
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CapabilityLevel"
+
+  /admin/capability-levels/{level}:
+    parameters:
+      - name: level
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    put:
+      tags: [Admin]
+      summary: Upsert a capability level
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CapabilityLevel"
+      responses:
+        "200":
+          description: Capability level saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilityLevel"
+    delete:
+      tags: [Admin]
+      summary: Delete a capability level
+      responses:
+        "204":
+          description: Capability level deleted
+
+  /admin/attributes:
+    get:
+      tags: [Admin]
+      summary: List custom attribute definitions
+      responses:
+        "200":
+          description: Custom attributes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AttributeDefinition"
+    post:
+      tags: [Admin]
+      summary: Create custom attribute definition
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttributeDefinition"
+      responses:
+        "201":
+          description: Attribute created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttributeDefinition"
+
+  /admin/attributes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    put:
+      tags: [Admin]
+      summary: Update custom attribute definition
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttributeDefinition"
+      responses:
+        "200":
+          description: Attribute updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttributeDefinition"
+    delete:
+      tags: [Admin]
+      summary: Delete custom attribute definition
+      responses:
+        "204":
+          description: Attribute deleted
+
+  /admin/element-types:
+    get:
+      tags: [Admin]
+      summary: List element types
+      responses:
+        "200":
+          description: Element types
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ElementType"
+    post:
+      tags: [Admin]
+      summary: Create element type
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ElementType"
+      responses:
+        "201":
+          description: Element type created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ElementType"
+
+  /admin/element-types/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    put:
+      tags: [Admin]
+      summary: Update element type
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ElementType"
+      responses:
+        "200":
+          description: Element type updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ElementType"
+    delete:
+      tags: [Admin]
+      summary: Delete element type
+      responses:
+        "204":
+          description: Element type deleted
+
+  /admin/attribute-sets:
+    get:
+      tags: [Admin]
+      summary: List attribute sets
+      responses:
+        "200":
+          description: Attribute sets
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AttributeSet"
+    post:
+      tags: [Admin]
+      summary: Create attribute set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttributeSet"
+      responses:
+        "201":
+          description: Attribute set created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttributeSet"
+
+  /admin/attribute-sets/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    put:
+      tags: [Admin]
+      summary: Update attribute set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttributeSet"
+      responses:
+        "200":
+          description: Attribute set updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttributeSet"
+    delete:
+      tags: [Admin]
+      summary: Delete attribute set
+      responses:
+        "204":
+          description: Attribute set deleted
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: Expected entity version for optimistic locking
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Optional client-generated key for safe POST retries
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, default: 50, maximum: 200 }
+    Offset:
+      name: offset
+      in: query
+      schema: { type: integer, default: 0 }
+
+  responses:
+    BadRequest:
+      description: Validation or payload error
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    Unauthorized:
+      description: Authentication required or invalid token
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    Forbidden:
+      description: Insufficient RBAC permissions
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    NotFound:
+      description: Resource not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    Conflict:
+      description: Version conflict or duplicate resource
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+
+  schemas:
+    ProblemDetail:
+      type: object
+      required: [type, title, status, detail, code]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code: { type: string }
+        request_id: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+    APIToken:
+      type: object
+      required: [id, name, prefix, owner_user_id, roles, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        prefix: { type: string }
+        owner_user_id: { type: string }
+        roles:
+          type: array
+          items: { $ref: "#/components/schemas/Role" }
+        expires_at: { type: [string, "null"], format: date-time }
+        last_used_at: { type: [string, "null"], format: date-time }
+        revoked_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+
+    APITokenCreated:
+      allOf:
+        - $ref: "#/components/schemas/APIToken"
+        - type: object
+          required: [token]
+          properties:
+            token: { type: string }
+
+    HealthResponse:
+      type: object
+      required: [status, service, version]
+      properties:
+        status: { type: string, example: ok }
+        service: { type: string, example: panopticore-api }
+        version: { type: string, example: 0.8.0 }
+
+    Role:
+      type: string
+      enum: [Viewer, Contributor, Architect, Admin]
+
+    LifecyclePhase:
+      type: string
+      enum: [Plan, PhaseIn, Active, PhaseOut, EndOfLife]
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string }
+
+    Principal:
+      type: object
+      required: [user_id, email, display_name, roles]
+      properties:
+        user_id: { type: string }
+        email: { type: string, format: email }
+        display_name: { type: string }
+        roles:
+          type: array
+          items: { $ref: "#/components/schemas/Role" }
+
+    TokenPair:
+      type: object
+      required: [access_token, refresh_token, expires_in, principal]
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        expires_in: { type: integer, format: int64 }
+        principal: { $ref: "#/components/schemas/Principal" }
+
+    User:
+      type: object
+      required: [id, email, display_name, roles, created_at, updated_at]
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        display_name: { type: string }
+        roles:
+          type: array
+          items: { $ref: "#/components/schemas/Role" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Component:
+      type: object
+      required: [id, type, name, lifecycle_phase, version, created_at, updated_at]
+      properties:
+        id: { type: string }
+        type: { type: string }
+        element_type_id: { type: [string, "null"] }
+        parent_id: { type: [string, "null"] }
+        name: { type: string }
+        description: { type: string }
+        lifecycle_phase: { $ref: "#/components/schemas/LifecyclePhase" }
+        lifecycle_dates:
+          type: object
+          additionalProperties: { type: string }
+        owner_team_id: { type: [string, "null"] }
+        tags:
+          type: array
+          items: { type: string }
+        attributes:
+          type: object
+          additionalProperties: true
+        version: { type: integer, format: int64 }
+        deleted_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    ComponentWriteRequest:
+      type: object
+      required: [type, name]
+      properties:
+        type: { type: string }
+        element_type_id: { type: [string, "null"] }
+        parent_id: { type: [string, "null"] }
+        name: { type: string }
+        description: { type: string }
+        lifecycle_phase: { $ref: "#/components/schemas/LifecyclePhase" }
+        lifecycle_dates:
+          type: object
+          additionalProperties: { type: string }
+        owner_team_id: { type: [string, "null"] }
+        tags:
+          type: array
+          items: { type: string }
+        attributes:
+          type: object
+          additionalProperties: true
+        version: { type: integer, format: int64 }
+        change_reason: { type: string }
+
+    ComponentPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Component" }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+
+    ComponentVersion:
+      type: object
+      required: [entity_id, version, snapshot, changed_by, changed_at, change_reason]
+      properties:
+        entity_id: { type: string }
+        version: { type: integer, format: int64 }
+        snapshot: { $ref: "#/components/schemas/Component" }
+        changed_by: { type: string }
+        changed_at: { type: string, format: date-time }
+        change_reason: { type: string }
+
+    Relation:
+      type: object
+      required: [id, source_id, target_id, relation_type, version, created_at, updated_at]
+      properties:
+        id: { type: string }
+        source_id: { type: string }
+        target_id: { type: string }
+        relation_type: { type: string }
+        attributes:
+          type: object
+          additionalProperties: true
+        valid_from: { type: [string, "null"], format: date-time }
+        valid_to: { type: [string, "null"], format: date-time }
+        version: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    EnrichedRelation:
+      allOf:
+        - $ref: "#/components/schemas/Relation"
+        - type: object
+          required: [source_name, source_type, target_name, target_type]
+          properties:
+            source_name: { type: string }
+            source_type: { type: string }
+            target_name: { type: string }
+            target_type: { type: string }
+
+    RelationCreateRequest:
+      type: object
+      required: [source_id, target_id, relation_type]
+      properties:
+        source_id: { type: string }
+        target_id: { type: string }
+        relation_type: { type: string }
+        attributes:
+          type: object
+          additionalProperties: true
+        valid_from: { type: [string, "null"], format: date-time }
+        valid_to: { type: [string, "null"], format: date-time }
+        change_reason: { type: string }
+
+    FilterRule:
+      type: object
+      required: [field, operator]
+      properties:
+        field: { type: string }
+        operator:
+          type: string
+          enum: [eq, neq, in, not_in, contains, not_contains, gt, gte, lt, lte, is_empty, is_not_empty]
+        value: {}
+
+    AdvancedFilter:
+      type: object
+      required: [combinator, rules]
+      properties:
+        combinator: { type: string, enum: [AND, OR] }
+        rules:
+          type: array
+          items: { $ref: "#/components/schemas/FilterRule" }
+
+    ComponentQueryRequest:
+      type: object
+      properties:
+        query: { type: string }
+        filter: { $ref: "#/components/schemas/AdvancedFilter" }
+        limit: { type: integer, default: 50 }
+        offset: { type: integer, default: 0 }
+
+    SavedFilter:
+      type: object
+      required: [id, name, scope, owner_user_id, is_shared, filter]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        scope: { type: string, enum: [inventory, capabilities] }
+        owner_user_id: { type: string }
+        is_shared: { type: boolean }
+        filter: { $ref: "#/components/schemas/AdvancedFilter" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    MetaType:
+      type: object
+      required: [key, label, layer]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        layer: { type: string }
+        description: { type: string }
+        schema:
+          type: object
+          additionalProperties: true
+
+    MetaRelationType:
+      type: object
+      required: [key, label, source_types, target_types]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        source_types: { type: array, items: { type: string } }
+        target_types: { type: array, items: { type: string } }
+        description: { type: string }
+
+    MetaModel:
+      type: object
+      required: [types, relation_types, capability_levels, element_types, attributes, attribute_sets]
+      properties:
+        types: { type: array, items: { $ref: "#/components/schemas/MetaType" } }
+        relation_types: { type: array, items: { $ref: "#/components/schemas/MetaRelationType" } }
+        capability_levels: { type: array, items: { $ref: "#/components/schemas/CapabilityLevel" } }
+        element_types: { type: array, items: { $ref: "#/components/schemas/ElementType" } }
+        attributes: { type: array, items: { $ref: "#/components/schemas/AttributeDefinition" } }
+        attribute_sets: { type: array, items: { $ref: "#/components/schemas/AttributeSet" } }
+
+    CapabilityLevel:
+      type: object
+      required: [level_number, name]
+      properties:
+        level_number: { type: integer, minimum: 1 }
+        name: { type: string }
+        description: { type: string }
+        color_token: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    AttributeDefinition:
+      type: object
+      required: [id, key, label, field_type]
+      properties:
+        id: { type: string }
+        key: { type: string }
+        label: { type: string }
+        description: { type: string }
+        field_type:
+          type: string
+          enum: [text, textarea, number, checkbox, select, multiselect, radio, date, url]
+        options:
+          type: array
+          items:
+            type: object
+            properties:
+              value: { type: string }
+              label: { type: string }
+              color: { type: string }
+        default_value: {}
+        is_heatmap_eligible: { type: boolean }
+        assignments:
+          type: array
+          items:
+            type: object
+            properties:
+              attribute_id: { type: string }
+              meta_type_key: { type: string }
+              is_required: { type: boolean }
+              section: { type: string }
+              sort_order: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    ElementType:
+      type: object
+      required: [id, meta_type_key, key, label]
+      properties:
+        id: { type: string }
+        meta_type_key: { type: string }
+        capability_level_number: { type: [integer, "null"] }
+        key: { type: string }
+        label: { type: string }
+        description: { type: string }
+        color_token: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    AttributeSet:
+      type: object
+      required: [id, key, label]
+      properties:
+        id: { type: string }
+        key: { type: string }
+        label: { type: string }
+        description: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              attribute_id: { type: string }
+              is_required: { type: boolean }
+              sort_order: { type: integer }
+        bindings:
+          type: array
+          items:
+            type: object
+            properties:
+              meta_type_key: { type: [string, "null"] }
+              element_type_id: { type: [string, "null"] }
+              sort_order: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Subscription:
+      type: object
+      required: [id, role]
+      properties:
+        id: { type: string }
+        component_id: { type: [string, "null"] }
+        capability_level_number: { type: [integer, "null"] }
+        user_id: { type: [string, "null"] }
+        external_subject: { type: string }
+        user_email: { type: string }
+        user_display_name: { type: string }
+        role: { type: string, enum: [Responsible, Accountable, Observer] }
+        created_at: { type: string, format: date-time }
+
+    AutoDiagramDTO:
+      type: object
+      required: [scope, root_id, root_name, generated_at, nodes, edges, source_versions]
+      properties:
+        scope: { type: string, enum: [product, domain] }
+        root_id: { type: string }
+        root_name: { type: string }
+        generated_at: { type: string, format: date-time }
+        nodes: { type: array, items: { type: object, additionalProperties: true } }
+        edges: { type: array, items: { type: object, additionalProperties: true } }
+        source_versions: { type: object, additionalProperties: { type: integer, format: int64 } }
+
+    PinnedDiagram:
+      type: object
+      required: [id, name, scope, root_id]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        scope: { type: string, enum: [product, domain] }
+        root_id: { type: string }
+        filters: { type: object, additionalProperties: true }
+        positions: { type: object, additionalProperties: true }
+        version: { type: integer, format: int64 }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    ImpactAnalysisDTO:
+      type: object
+      required: [root_id, root_name, max_depth, upstream, downstream]
+      properties:
+        root_id: { type: string }
+        root_name: { type: string }
+        max_depth: { type: integer }
+        upstream: { type: array, items: { type: object, additionalProperties: true } }
+        downstream: { type: array, items: { type: object, additionalProperties: true } }
+
+    CapabilityMapNode:
+      type: object
+      required: [id, name, type, lifecycle_phase]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        type: { type: string }
+        description: { type: string }
+        lifecycle_phase: { $ref: "#/components/schemas/LifecyclePhase" }
+        applications: { type: array, items: { $ref: "#/components/schemas/Component" } }
+        children:
+          type: array
+          items: { $ref: "#/components/schemas/CapabilityMapNode" }

@@ -1,0 +1,17 @@
+tasks_file = "TASKS.md"
+statuses = [
+    "In Planung",
+    "Offen",
+    "In Umsetzung",
+    "In Test",
+    "Erledigt",
+]
+completed_status = "Erledigt"
+layout = "vertical"
+language = "auto"
+theme = "dark"
+dark_theme = "dracula"
+light_theme = "solarized-light"
+hide_completed = false
+server_enabled = false
+server_port = 1337
