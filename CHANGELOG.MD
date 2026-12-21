@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-21
+
+### Fixed
+- **Distroless Backend Healthcheck (`deploy/docker-compose.yml`):** Added `-healthcheck` flag to `panopticore-api` (`backend/cmd/panopticore-api/main.go`) so container healthchecks succeed without `/bin/sh` or `wget`.
+
+### Changed
+- **Admin Quality Seal UI (`AdminQualitySealManager.vue`):** Removed the per-instance *Individual Asset Overrides* section, keeping global defaults and per-Asset-Type / Capability-Level interval configuration.
+
 ## [0.15.0] - 2026-12-21
 
 ### Added

@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	appVersion      = "0.15.0"
+	appVersion      = "0.15.1"
 	shutdownTimeout = 10 * time.Second
 )
 
