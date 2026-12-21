@@ -1,15 +1,9 @@
 <script setup lang="ts">
-import {
-  OnyxButton,
-  OnyxCard,
-  OnyxEmpty,
-  OnyxInput,
-  OnyxLink,
-  OnyxTable,
-  OnyxTag,
-} from "sit-onyx";
+import { iconTrash } from "@sit-onyx/icons";
+import { OnyxButton, OnyxIconButton, OnyxInput, OnyxTable, OnyxTag } from "sit-onyx";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { RouterLink } from "vue-router";
 import {
   apiClient,
   type ComponentDTO,
@@ -24,6 +18,8 @@ import {
   type SmartRelationOption,
 } from "@/arm/relationLabels";
 import { useAuthStore } from "@/stores/auth";
+import { LIFECYCLE_PHASES } from "@/utils/lifecycle";
+import { confirmDelete } from "@/composables/confirmDelete";
 
 const props = defineProps<{
   component: ComponentDTO;
@@ -47,6 +43,7 @@ const changeReason = ref("");
 
 // Expandable advanced metadata
 const showAdvanced = ref(false);
+const showAddForm = ref(props.relations.length === 0);
 const validFrom = ref("");
 const validTo = ref("");
 const protocolNote = ref("");
@@ -194,7 +191,7 @@ async function handleAddRelation() {
   try {
     await createRelationForTarget(selectedTargetId.value);
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Failed to add relation";
+    errorMessage.value = err instanceof Error ? err.message : t("relationsUi.addFailed");
   } finally {
     saving.value = false;
   }
@@ -227,6 +224,7 @@ async function handleQuickCreateAndLink() {
 
 async function handleDeleteRelation(relId: string) {
   if (!authStore.accessToken) return;
+  if (!(await confirmDelete())) return;
   statusMessage.value = "";
   errorMessage.value = "";
   try {
@@ -234,7 +232,7 @@ async function handleDeleteRelation(relId: string) {
     statusMessage.value = t("relationsUi.removedSuccess");
     emit("changed");
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Failed to remove relation";
+    errorMessage.value = err instanceof Error ? err.message : t("relationsUi.removeFailed");
   }
 }
 
@@ -261,13 +259,23 @@ onMounted(loadAllComponents);
 </script>
 
 <template>
-  <div class="rel-mgr">
-    <OnyxCard v-if="canWrite && smartOptions.length > 0">
+  <div class="pc-page rel-mgr">
+    <div v-if="canWrite && smartOptions.length > 0" class="pc-toolbar">
+      <span class="pc-hint">{{ t("relationsUi.hint") }}</span>
+      <span class="pc-toolbar__spacer" />
+      <OnyxButton
+        :label="showAddForm ? t('inventory.cancelAction') : t('relationsUi.addRelation')"
+        :mode="showAddForm ? 'outline' : 'default'"
+        @click="showAddForm = !showAddForm"
+      />
+    </div>
+
+    <div v-if="canWrite && smartOptions.length > 0 && showAddForm" class="pc-section pc-section--tinted">
       <form class="rel-mgr__form" @submit.prevent="handleAddRelation">
         <div class="rel-mgr__row">
-          <label class="rel-mgr__field">
+          <label class="pc-field">
             <span>{{ t("relationsUi.relationType") }}</span>
-            <select v-model="selectedOptionId" class="rel-mgr__select">
+            <select v-model="selectedOptionId">
               <option v-for="opt in smartOptions" :key="opt.id" :value="opt.id">
                 {{ opt.label }}
               </option>
@@ -281,9 +289,9 @@ onMounted(loadAllComponents);
             :placeholder="activeOption ? activeOption.allowedOtherTypes.join(', ') : ''"
           />
 
-          <label class="rel-mgr__field">
+          <label class="pc-field">
             <span>{{ t("relationsUi.targetEntity") }} ({{ filteredTargets.length }})</span>
-            <select v-model="selectedTargetId" class="rel-mgr__select" :disabled="filteredTargets.length === 0">
+            <select v-model="selectedTargetId" :disabled="filteredTargets.length === 0">
               <option v-if="filteredTargets.length === 0" value="">{{ t("relationsUi.noMatchingTargets") }}</option>
               <option v-for="c in filteredTargets" :key="c.id" :value="c.id">
                 {{ c.name }} ({{ c.type }})
@@ -303,7 +311,7 @@ onMounted(loadAllComponents);
           <OnyxButton
             :label="showAdvanced ? t('relationsUi.hideAdvanced') : t('relationsUi.showAdvanced')"
             mode="plain"
-            density="compact"
+            class="pc-btn-sm"
             @click="showAdvanced = !showAdvanced"
           />
           <OnyxButton
@@ -314,7 +322,7 @@ onMounted(loadAllComponents);
                 : t('relationsUi.quickCreateGeneric', { type: activeOption.allowedOtherTypes[0] })
             "
             mode="outline"
-            density="compact"
+            class="pc-btn-sm"
             @click="openQuickCreate"
           />
         </div>
@@ -323,13 +331,13 @@ onMounted(loadAllComponents);
         <div v-if="showAdvanced" class="rel-mgr__advanced">
           <OnyxInput v-model="changeReason" :label="t('detail.changeReasonLabel')" />
           <OnyxInput v-model="protocolNote" :label="t('relationsUi.metadataNotes')" placeholder="e.g. REST / SLA 99.9%" />
-          <label class="rel-mgr__field">
+          <label class="pc-field">
             <span>{{ t("relationsUi.validFrom") }}</span>
-            <input v-model="validFrom" type="date" class="rel-mgr__select" />
+            <input v-model="validFrom" type="date" />
           </label>
-          <label class="rel-mgr__field">
+          <label class="pc-field">
             <span>{{ t("relationsUi.validTo") }}</span>
-            <input v-model="validTo" type="date" class="rel-mgr__select" />
+            <input v-model="validTo" type="date" />
           </label>
         </div>
       </form>
@@ -338,18 +346,18 @@ onMounted(loadAllComponents);
       <div v-if="showQuickCreate && activeOption" class="rel-mgr__quick-create">
         <h4>{{ t("relationsUi.quickCreateTitle") }}</h4>
         <form class="rel-mgr__row" @submit.prevent="handleQuickCreateAndLink">
-          <label class="rel-mgr__field">
+          <label class="pc-field">
             <span>{{ t("inventory.typeLabel") }}</span>
-            <select v-model="qcType" class="rel-mgr__select">
+            <select v-model="qcType">
               <option v-for="tp in activeOption.allowedOtherTypes" :key="tp" :value="tp">
                 {{ tp }}
               </option>
             </select>
           </label>
 
-          <label v-if="qcElementTypes.length > 0" class="rel-mgr__field">
+          <label v-if="qcElementTypes.length > 0" class="pc-field">
             <span>{{ t("admin.tabElementTypes") }} *</span>
-            <select v-model="qcElementTypeId" required class="rel-mgr__select">
+            <select v-model="qcElementTypeId" required>
               <option v-for="et in qcElementTypes" :key="et.id" :value="et.id">
                 {{ et.label }}
               </option>
@@ -358,14 +366,10 @@ onMounted(loadAllComponents);
 
           <OnyxInput v-model="qcName" :label="t('inventory.nameLabel')" required />
 
-          <label class="rel-mgr__field">
+          <label class="pc-field">
             <span>{{ t("inventory.lifecycleLabel") }}</span>
-            <select v-model="qcLifecycle" class="rel-mgr__select">
-              <option value="Plan">Plan</option>
-              <option value="PhaseIn">PhaseIn</option>
-              <option value="Active">Active</option>
-              <option value="PhaseOut">PhaseOut</option>
-              <option value="EndOfLife">EndOfLife</option>
+            <select v-model="qcLifecycle">
+              <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ lc }}</option>
             </select>
           </label>
 
@@ -375,144 +379,139 @@ onMounted(loadAllComponents);
           </div>
         </form>
       </div>
-    </OnyxCard>
+    </div>
 
-    <p v-if="statusMessage" class="rel-mgr__status">{{ statusMessage }}</p>
-    <p v-if="errorMessage" class="rel-mgr__error">{{ errorMessage }}</p>
+    <p v-if="statusMessage" class="pc-alert pc-alert--ok" role="status">{{ statusMessage }}</p>
+    <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
 
-    <OnyxTable striped>
+    <OnyxTable v-if="relations.length > 0">
       <template #head>
         <tr>
           <th>{{ t("relationsUi.relationType") }}</th>
           <th>{{ t("relationsUi.linkedEntity") }}</th>
           <th>{{ t("detail.colVersion") }}</th>
-          <th v-if="canDelete">{{ t("admin.colActions") }}</th>
+          <th v-if="canDelete" class="rel-mgr__th-actions"><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
         </tr>
       </template>
 
       <tr v-for="rel in relations" :key="rel.id">
         <td>
           <div class="rel-mgr__cell">
-            <OnyxTag
-              :label="rowDirection(rel) === 'outgoing' ? '→' : '←'"
-              :color="rowDirection(rel) === 'outgoing' ? 'info' : 'neutral'"
-              density="compact"
-            />
-            <strong>{{ getSmartRelationLabel(rel.relation_type, rowDirection(rel), locale) }}</strong>
+            <span
+              class="rel-mgr__dir"
+              :class="`rel-mgr__dir--${rowDirection(rel)}`"
+              :title="rowDirection(rel) === 'outgoing' ? t('relationsUi.outgoing') : t('relationsUi.incoming')"
+            >
+              {{ rowDirection(rel) === "outgoing" ? "→" : "←" }}
+            </span>
+            <span>{{ getSmartRelationLabel(rel.relation_type, rowDirection(rel), locale) }}</span>
           </div>
         </td>
         <td>
           <div class="rel-mgr__cell">
-            <OnyxLink :href="`/inventory/${otherEntity(rel).id}`">
+            <RouterLink :to="`/inventory/${otherEntity(rel).id}`" class="pc-name-link">
               {{ otherEntity(rel).name }}
-            </OnyxLink>
-            <OnyxTag
-              v-if="otherEntity(rel).type"
-              :label="otherEntity(rel).type"
-              color="neutral"
-              density="compact"
+            </RouterLink>
+            <OnyxTag v-if="otherEntity(rel).type" :label="otherEntity(rel).type" color="neutral" />
+          </div>
+        </td>
+        <td class="pc-muted">v{{ rel.version }}</td>
+        <td v-if="canDelete">
+          <div class="pc-row-actions">
+            <OnyxIconButton
+              :icon="iconTrash"
+              :label="t('admin.delete')"
+              color="danger"
+              @click="handleDeleteRelation(rel.id)"
             />
           </div>
         </td>
-        <td>v{{ rel.version }}</td>
-        <td v-if="canDelete">
-          <OnyxButton
-            :label="t('admin.delete')"
-            color="danger"
-            mode="outline"
-            density="compact"
-            @click="handleDeleteRelation(rel.id)"
-          />
-        </td>
       </tr>
-
-      <template #empty>
-        <OnyxEmpty>{{ t("relationsUi.empty") }}</OnyxEmpty>
-      </template>
     </OnyxTable>
+    <div v-else class="pc-empty">
+      <p class="pc-empty__title">{{ t("relationsUi.emptyTitle") }}</p>
+      <p class="pc-empty__text">{{ t("relationsUi.empty") }}</p>
+    </div>
   </div>
 </template>
 
 <style scoped lang="scss">
 .rel-mgr {
-  display: flex;
-  flex-direction: column;
-  gap: var(--onyx-spacing-md);
+  gap: 1rem;
 
   &__form {
     display: flex;
     flex-direction: column;
-    gap: var(--onyx-spacing-sm);
+    gap: 0.9rem;
   }
 
   &__row {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-    gap: var(--onyx-spacing-md);
-    align-items: flex-end;
+    gap: 0.75rem 1rem;
+    align-items: end;
   }
 
   &__secondary {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--onyx-spacing-sm);
+    gap: 0.5rem;
   }
 
   &__advanced {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-    gap: var(--onyx-spacing-md);
-    padding-top: var(--onyx-spacing-sm);
-    border-top: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
+    gap: 0.75rem 1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--border);
   }
 
   &__quick-create {
-    margin-top: var(--onyx-spacing-md);
-    padding-top: var(--onyx-spacing-md);
-    border-top: 2px dashed var(--onyx-color-base-primary-500);
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px dashed var(--border-strong);
 
     h4 {
-      margin: 0 0 var(--onyx-spacing-sm);
+      margin: 0 0 0.75rem;
+      font-size: 0.9rem;
+      font-weight: 600;
     }
   }
 
   &__qc-actions {
     display: flex;
-    gap: var(--onyx-spacing-xs);
-  }
-
-  &__field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--onyx-spacing-3xs);
-    font-size: 0.875rem;
-  }
-
-  &__select {
-    height: 2.5rem;
-    padding: 0 var(--onyx-spacing-sm);
-    border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-    border-radius: var(--onyx-radius-sm);
-    background: var(--onyx-color-base-background-blank);
-    color: var(--onyx-color-text-icons-neutral-intense);
+    gap: 0.5rem;
   }
 
   &__cell {
     display: flex;
     align-items: center;
-    gap: var(--onyx-spacing-2xs);
+    gap: 0.45rem;
     flex-wrap: wrap;
   }
 
-  &__status {
-    margin: 0;
-    color: var(--onyx-color-text-icons-success-intense);
+  &__dir {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    background: var(--surface-2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+
+    &--outgoing {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border-color: transparent;
+    }
   }
 
-  &__error {
-    margin: 0;
-    color: var(--onyx-color-text-icons-danger-intense);
+  &__th-actions {
+    width: 3rem;
   }
 }
 </style>

@@ -56,7 +56,7 @@ type apiHandler struct {
 	jobs      *asyncJobRegistry
 }
 
-// NewHandler builds a dedicated ServeMux with all PanotpiCore v1 routes and default edge middlewares.
+// NewHandler builds a dedicated ServeMux with all PanoptiCore v1 routes and default edge middlewares.
 func NewHandler(logger *slog.Logger, version string, repo store.Repository, authenticator auth.Authenticator) http.Handler {
 	return NewHandlerWithMiddleware(logger, version, repo, authenticator, middlewareConfigFromEnv())
 }

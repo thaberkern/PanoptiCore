@@ -5,7 +5,7 @@
 
 ## Context
 
-PanotpiCore must combine the flexibility of Ardoq's typed graph, the structured Fact Sheet portfolio model of SAP LeanIX, and ServiceNow CSDM's design-vs-runtime clarity—while natively implementing the **Schwarz Architecture Runtime Model (ARM)** (`https://principles.schwarz/arm-spec/`) and **Capability-Based Planning** (`https://principles.schwarz/capability-spec/`). Additionally, versioning is required from the start.
+PanoptiCore must combine the flexibility of Ardoq's typed graph, the structured Fact Sheet portfolio model of SAP LeanIX, and ServiceNow CSDM's design-vs-runtime clarity—while natively implementing the **Schwarz Architecture Runtime Model (ARM)** (`https://principles.schwarz/arm-spec/`) and **Capability-Based Planning** (`https://principles.schwarz/capability-spec/`). Additionally, versioning is required from the start.
 
 ## Decision
 

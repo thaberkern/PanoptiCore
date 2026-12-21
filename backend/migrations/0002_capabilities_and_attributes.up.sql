@@ -1,4 +1,4 @@
--- PanotpiCore 0002_capabilities_and_attributes.up.sql
+-- PanoptiCore 0002_capabilities_and_attributes.up.sql
 -- Configurable Capability Levels, Product/SoftwareComponent chain, and Custom Attributes
 
 -- 1. Extended Meta-Model Types & Relations

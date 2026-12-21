@@ -1,4 +1,4 @@
--- PanotpiCore 0004_subscriptions.up.sql
+-- PanoptiCore 0004_subscriptions.up.sql
 -- Generic Fact Sheet & Capability Level Subscriptions (Responsible / Accountable / Observer)
 
 CREATE TABLE IF NOT EXISTS subscriptions (

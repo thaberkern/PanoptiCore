@@ -1,16 +1,11 @@
 <script setup lang="ts">
-import {
-  OnyxButton,
-  OnyxCard,
-  OnyxEmpty,
-  OnyxInput,
-  OnyxLink,
-  OnyxTable,
-  OnyxTag,
-} from "sit-onyx";
+import { iconTrash } from "@sit-onyx/icons";
+import { OnyxButton, OnyxIconButton, OnyxTable, OnyxTag } from "sit-onyx";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { RouterLink } from "vue-router";
 import { apiClient, type BOMEntryDTO } from "@/api/client";
+import { confirmDelete } from "@/composables/confirmDelete";
 import { useAuthStore } from "@/stores/auth";
 
 const props = defineProps<{
@@ -20,9 +15,14 @@ const props = defineProps<{
 const { t } = useI18n();
 const authStore = useAuthStore();
 
+const PACKAGE_TYPES = ["framework", "library", "runtime", "os", "container"];
+
 const entries = ref<BOMEntryDTO[]>([]);
 const includeChildren = ref(true);
 const importMode = ref<"replace" | "merge">("replace");
+const query = ref("");
+const showAddForm = ref(false);
+const fileInput = ref<HTMLInputElement | null>(null);
 
 const newName = ref("");
 const newVersion = ref("");
@@ -35,24 +35,25 @@ const statusMessage = ref("");
 const errorMessage = ref("");
 
 const canWrite = computed(
-  () =>
-    authStore.hasRole("Contributor") ||
-    authStore.hasRole("Architect") ||
-    authStore.hasRole("Admin"),
+  () => authStore.hasRole("Contributor") || authStore.hasRole("Architect") || authStore.hasRole("Admin"),
 );
+
+const filteredEntries = computed(() => {
+  const q = query.value.trim().toLowerCase();
+  if (!q) return entries.value;
+  return entries.value.filter((e) =>
+    `${e.name} ${e.version} ${e.vendor} ${e.license} ${e.package_type}`.toLowerCase().includes(q),
+  );
+});
 
 async function loadBOM() {
   if (!authStore.accessToken || !props.componentId) return;
   errorMessage.value = "";
   try {
-    const res = await apiClient.listBOMEntries(
-      authStore.accessToken,
-      props.componentId,
-      includeChildren.value,
-    );
+    const res = await apiClient.listBOMEntries(authStore.accessToken, props.componentId, includeChildren.value);
     entries.value = res.items;
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Failed to load SBOM";
+    errorMessage.value = err instanceof Error ? err.message : t("bom.errors.load");
   }
 }
 
@@ -74,22 +75,24 @@ async function handleAdd() {
     newVendor.value = "";
     newLicense.value = "";
     newPurl.value = "";
+    showAddForm.value = false;
     statusMessage.value = t("bom.addedSuccess");
     await loadBOM();
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Failed to add BOM entry";
+    errorMessage.value = err instanceof Error ? err.message : t("bom.errors.add");
   }
 }
 
-async function handleDelete(entryId: string) {
+async function handleDelete(entry: BOMEntryDTO) {
   if (!authStore.accessToken) return;
+  if (!(await confirmDelete(`${entry.name} ${entry.version}`))) return;
   statusMessage.value = "";
   errorMessage.value = "";
   try {
-    await apiClient.deleteBOMEntry(authStore.accessToken, props.componentId, entryId);
-    entries.value = entries.value.filter((e) => e.id !== entryId);
+    await apiClient.deleteBOMEntry(authStore.accessToken, props.componentId, entry.id);
+    entries.value = entries.value.filter((e) => e.id !== entry.id);
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Failed to delete BOM entry";
+    errorMessage.value = err instanceof Error ? err.message : t("bom.errors.remove");
   }
 }
 
@@ -105,60 +108,92 @@ async function handleFileUpload(event: Event) {
     statusMessage.value = t("bom.importSuccess", { count: res.imported, format: res.format });
     await loadBOM();
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "SBOM import failed";
+    errorMessage.value = err instanceof Error ? err.message : t("bom.errors.import");
   } finally {
     input.value = "";
   }
 }
 
 watch(() => props.componentId, loadBOM);
+watch(includeChildren, loadBOM);
 onMounted(loadBOM);
 </script>
 
 <template>
-  <div class="bom-mgr">
-    <div class="bom-mgr__top">
-      <label class="bom-mgr__check">
-        <input v-model="includeChildren" type="checkbox" @change="loadBOM" />
+  <div class="pc-page">
+    <div class="pc-toolbar">
+      <div class="pc-search">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" stroke-linecap="round" />
+        </svg>
+        <input v-model="query" type="search" :placeholder="t('bom.searchPlaceholder')" :aria-label="t('bom.searchPlaceholder')" />
+      </div>
+      <label class="pc-check">
+        <input v-model="includeChildren" type="checkbox" />
         <span>{{ t("bom.includeChildren") }}</span>
       </label>
-
-      <div v-if="canWrite" class="bom-mgr__import">
-        <select v-model="importMode" class="bom-mgr__select">
+      <span class="pc-toolbar__spacer" />
+      <template v-if="canWrite">
+        <select v-model="importMode" :aria-label="t('bom.importHint')">
           <option value="replace">{{ t("bom.modeReplace") }}</option>
           <option value="merge">{{ t("bom.modeMerge") }}</option>
         </select>
-        <label class="bom-mgr__upload-btn">
-          <span>{{ t("bom.importAction") }}</span>
-          <input type="file" accept=".json,application/json" hidden @change="handleFileUpload" />
-        </label>
-      </div>
+        <OnyxButton :label="t('bom.importAction')" mode="outline" @click="fileInput?.click()" />
+        <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="handleFileUpload" />
+        <OnyxButton :label="t('bom.newEntry')" @click="showAddForm = !showAddForm" />
+      </template>
     </div>
 
-    <OnyxCard v-if="canWrite">
-      <form class="bom-mgr__form" @submit.prevent="handleAdd">
-        <OnyxInput v-model="newName" :label="t('bom.colName')" placeholder="e.g. spring-boot" required />
-        <OnyxInput v-model="newVersion" :label="t('bom.colVersion')" placeholder="e.g. 1.5.19" required />
-        <OnyxInput v-model="newVendor" :label="t('bom.colVendor')" placeholder="e.g. VMware" />
-        <label class="bom-mgr__field">
+    <form v-if="canWrite && showAddForm" class="pc-section pc-section--tinted pc-form" @submit.prevent="handleAdd">
+      <div class="pc-section__head">
+        <h3 class="pc-section__title">{{ t("bom.newEntryTitle") }}</h3>
+      </div>
+      <div class="pc-field-row">
+        <label class="pc-field">
+          <span>{{ t("bom.colName") }} *</span>
+          <input v-model="newName" type="text" required placeholder="spring-boot" />
+        </label>
+        <label class="pc-field">
+          <span>{{ t("bom.colVersion") }} *</span>
+          <input v-model="newVersion" type="text" required placeholder="3.4.1" />
+        </label>
+        <label class="pc-field">
+          <span>{{ t("bom.colVendor") }}</span>
+          <input v-model="newVendor" type="text" placeholder="VMware" />
+        </label>
+      </div>
+      <div class="pc-field-row">
+        <label class="pc-field">
           <span>{{ t("bom.colType") }}</span>
-          <select v-model="newPkgType" class="bom-mgr__select">
-            <option value="framework">framework</option>
-            <option value="library">library</option>
-            <option value="runtime">runtime</option>
-            <option value="os">os</option>
-            <option value="container">container</option>
+          <select v-model="newPkgType">
+            <option v-for="pt in PACKAGE_TYPES" :key="pt" :value="pt">{{ pt }}</option>
           </select>
         </label>
-        <OnyxInput v-model="newLicense" :label="t('bom.colLicense')" placeholder="e.g. Apache-2.0" />
+        <label class="pc-field">
+          <span>{{ t("bom.colLicense") }}</span>
+          <input v-model="newLicense" type="text" placeholder="Apache-2.0" />
+        </label>
+        <label class="pc-field">
+          <span>{{ t("bom.purl") }}</span>
+          <input v-model="newPurl" type="text" placeholder="pkg:maven/org.springframework.boot/spring-boot@3.4.1" />
+        </label>
+      </div>
+      <div class="pc-form-actions">
+        <OnyxButton :label="t('common.cancel')" mode="outline" @click="showAddForm = false" />
         <OnyxButton :label="t('bom.addAction')" type="submit" />
-      </form>
-    </OnyxCard>
+      </div>
+    </form>
 
-    <p v-if="statusMessage" class="bom-mgr__status">{{ statusMessage }}</p>
-    <p v-if="errorMessage" class="bom-mgr__error">{{ errorMessage }}</p>
+    <p v-if="statusMessage" class="pc-alert pc-alert--ok" role="status">{{ statusMessage }}</p>
+    <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
 
-    <OnyxTable striped>
+    <div v-if="filteredEntries.length === 0" class="pc-empty">
+      <p class="pc-empty__title">{{ t("bom.emptyTitle") }}</p>
+      <p class="pc-empty__text">{{ t("bom.empty") }}</p>
+    </div>
+
+    <OnyxTable v-else>
       <template #head>
         <tr>
           <th>{{ t("bom.colName") }}</th>
@@ -168,117 +203,43 @@ onMounted(loadBOM);
           <th>{{ t("bom.colLicense") }}</th>
           <th>{{ t("bom.colSource") }}</th>
           <th v-if="includeChildren">{{ t("bom.colOrigin") }}</th>
-          <th v-if="canWrite">{{ t("admin.colActions") }}</th>
+          <th v-if="canWrite"><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
         </tr>
       </template>
 
-      <tr v-for="entry in entries" :key="entry.id">
-        <td><strong>{{ entry.name }}</strong></td>
-        <td><code>{{ entry.version }}</code></td>
+      <tr v-for="entry in filteredEntries" :key="entry.id">
+        <td class="bom__name">{{ entry.name }}</td>
+        <td class="pc-mono">{{ entry.version }}</td>
         <td>{{ entry.vendor || "—" }}</td>
-        <td><OnyxTag :label="entry.package_type" color="neutral" density="compact" /></td>
+        <td><OnyxTag :label="entry.package_type" color="neutral" /></td>
         <td>{{ entry.license || "—" }}</td>
-        <td><OnyxTag :label="entry.source" color="info" density="compact" /></td>
+        <td><OnyxTag :label="entry.source" color="info" /></td>
         <td v-if="includeChildren">
-          <OnyxLink
+          <RouterLink
             v-if="entry.source_component_id && entry.source_component_id !== componentId"
-            :href="`/inventory/${entry.source_component_id}`"
+            :to="`/inventory/${entry.source_component_id}`"
+            class="pc-name-link"
           >
             {{ entry.source_component_name || entry.source_component_id }}
-          </OnyxLink>
-          <span v-else>{{ t("bom.directOrigin") }}</span>
+          </RouterLink>
+          <span v-else class="pc-muted">{{ t("bom.directOrigin") }}</span>
         </td>
-        <td v-if="canWrite">
-          <OnyxButton
+        <td v-if="canWrite" class="pc-row-actions">
+          <OnyxIconButton
             v-if="entry.component_id === componentId"
-            :label="t('admin.delete')"
+            :icon="iconTrash"
+            :label="t('common.delete')"
             color="danger"
-            mode="outline"
-            density="compact"
-            @click="handleDelete(entry.id)"
+            @click="handleDelete(entry)"
           />
         </td>
       </tr>
-
-      <template #empty>
-        <OnyxEmpty>{{ t("bom.empty") }}</OnyxEmpty>
-      </template>
     </OnyxTable>
   </div>
 </template>
 
 <style scoped lang="scss">
-.bom-mgr {
-  display: flex;
-  flex-direction: column;
-  gap: var(--onyx-spacing-md);
-
-  &__top {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--onyx-spacing-sm);
-  }
-
-  &__check {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--onyx-spacing-2xs);
-    font-size: 0.875rem;
-    cursor: pointer;
-  }
-
-  &__import {
-    display: flex;
-    align-items: center;
-    gap: var(--onyx-spacing-xs);
-  }
-
-  &__upload-btn {
-    display: inline-flex;
-    align-items: center;
-    height: 2.25rem;
-    padding: 0 var(--onyx-spacing-sm);
-    border: var(--onyx-1px-in-rem) solid var(--onyx-color-base-primary-500);
-    border-radius: var(--onyx-radius-sm);
-    color: var(--onyx-color-base-primary-500);
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  &__form {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    gap: var(--onyx-spacing-sm);
-    align-items: flex-end;
-  }
-
-  &__field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--onyx-spacing-3xs);
-    font-size: 0.875rem;
-  }
-
-  &__select {
-    height: 2.25rem;
-    padding: 0 var(--onyx-spacing-sm);
-    border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-    border-radius: var(--onyx-radius-sm);
-    background: var(--onyx-color-base-background-blank);
-    color: var(--onyx-color-text-icons-neutral-intense);
-  }
-
-  &__status {
-    margin: 0;
-    color: var(--onyx-color-text-icons-success-intense);
-  }
-
-  &__error {
-    margin: 0;
-    color: var(--onyx-color-text-icons-danger-intense);
-  }
+.bom__name {
+  font-weight: 500;
 }
 </style>

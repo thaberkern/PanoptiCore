@@ -1,5 +1,5 @@
-// Simple two-tone (duotone) SVG icons for the PanotpiCore left sidebar navigation.
-// Primary strokes use currentColor; secondary accent fills use PanotpiCore teal/blue with soft opacity
+// Simple two-tone (duotone) SVG icons for the PanoptiCore left sidebar navigation.
+// Primary strokes use currentColor; secondary accent fills use PanoptiCore teal/blue with soft opacity
 // so every icon remains crisp and legible in both Light and Dark modes.
 
 export const iconDashboardDuotone = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">

@@ -1,4 +1,4 @@
--- PanotpiCore 0008_inventory_columns.down.sql
+-- PanoptiCore 0008_inventory_columns.down.sql
 DROP INDEX IF EXISTS idx_components_attributes_gin;
 DROP INDEX IF EXISTS idx_components_name_lower;
 DROP INDEX IF EXISTS idx_components_updated_name;

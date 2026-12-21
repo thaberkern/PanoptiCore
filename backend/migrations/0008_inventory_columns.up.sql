@@ -1,4 +1,4 @@
--- PanotpiCore 0008_inventory_columns.up.sql
+-- PanoptiCore 0008_inventory_columns.up.sql
 -- Two-tier configurable Inventory table columns (global Admin default + per-user overrides)
 -- and large-dataset (>30k artifacts) sorting/paging indexes
 

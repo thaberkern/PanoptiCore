@@ -1,0 +1,1258 @@
+/* ==========================================================================
+   Harbor UI Layer for PanoptiCore (SPEC-0021)
+   - Bridges every sit-onyx component to the Harbor Mint look (Mokka Barista)
+   - Provides shared page primitives (`pc-*`) so all masks share one grammar:
+     page header → toolbar → sections → tables/forms → empty states
+   Load order: sit-onyx/style.css → mokka-theme.css → harbor-ui.css
+   ========================================================================== */
+
+/* ---------- Status & neutral palette bridge (beats Onyx light/dark themes) ---------- */
+:root:root,
+html.dark:root,
+html.light:root {
+  --ok: var(--accent-strong);
+  --ok-soft: var(--accent-soft);
+  --info: #3B82F6;
+  --info-soft: rgb(59 130 246 / 0.13);
+
+  --onyx-color-base-success-100: var(--accent-soft);
+  --onyx-color-base-success-200: var(--accent-soft);
+  --onyx-color-base-success-400: color-mix(in srgb, var(--accent-strong) 45%, transparent);
+  --onyx-color-base-success-500: var(--accent-strong);
+  --onyx-color-text-icons-success-intense: var(--accent-text);
+  --onyx-color-text-icons-success-bold: var(--accent-text);
+
+  --onyx-color-base-warning-100: var(--warn-soft);
+  --onyx-color-base-warning-200: var(--warn-soft);
+  --onyx-color-base-warning-400: color-mix(in srgb, var(--warn) 45%, transparent);
+  --onyx-color-base-warning-500: var(--warn);
+  --onyx-color-text-icons-warning-intense: var(--warn);
+  --onyx-color-text-icons-warning-bold: var(--warn);
+
+  --onyx-color-base-danger-100: var(--neg-soft);
+  --onyx-color-base-danger-200: var(--neg-soft);
+  --onyx-color-base-danger-400: color-mix(in srgb, var(--neg) 45%, transparent);
+  --onyx-color-base-danger-500: var(--neg);
+  --onyx-color-text-icons-danger-intense: var(--neg);
+  --onyx-color-text-icons-danger-bold: var(--neg);
+
+  --onyx-color-base-info-100: var(--info-soft);
+  --onyx-color-base-info-200: var(--info-soft);
+  --onyx-color-base-info-500: var(--info);
+
+  --onyx-color-base-primary-100: var(--accent-soft);
+  --onyx-color-base-primary-200: var(--accent-soft);
+
+  --onyx-color-base-neutral-300: var(--border-strong);
+  --onyx-color-base-neutral-400: var(--muted);
+  --onyx-color-text-icons-neutral-soft: var(--muted);
+  --onyx-color-text-icons-neutral-bold: var(--foreground);
+}
+
+/* ---------- Typography & density token bridge ---------- */
+:root {
+  --onyx-font-family-paragraph: var(--font);
+  --onyx-font-family-h4: var(--font);
+  --onyx-font-family-data: var(--font);
+  --onyx-font-family-mono: var(--font-mono);
+
+  --pc-radius: 8px;
+  --pc-radius-lg: 12px;
+  --pc-control-h: 2.25rem;
+  --pc-control-h-sm: 1.9rem;
+  --pc-gap: 0.75rem;
+}
+
+.mokka-app,
+.mokka-auth-wrap {
+  --onyx-font-size-xl: 1.5rem;
+  --onyx-font-line-height-xl: 2rem;
+  --onyx-font-size-lg: 1.05rem;
+  --onyx-font-line-height-lg: 1.5rem;
+  --onyx-font-size-md: 0.875rem;
+  --onyx-font-line-height-md: 1.35rem;
+  --onyx-font-size-sm: 0.8rem;
+  --onyx-font-line-height-sm: 1.15rem;
+  --onyx-font-size-xs: 0.72rem;
+}
+
+/* ---------- Page container: remove Onyx grid paddings inside the panel ---------- */
+.mokka-main-panel .onyx-grid-layout {
+  padding: 0 !important;
+  margin: 0 !important;
+  max-width: none !important;
+}
+
+/* ---------- Headlines ---------- */
+.onyx-headline {
+  font-family: var(--font) !important;
+  color: var(--foreground);
+  letter-spacing: -0.015em;
+  font-weight: 600 !important;
+  margin: 0;
+}
+.onyx-headline--h1 {
+  font-size: 1.5rem !important;
+  line-height: 2rem !important;
+}
+.onyx-headline--h2 {
+  font-size: 1.05rem !important;
+  line-height: 1.5rem !important;
+}
+.onyx-headline--h3 {
+  font-size: 0.95rem !important;
+  line-height: 1.35rem !important;
+}
+.onyx-headline--h4,
+.onyx-headline--h5,
+.onyx-headline--h6 {
+  font-size: 0.85rem !important;
+}
+
+/* ---------- Buttons (Harbor btn-primary / btn-outline / ghost) ---------- */
+.onyx-button {
+  --onyx-button-border-radius: var(--pc-radius);
+  min-height: var(--pc-control-h);
+  padding: 0.45rem 0.95rem !important;
+  border-radius: var(--pc-radius) !important;
+  font-family: var(--font) !important;
+  font-size: 0.875rem !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  gap: 0.4rem;
+  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s, color 0.15s;
+}
+.onyx-button .onyx-button__label {
+  font-size: inherit !important;
+  font-weight: inherit !important;
+  line-height: inherit !important;
+}
+.onyx-button .onyx-ripple {
+  display: none;
+}
+
+/* primary filled */
+.onyx-button--primary.onyx-button--default {
+  background: var(--accent) !important;
+  border: 1px solid var(--accent) !important;
+  color: var(--accent-fg) !important;
+  box-shadow: var(--accent-shadow);
+}
+.onyx-button--primary.onyx-button--default:hover:not(:disabled) {
+  background: var(--accent-strong) !important;
+  border-color: var(--accent-strong) !important;
+}
+
+/* outline → neutral Harbor outline (accent only on hover/focus) */
+.onyx-button--outline {
+  background: var(--surface) !important;
+  border: 1px solid var(--border-strong) !important;
+  color: var(--foreground) !important;
+  box-shadow: none !important;
+}
+.onyx-button--outline:hover:not(:disabled) {
+  background: var(--hover) !important;
+}
+.onyx-button--danger.onyx-button--outline {
+  color: var(--neg) !important;
+}
+.onyx-button--danger.onyx-button--outline:hover:not(:disabled) {
+  background: var(--neg-soft) !important;
+  border-color: color-mix(in srgb, var(--neg) 45%, transparent) !important;
+}
+
+/* plain → ghost */
+.onyx-button--plain {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: var(--muted) !important;
+  box-shadow: none !important;
+}
+.onyx-button--plain:hover:not(:disabled) {
+  background: var(--hover) !important;
+  color: var(--foreground) !important;
+}
+
+/* danger filled */
+.onyx-button--danger.onyx-button--default {
+  background: var(--neg) !important;
+  border: 1px solid var(--neg) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+
+.onyx-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.onyx-button:focus-visible {
+  outline: none !important;
+  box-shadow: var(--focus-ring) !important;
+}
+
+/* Small buttons: inside toolbars, tables, cards and section heads */
+.pc-btn-sm.onyx-button,
+.pc-toolbar--sm .onyx-button,
+.onyx-table .onyx-button,
+.pc-section__head .onyx-button {
+  min-height: var(--pc-control-h-sm);
+  padding: 0.3rem 0.7rem !important;
+  font-size: 0.8rem !important;
+}
+
+/* ---------- Icon buttons ---------- */
+.onyx-icon-button {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px;
+  padding: 0 !important;
+  border-radius: 7px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--muted) !important;
+  box-shadow: none !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+}
+.onyx-icon-button svg,
+.onyx-icon-button .onyx-icon {
+  --icon-size: 16px;
+  width: 16px !important;
+  height: 16px !important;
+}
+.onyx-icon-button:hover:not(:disabled) {
+  background: var(--hover) !important;
+  color: var(--foreground) !important;
+}
+.onyx-icon-button--danger:hover:not(:disabled) {
+  background: var(--neg-soft) !important;
+  color: var(--neg) !important;
+}
+.onyx-icon-button:disabled {
+  opacity: 0.35;
+}
+
+/* ---------- Tabs (Harbor underline tabs) ---------- */
+.onyx-tabs__header {
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 1.1rem;
+}
+.onyx-tabs__tablist {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.onyx-tab {
+  font-family: var(--font) !important;
+  font-size: 0.875rem !important;
+  line-height: 1.25rem !important;
+  font-weight: 500 !important;
+  color: var(--muted) !important;
+  padding: 0.6rem 0.85rem !important;
+  margin-bottom: -1px;
+  border-radius: 0 !important;
+  border-bottom: 2px solid transparent !important;
+  background: transparent !important;
+  white-space: nowrap;
+}
+.onyx-tab:enabled:hover {
+  color: var(--foreground) !important;
+  background: transparent !important;
+}
+.onyx-tab--selected {
+  color: var(--foreground) !important;
+  border-bottom-color: var(--accent-strong) !important;
+}
+.onyx-tab--selected .onyx-tab__label::after {
+  display: none !important;
+}
+.onyx-tab:focus-visible {
+  outline: none !important;
+  box-shadow: inset var(--focus-ring) !important;
+}
+
+/* ---------- Tags → Harbor badges ---------- */
+.onyx-tag {
+  border-radius: 6px !important;
+  padding: 0.1rem 0.5rem !important;
+  font-family: var(--font) !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em;
+  line-height: 1.1rem !important;
+  border: 1px solid var(--border) !important;
+  background: var(--surface-2) !important;
+  color: var(--muted) !important;
+}
+.onyx-tag .onyx-text--small {
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
+.onyx-tag--primary,
+.onyx-tag--success {
+  background: var(--accent-soft) !important;
+  color: var(--accent-text) !important;
+  border-color: transparent !important;
+}
+.onyx-tag--warning {
+  background: var(--warn-soft) !important;
+  color: var(--warn) !important;
+  border-color: transparent !important;
+}
+.onyx-tag--danger {
+  background: var(--neg-soft) !important;
+  color: var(--neg) !important;
+  border-color: transparent !important;
+}
+.onyx-tag--info {
+  background: color-mix(in srgb, #3B82F6 14%, transparent) !important;
+  color: #3B82F6 !important;
+  border-color: transparent !important;
+}
+html.dark .onyx-tag--info,
+[data-mode="dark"] .onyx-tag--info {
+  color: #7FB1FF !important;
+}
+.onyx-tag--interactive {
+  cursor: pointer;
+}
+.onyx-tag--interactive:hover {
+  filter: brightness(1.05);
+  border-color: var(--border-strong) !important;
+}
+
+/* ---------- Onyx inputs (form-element-v2) ---------- */
+.onyx-form-element-v2 {
+  gap: 0.35rem;
+}
+.onyx-form-element-v2__label {
+  color: var(--foreground) !important;
+  font-size: 0.8rem !important;
+  font-weight: 500 !important;
+  line-height: 1.1rem !important;
+}
+.onyx-form-element-v2__label label {
+  font-size: inherit !important;
+}
+.onyx-required-marker {
+  color: var(--neg);
+}
+.onyx-form-element-v2__content {
+  height: var(--pc-control-h) !important;
+  min-height: var(--pc-control-h);
+  border-radius: var(--pc-radius) !important;
+  background: var(--surface) !important;
+  outline: 1px solid var(--border-strong) !important;
+  outline-offset: -1px;
+  border: none !important;
+  box-shadow: none !important;
+  padding-block: 0 !important;
+  transition: outline-color 0.15s, box-shadow 0.15s;
+}
+.onyx-form-element-v2__content:hover {
+  outline-color: color-mix(in srgb, var(--border-strong) 60%, var(--muted)) !important;
+}
+.onyx-form-element-v2__content:focus-within {
+  outline-color: var(--accent-strong) !important;
+  box-shadow: var(--focus-ring) !important;
+}
+.onyx-form-element-v2__input {
+  font-family: var(--font) !important;
+  font-size: 0.875rem !important;
+  color: var(--foreground) !important;
+}
+.onyx-form-element-v2__input::placeholder {
+  color: var(--muted) !important;
+  opacity: 0.85;
+}
+.onyx-form-element-v2__bottom {
+  font-size: 0.75rem !important;
+  color: var(--muted);
+}
+
+/* ---------- Native form controls (select, inputs, textarea) ---------- */
+.mokka-app :where(select, textarea, input:not([type]), input[type="text"], input[type="search"], input[type="number"],
+  input[type="date"], input[type="email"], input[type="url"], input[type="password"], input[type="datetime-local"]):not(.onyx-form-element-v2__input),
+.mokka-auth-wrap :where(select, input[type="text"], input[type="email"], input[type="password"]),
+.pc-input {
+  min-height: var(--pc-control-h);
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--pc-radius);
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  max-width: 100%;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.mokka-app :where(select) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238A9AB2' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  cursor: pointer;
+}
+.mokka-app :where(textarea) {
+  min-height: 5.5rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+.mokka-app :where(select, textarea, input):focus-visible {
+  outline: none;
+  border-color: var(--accent-strong);
+  box-shadow: var(--focus-ring);
+}
+.mokka-app :where(select, textarea, input):disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.mokka-app :where(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--accent-strong);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+}
+.pc-input--sm,
+.mokka-app :where(.pc-toolbar--sm) :where(select, input) {
+  min-height: var(--pc-control-h-sm);
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+  font-size: 0.8rem;
+}
+
+/* ---------- Cards → flat Harbor sections inside the main panel ---------- */
+.onyx-card {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--pc-radius-lg) !important;
+  box-shadow: none !important;
+  padding: 1rem 1.25rem !important;
+  gap: 0.85rem !important;
+}
+
+/* ---------- Tables ---------- */
+.onyx-table-wrapper {
+  border: 1px solid var(--border) !important;
+  border-radius: var(--pc-radius-lg) !important;
+  overflow: hidden;
+  background: var(--surface);
+}
+.onyx-table {
+  font-family: var(--font) !important;
+}
+.onyx-table th {
+  padding: 0.55rem 0.75rem !important;
+  height: auto !important;
+}
+.onyx-table td {
+  padding: 0.6rem 0.75rem !important;
+  height: auto !important;
+  font-family: var(--font) !important;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+  vertical-align: middle;
+}
+.onyx-table tbody tr:last-child td {
+  border-bottom: none !important;
+}
+.onyx-table td strong {
+  font-weight: 500;
+}
+.onyx-data-grid,
+.onyx-table__headline,
+.onyx-table-wrapper__headline {
+  font-family: var(--font);
+}
+
+/* ---------- Links ---------- */
+.onyx-link {
+  color: var(--accent-text) !important;
+  font-weight: 500;
+}
+
+/* ---------- Empty ---------- */
+.onyx-empty {
+  border: 1px dashed var(--border-strong);
+  border-radius: 14px;
+  padding: 2rem 1rem !important;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* ==========================================================================
+   Shared page primitives (pc-*)
+   ========================================================================== */
+
+/* Page: vertical rhythm */
+.pc-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+/* Page header: title + subtitle left, primary actions right */
+.pc-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.pc-page-head__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.pc-page-head__crumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.pc-page-head__crumbs a {
+  color: var(--muted);
+}
+.pc-page-head__crumbs a:hover {
+  color: var(--foreground);
+  text-decoration: none;
+}
+.pc-page-head__title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+}
+.pc-page-head__count {
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  letter-spacing: 0;
+}
+.pc-page-head__subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+  max-width: 72ch;
+}
+.pc-page-head__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.15rem;
+}
+.pc-page-head__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+/* Toolbar: one row of search, filters and view switches */
+.pc-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.pc-toolbar__spacer {
+  flex: 1;
+}
+.pc-toolbar__label {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Search input with leading icon */
+.pc-search {
+  position: relative;
+  display: flex;
+  flex: 1 1 240px;
+  min-width: 200px;
+  max-width: 420px;
+}
+.pc-search svg {
+  position: absolute;
+  left: 0.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.pc-search input {
+  width: 100%;
+  padding-left: 2.1rem !important;
+}
+
+/* Segmented control (view switches) */
+.pc-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--pc-radius);
+  background: var(--surface-2);
+}
+.pc-seg__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: calc(var(--pc-control-h) - 6px);
+  padding: 0.25rem 0.7rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s, color 0.15s;
+}
+.pc-seg__btn:hover {
+  color: var(--foreground);
+}
+.pc-seg__btn.is-active,
+.pc-seg__btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--card-shadow);
+}
+.pc-seg__btn svg {
+  width: 16px;
+  height: 16px;
+}
+.pc-seg__btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Square icon button (native) */
+.pc-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--pc-control-h);
+  height: var(--pc-control-h);
+  border-radius: var(--pc-radius);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.15s, color 0.15s;
+}
+.pc-icon-btn:hover {
+  background: var(--hover);
+  color: var(--foreground);
+}
+.pc-icon-btn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-color: transparent;
+}
+.pc-icon-btn--ghost {
+  border-color: transparent;
+  background: transparent;
+  width: 30px;
+  height: 30px;
+}
+
+/* Chips (filter pills, quick questions) */
+.pc-chips {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.pc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+.pc-chip:hover {
+  background: var(--hover);
+}
+.pc-chip.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent-strong) 45%, transparent);
+}
+.pc-chip__count {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.pc-chip.is-active .pc-chip__count {
+  background: var(--surface);
+  color: var(--accent-text);
+}
+
+/* Section card */
+.pc-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--pc-radius-lg);
+  background: var(--surface);
+  min-width: 0;
+}
+.pc-section--tinted {
+  background: var(--surface-2);
+}
+.pc-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.pc-section__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+.pc-section__desc {
+  margin: -0.5rem 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+/* Forms */
+.pc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.pc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.pc-field > label,
+.pc-field > span:first-child,
+.pc-field-label {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.pc-field :where(select, input, textarea) {
+  width: 100%;
+}
+.pc-field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.75rem 1rem;
+  align-items: start;
+}
+.pc-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--foreground);
+  cursor: pointer;
+}
+.pc-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Key/value list */
+.pc-kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.45rem 1.25rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+.pc-kv dt {
+  color: var(--muted);
+}
+.pc-kv dd {
+  margin: 0;
+  font-weight: 500;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Text helpers */
+.pc-muted {
+  color: var(--muted);
+}
+.pc-hint {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.45;
+  margin: 0;
+}
+.pc-mono {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+.pc-name-link {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.pc-name-link:hover {
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+/* Alerts */
+.pc-alert {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.pc-alert--ok {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent-strong) 45%, transparent);
+  color: var(--accent-text);
+}
+.pc-alert--warn {
+  background: var(--warn-soft);
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  color: var(--warn);
+}
+.pc-alert--err {
+  background: var(--neg-soft);
+  border-color: color-mix(in srgb, var(--neg) 45%, transparent);
+  color: var(--neg);
+}
+
+/* Badge (native) */
+.pc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.1rem;
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+.pc-badge--accent {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-color: transparent;
+}
+.pc-badge--warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-color: transparent;
+}
+.pc-badge--neg {
+  background: var(--neg-soft);
+  color: var(--neg);
+  border-color: transparent;
+}
+
+/* Empty state */
+.pc-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.35rem;
+  padding: 2.25rem 1rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: 14px;
+  color: var(--muted);
+}
+.pc-empty__title {
+  margin: 0.25rem 0 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.pc-empty__text {
+  margin: 0 0 0.5rem;
+  max-width: 420px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.pc-empty__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* Row actions inside tables */
+.pc-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.15rem;
+  flex-wrap: nowrap;
+}
+
+/* Clickable table rows */
+.pc-row-link {
+  cursor: pointer;
+}
+
+/* Settings layout: sub navigation left, content right (Admin) */
+.pc-settings {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.pc-subnav {
+  position: sticky;
+  top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.pc-subnav__label {
+  padding: 0.6rem 0.75rem 0.3rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pc-subnav__item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.45rem 0.75rem;
+  border: none;
+  border-radius: var(--pc-radius);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+.pc-subnav__item:hover {
+  background: var(--hover);
+  color: var(--foreground);
+}
+.pc-subnav__item.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.pc-subnav__item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Modal */
+.pc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--backdrop);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+  padding: 1rem;
+}
+.pc-modal {
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.4rem 1.5rem;
+  box-shadow: var(--pop-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.pc-modal--wide {
+  max-width: 760px;
+}
+.pc-modal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.pc-modal__title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+/* Grid helpers */
+.pc-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.pc-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 0.9rem;
+}
+
+@media (max-width: 960px) {
+  .pc-settings {
+    grid-template-columns: 1fr;
+  }
+  .pc-subnav {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.5rem;
+  }
+  .pc-subnav__label {
+    display: none;
+  }
+  .pc-subnav__item {
+    width: auto;
+    white-space: nowrap;
+  }
+  .pc-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 860px) {
+  .pc-page-head__actions {
+    margin-left: 0;
+  }
+  .pc-search {
+    max-width: none;
+  }
+}
+
+/* Top bar search: the pill owns border & focus ring */
+.mokka-app .mokka-search-pill input {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  min-height: 0;
+  padding: 0.55rem 0;
+}
+
+.pc-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Expandable record list (ADRs, BOM, …) */
+.pc-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--pc-radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+.pc-list__item + .pc-list__item {
+  border-top: 1px solid var(--border-subtle);
+}
+.pc-list__item.is-open {
+  background: var(--surface-2);
+}
+.pc-list__row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.7rem 1rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pc-list__row:hover {
+  background: var(--hover);
+}
+.pc-list__row:focus-visible {
+  outline: none;
+  box-shadow: inset var(--focus-ring);
+}
+.pc-list__chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.pc-list__item.is-open .pc-list__chevron {
+  transform: rotate(90deg);
+}
+.pc-list__main {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+}
+.pc-list__title {
+  font-weight: 500;
+  color: var(--foreground);
+}
+.pc-list__code {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.pc-list__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.pc-list__detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 0.25rem 1rem 1rem 2.6rem;
+}
+.pc-list__section h4 {
+  margin: 0 0 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pc-prose {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  color: var(--foreground);
+}
+
+/* Tabs never hide entries behind an invisible scroll area: wrap onto a second line. */
+.mokka-app .onyx-tabs__tablist {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+
+/* Vue Flow (ARM diagrams, capability graph) in Harbor colors — light and dark. */
+.mokka-app .vue-flow__edge-textbg {
+  fill: var(--surface-2);
+}
+.mokka-app .vue-flow__edge-text {
+  fill: var(--muted);
+  font-family: var(--font);
+  font-size: 11px;
+}
+.mokka-app .vue-flow__edge-path {
+  stroke: var(--border-strong);
+}
+.mokka-app .vue-flow__minimap {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--pc-radius);
+  overflow: hidden;
+}
+.mokka-app .vue-flow__minimap-mask {
+  fill: color-mix(in srgb, var(--background) 70%, transparent);
+}
+.mokka-app .vue-flow__minimap-node {
+  fill: var(--border-strong);
+}
+.mokka-app .vue-flow__controls {
+  border: 1px solid var(--border);
+  border-radius: var(--pc-radius);
+  overflow: hidden;
+  box-shadow: none;
+}
+.mokka-app .vue-flow__controls-button {
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  color: var(--foreground);
+  fill: var(--foreground);
+}
+.mokka-app .vue-flow__controls-button:hover {
+  background: var(--hover);
+}
+.mokka-app .vue-flow__controls-button svg {
+  fill: currentColor;
+}
+.mokka-app .vue-flow__background pattern circle,
+.mokka-app .vue-flow__background pattern path {
+  fill: var(--border);
+}

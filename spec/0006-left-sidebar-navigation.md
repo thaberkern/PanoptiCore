@@ -9,7 +9,7 @@
 
 - Replace the horizontal top navigation bar with a **left vertical sidebar** using native Onyx components:
   - `<OnyxAppLayout nav-bar-alignment="left">`
-  - `<OnyxNavBar v-model:expanded="sidebarExpanded" app-name="PanotpiCore" logo-url="/favicon.svg" orientation="vertical">`
+  - `<OnyxNavBar v-model:expanded="sidebarExpanded" app-name="PanoptiCore" logo-url="/favicon.svg" orientation="vertical">`
 - **Default state:** The left sidebar is **expanded by default (`sidebarExpanded = true`)** on desktop so menu labels, icons, and the version badge are immediately visible without hovering or clicking.
 - Responsive behavior: collapsible/vertical sidebar on desktop, automatic mobile drawer on narrow viewports.
 

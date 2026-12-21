@@ -1,4 +1,4 @@
-// PanotpiCore k6 Load Test Suite (SPEC-0013)
+// PanoptiCore k6 Load Test Suite (SPEC-0013)
 // Simulates up to 200 concurrent active users (90% reads: Infinite Scroll cursor paging,
 // Advanced/BOM filters, Lazy Tree expand, Capability Analytics, KPI Scorecard; 10% writes).
 //

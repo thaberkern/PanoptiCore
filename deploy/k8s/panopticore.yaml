@@ -1,4 +1,4 @@
-# PanotpiCore Production Kubernetes Manifests (SPEC-0013)
+# PanoptiCore Production Kubernetes Manifests (SPEC-0013)
 # Targets >10,000 registered users, up to 200 concurrent active users, >30,000 artifacts
 ---
 apiVersion: v1

@@ -5,7 +5,7 @@
 
 ## Context
 
-PanotpiCore requires interactive, Ardoq/LeanIX-style dependency graphs and Schwarz ARM diagrams (both operational Product-level and scaled Domain-level views) that stay synchronized with the underlying PostgreSQL Fact Sheet graph and match the Onyx Design System.
+PanoptiCore requires interactive, Ardoq/LeanIX-style dependency graphs and Schwarz ARM diagrams (both operational Product-level and scaled Domain-level views) that stay synchronized with the underlying PostgreSQL Fact Sheet graph and match the Onyx Design System.
 
 ## Decision
 

@@ -1,5 +1,3 @@
-import "@fontsource-variable/source-code-pro";
-import "@fontsource-variable/source-sans-3";
 import "sit-onyx/style.css";
 import "sit-onyx/global.css";
 import "@vue-flow/core/dist/style.css";

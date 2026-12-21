@@ -8,7 +8,7 @@
 
 ## 1. Purpose
 
-Scale PanotpiCore's Inventory view to **> 30,000 artifacts** while giving architects both a classic **flat list** and an expandable **hierarchical tree list** (toggleable via top-right icon buttons), **server-side sorting across all columns**, **paginated / lazy-loaded fetching**, and **two-tier configurable table columns** (global Admin default + per-user individual override).
+Scale PanoptiCore's Inventory view to **> 30,000 artifacts** while giving architects both a classic **flat list** and an expandable **hierarchical tree list** (toggleable via top-right icon buttons), **server-side sorting across all columns**, **paginated / lazy-loaded fetching**, and **two-tier configurable table columns** (global Admin default + per-user individual override).
 
 ---
 
@@ -16,7 +16,7 @@ Scale PanotpiCore's Inventory view to **> 30,000 artifacts** while giving archit
 
 Directly above the Inventory table on the top right, two compact icon toggle buttons switch between:
 1. **Flat List (`view=list`, default):** Paginated Fact Sheet table (`25` / `50` / `100` items per page) with total count and page navigation (`OnyxPagination` / Prev-Next).
-2. **Hierarchy Tree List (`view=tree`):** Expandable tree table (`▸` / `▾`) following the canonical PanotpiCore hierarchy:
+2. **Hierarchy Tree List (`view=tree`):** Expandable tree table (`▸` / `▾`) following the canonical PanoptiCore hierarchy:
    `Capability (L1 -> L2 -> LX)` → `Product` (`SUPPORTS_CAPABILITY`) → `Application` (`CONTAINS_APPLICATION` / `REALIZES_FUNCTION`) → `SoftwareComponent` (`CONTAINS_COMPONENT`) → `MicroComponent` (`CONTAINS_MICROCOMPONENT`).
    - Top-level roots are paginated (`limit=50, offset=0`).
    - Each row exposes `has_children` and `child_count`; expanding a row lazy-loads its direct children via `POST /api/v1/components/tree` (`parent_id`), with a **"Load more..."** button if a parent has more children than the page limit.

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { iconTrash } from "@sit-onyx/icons";
-import { OnyxButton, OnyxCard, OnyxHeadline, OnyxIconButton, OnyxInput, OnyxTable, OnyxTag } from "sit-onyx";
+import { iconLocationTarget as iconTarget, iconTrash } from "@sit-onyx/icons";
+import { OnyxButton, OnyxIconButton, OnyxTable, OnyxTag } from "sit-onyx";
 import { onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import {
   apiClient,
   type ComponentDTO,
@@ -11,8 +12,23 @@ import {
   type KPIScopeType,
 } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
+import { confirmDelete } from "@/composables/confirmDelete";
+import { vModalEscape } from "@/composables/vModalEscape";
 
+const { t } = useI18n();
 const authStore = useAuthStore();
+
+const dialog = ref<"" | "target" | "kpi">("");
+function openTargetDialog(kpiId?: string) {
+  if (kpiId) selectedKpiId.value = kpiId;
+  errorMsg.value = "";
+  dialog.value = "target";
+}
+
+function openKpiDialog() {
+  errorMsg.value = "";
+  dialog.value = "kpi";
+}
 
 const kpis = ref<KPIDefinitionDTO[]>([]);
 const domains = ref<ComponentDTO[]>([]);
@@ -55,9 +71,10 @@ function scopeOptionsFor(st: KPIScopeType): ComponentDTO[] {
 }
 
 function scopeEntityName(st: KPIScopeType, id?: string | null): string {
-  if (st === "global" || !id) return "Global";
+  if (st === "global" || !id) return t("kpi.scopes.global");
   const found = scopeOptionsFor(st).find((c) => c.id === id);
-  return found ? `${st}: ${found.name}` : `${st}: ${id}`;
+  const label = t(`kpi.scopes.${st}`);
+  return found ? `${label}: ${found.name}` : `${label}: ${id}`;
 }
 
 async function loadAll() {
@@ -77,7 +94,7 @@ async function loadAll() {
       selectedKpiId.value = kpiRes.items[0].id;
     }
   } catch (err) {
-    errorMsg.value = err instanceof Error ? err.message : "Failed to load KPIs";
+    errorMsg.value = err instanceof Error ? err.message : t("kpiAdmin.errors.load");
   }
 }
 
@@ -91,26 +108,28 @@ async function saveTarget() {
       scope_id: targetScopeType.value === "global" ? null : targetScopeId.value || null,
       target_value: Number(targetValue.value),
       warning_threshold: Number(warningThreshold.value),
-      critical_threshold: criticalThreshold.value.trim() ? Number(criticalThreshold.value) : null,
+      critical_threshold: String(criticalThreshold.value).trim() ? Number(criticalThreshold.value) : null,
       target_date: targetDate.value.trim() || null,
     });
-    statusMsg.value = "Target saved successfully.";
+    statusMsg.value = t("kpiAdmin.targetSaved");
+    dialog.value = "";
     await loadAll();
   } catch (err) {
-    errorMsg.value = err instanceof Error ? err.message : "Failed to save target";
+    errorMsg.value = err instanceof Error ? err.message : t("kpiAdmin.errors.save");
   }
 }
 
 async function removeTarget(kpiId: string, targetId: string) {
   if (!authStore.accessToken) return;
+  if (!(await confirmDelete())) return;
   statusMsg.value = "";
   errorMsg.value = "";
   try {
     await apiClient.deleteKPITarget(authStore.accessToken, kpiId, targetId);
-    statusMsg.value = "Target removed.";
+    statusMsg.value = t("kpiAdmin.targetRemoved");
     await loadAll();
   } catch (err) {
-    errorMsg.value = err instanceof Error ? err.message : "Failed to delete target";
+    errorMsg.value = err instanceof Error ? err.message : t("kpiAdmin.errors.delete");
   }
 }
 
@@ -157,23 +176,25 @@ async function createCustomKPI() {
     newKey.value = "";
     newName.value = "";
     newDesc.value = "";
-    statusMsg.value = "KPI created.";
+    statusMsg.value = t("kpiAdmin.created");
+    dialog.value = "";
     await loadAll();
   } catch (err) {
-    errorMsg.value = err instanceof Error ? err.message : "Failed to create KPI";
+    errorMsg.value = err instanceof Error ? err.message : t("kpiAdmin.errors.save");
   }
 }
 
 async function removeKPI(id: string) {
   if (!authStore.accessToken) return;
+  if (!(await confirmDelete())) return;
   statusMsg.value = "";
   errorMsg.value = "";
   try {
     await apiClient.deleteKPI(authStore.accessToken, id);
-    statusMsg.value = "KPI deleted.";
+    statusMsg.value = t("kpiAdmin.deleted");
     await loadAll();
   } catch (err) {
-    errorMsg.value = err instanceof Error ? err.message : "Failed to delete KPI";
+    errorMsg.value = err instanceof Error ? err.message : t("kpiAdmin.errors.delete");
   }
 }
 
@@ -181,193 +202,242 @@ onMounted(loadAll);
 </script>
 
 <template>
-  <div class="kpi-admin">
-    <p v-if="statusMsg" class="kpi-admin__msg kpi-admin__msg--ok">{{ statusMsg }}</p>
-    <p v-if="errorMsg" class="kpi-admin__msg kpi-admin__msg--err">{{ errorMsg }}</p>
+  <div class="pc-page">
+    <div class="pc-toolbar">
+      <span class="pc-toolbar__spacer" />
+      <OnyxButton :label="t('kpiAdmin.setTarget')" mode="outline" @click="openTargetDialog()" />
+      <OnyxButton :label="t('kpiAdmin.newKpi')" @click="openKpiDialog" />
+    </div>
 
-    <OnyxTable striped>
+    <p v-if="statusMsg" class="pc-alert pc-alert--ok" role="status">{{ statusMsg }}</p>
+    <p v-if="errorMsg && !dialog" class="pc-alert pc-alert--err" role="alert">{{ errorMsg }}</p>
+
+    <OnyxTable>
       <template #head>
         <tr>
-          <th>Key / Name</th>
-          <th>Category</th>
-          <th>Formula</th>
-          <th>Targets (Global &amp; Scopes)</th>
-          <th>Actions</th>
+          <th>{{ t("kpiAdmin.colKpi") }}</th>
+          <th>{{ t("kpiAdmin.colCategory") }}</th>
+          <th>{{ t("kpiAdmin.colFormula") }}</th>
+          <th>{{ t("kpiAdmin.colTargets") }}</th>
+          <th><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
         </tr>
       </template>
       <tr v-for="k in kpis" :key="k.id">
         <td>
-          <strong>{{ k.name }}</strong>
-          <div class="kpi-admin__sub">{{ k.key }}</div>
+          <div class="kpi-admin__name">{{ k.name }}</div>
+          <div class="pc-mono pc-muted kpi-admin__key">{{ k.key }}</div>
         </td>
         <td><OnyxTag :label="k.category" color="info" /></td>
-        <td>{{ k.calculation_type }} ({{ k.direction === "higher_is_better" ? "↑" : "↓" }})</td>
+        <td class="pc-mono">{{ k.calculation_type }} {{ k.direction === "higher_is_better" ? "↑" : "↓" }}</td>
         <td>
-          <div v-for="tgt in k.targets ?? []" :key="tgt.id" class="kpi-admin__target-row">
+          <div v-for="tgt in k.targets ?? []" :key="tgt.id" class="kpi-admin__target">
             <span>
-              <strong>{{ scopeEntityName(tgt.scope_type, tgt.scope_id) }}:</strong>
-              Target {{ tgt.target_value }}{{ k.unit === "percent" ? "%" : "" }}
-              (Warn: {{ tgt.warning_threshold }}{{ k.unit === "percent" ? "%" : "" }})
-              <span v-if="tgt.target_date"> · by {{ tgt.target_date }}</span>
+              <span class="kpi-admin__scope">{{ scopeEntityName(tgt.scope_type, tgt.scope_id) }}</span>
+              {{ t("kpiAdmin.targetSummary", { target: `${tgt.target_value}${k.unit === "percent" ? "%" : ""}`, warn: `${tgt.warning_threshold}${k.unit === "percent" ? "%" : ""}` }) }}
+              <span v-if="tgt.target_date" class="pc-muted"> · {{ tgt.target_date }}</span>
             </span>
-            <OnyxButton
+            <button
               v-if="tgt.scope_type !== 'global' && tgt.id"
-              label="×"
-              mode="plain"
-              density="compact"
+              type="button"
+              class="pc-icon-btn pc-icon-btn--ghost kpi-admin__remove"
+              :aria-label="t('kpiAdmin.removeTarget')"
+              :title="t('kpiAdmin.removeTarget')"
               @click="removeTarget(k.id, tgt.id)"
-            />
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            </button>
           </div>
         </td>
-        <td>
-          <OnyxIconButton :icon="iconTrash" label="Delete" color="danger" density="compact" @click="removeKPI(k.id)" />
+        <td class="pc-row-actions">
+          <OnyxIconButton :icon="iconTarget" :label="t('kpiAdmin.setTarget')" color="neutral" @click="openTargetDialog(k.id)" />
+          <OnyxIconButton :icon="iconTrash" :label="t('common.delete')" color="danger" @click="removeKPI(k.id)" />
         </td>
       </tr>
     </OnyxTable>
 
-    <div class="kpi-admin__forms">
-      <OnyxCard>
-        <OnyxHeadline is="h3">Set / Override KPI Target Value</OnyxHeadline>
-        <div class="kpi-admin__grid">
-          <label class="kpi-admin__field">
-            <span>KPI</span>
-            <select v-model="selectedKpiId" class="kpi-admin__select">
-              <option v-for="k in kpis" :key="k.id" :value="k.id">{{ k.name }} ({{ k.key }})</option>
-            </select>
-          </label>
-          <label class="kpi-admin__field">
-            <span>Scope Type</span>
-            <select v-model="targetScopeType" class="kpi-admin__select">
-              <option value="global">Global (Default)</option>
-              <option value="domain">Domain</option>
-              <option value="capability">Capability</option>
-              <option value="team">Team</option>
-            </select>
-          </label>
-          <label v-if="targetScopeType !== 'global'" class="kpi-admin__field">
-            <span>Scope Entity</span>
-            <select v-model="targetScopeId" class="kpi-admin__select">
-              <option v-for="opt in scopeOptionsFor(targetScopeType)" :key="opt.id" :value="opt.id">
-                {{ opt.name }}
-              </option>
-            </select>
-          </label>
-          <OnyxInput v-model="targetValue" label="Target Value" type="number" />
-          <OnyxInput v-model="warningThreshold" label="Warning Threshold" type="number" />
-          <OnyxInput v-model="criticalThreshold" label="Critical Threshold (optional)" type="number" />
-          <OnyxInput v-model="targetDate" label="Target Date (YYYY-MM-DD)" placeholder="2027-06-30" />
+    <!-- Dialog: set / override target -->
+    <div v-if="dialog === 'target'" class="pc-modal-backdrop" @click.self="dialog = ''">
+      <form v-modal-escape="() => (dialog = '')" class="pc-modal" role="dialog" aria-modal="true" @submit.prevent="saveTarget">
+        <div class="pc-modal__head">
+          <h2 class="pc-modal__title">{{ t("kpiAdmin.setTargetTitle") }}</h2>
         </div>
-        <div class="kpi-admin__actions">
-          <OnyxButton label="Save Target" @click="saveTarget" />
+        <label class="pc-field">
+          <span>KPI</span>
+          <select v-model="selectedKpiId" required>
+            <option v-for="k in kpis" :key="k.id" :value="k.id">{{ k.name }}</option>
+          </select>
+        </label>
+        <div class="pc-field-row">
+          <label class="pc-field">
+            <span>{{ t("kpi.scope") }}</span>
+            <select v-model="targetScopeType">
+              <option value="global">{{ t("kpiAdmin.scopeGlobalDefault") }}</option>
+              <option value="domain">{{ t("kpi.scopes.domain") }}</option>
+              <option value="capability">{{ t("kpi.scopes.capability") }}</option>
+              <option value="team">{{ t("kpi.scopes.team") }}</option>
+            </select>
+          </label>
+          <label v-if="targetScopeType !== 'global'" class="pc-field">
+            <span>{{ t("kpi.scopeEntity") }}</span>
+            <select v-model="targetScopeId" required>
+              <option v-for="opt in scopeOptionsFor(targetScopeType)" :key="opt.id" :value="opt.id">{{ opt.name }}</option>
+            </select>
+          </label>
         </div>
-      </OnyxCard>
+        <div class="pc-field-row">
+          <label class="pc-field">
+            <span>{{ t("kpiAdmin.targetValue") }} *</span>
+            <input v-model="targetValue" type="number" step="any" required />
+          </label>
+          <label class="pc-field">
+            <span>{{ t("kpiAdmin.warningThreshold") }} *</span>
+            <input v-model="warningThreshold" type="number" step="any" required />
+          </label>
+          <label class="pc-field">
+            <span>{{ t("kpiAdmin.criticalThreshold") }}</span>
+            <input v-model="criticalThreshold" type="number" step="any" />
+          </label>
+        </div>
+        <label class="pc-field">
+          <span>{{ t("kpiAdmin.targetDate") }}</span>
+          <input v-model="targetDate" type="date" />
+        </label>
+        <p v-if="errorMsg" class="pc-alert pc-alert--err" role="alert">{{ errorMsg }}</p>
+        <div class="pc-form-actions">
+          <OnyxButton :label="t('common.cancel')" mode="outline" @click="dialog = ''" />
+          <OnyxButton :label="t('kpiAdmin.saveTarget')" type="submit" />
+        </div>
+      </form>
+    </div>
 
-      <OnyxCard>
-        <OnyxHeadline is="h3">Create Custom Declarative KPI</OnyxHeadline>
-        <div class="kpi-admin__grid">
-          <OnyxInput v-model="newKey" label="Key" placeholder="e.g. cloud_tier1_pct" />
-          <OnyxInput v-model="newName" label="Name" placeholder="e.g. Tier-1 Cloud Readiness" />
-          <OnyxInput v-model="newDesc" label="Description" />
-          <label class="kpi-admin__field">
-            <span>Category</span>
-            <select v-model="newCategory" class="kpi-admin__select">
-              <option value="strategy">strategy</option>
-              <option value="lifecycle">lifecycle</option>
-              <option value="portfolio">portfolio</option>
-              <option value="governance">governance</option>
-              <option value="arm">arm</option>
-              <option value="custom">custom</option>
-            </select>
-          </label>
-          <label class="kpi-admin__field">
-            <span>Calculation Type</span>
-            <select v-model="newCalcType" class="kpi-admin__select">
-              <option value="ratio_pct">ratio_pct (%)</option>
-              <option value="count">count</option>
-            </select>
-          </label>
-          <label class="kpi-admin__field">
-            <span>Direction</span>
-            <select v-model="newDirection" class="kpi-admin__select">
-              <option value="higher_is_better">Higher is better</option>
-              <option value="lower_is_better">Lower is better</option>
-            </select>
-          </label>
-          <OnyxInput v-model="newBaseField" label="Base Filter Field" placeholder="type" />
-          <OnyxInput v-model="newBaseValue" label="Base Filter Value" placeholder="Application" />
-          <OnyxInput v-if="newCalcType === 'ratio_pct'" v-model="newMatchField" label="Matching Field" placeholder="attr:hosting_model" />
-          <OnyxInput v-if="newCalcType === 'ratio_pct'" v-model="newMatchValue" label="Matching Value" placeholder="Cloud" />
-          <OnyxInput v-model="newDefaultTarget" label="Default Target" type="number" />
-          <OnyxInput v-model="newDefaultWarning" label="Default Warning" type="number" />
+    <!-- Dialog: new declarative KPI -->
+    <div v-if="dialog === 'kpi'" class="pc-modal-backdrop" @click.self="dialog = ''">
+      <form v-modal-escape="() => (dialog = '')" class="pc-modal pc-modal--wide" role="dialog" aria-modal="true" @submit.prevent="createCustomKPI">
+        <div class="pc-modal__head">
+          <h2 class="pc-modal__title">{{ t("kpiAdmin.newKpiTitle") }}</h2>
         </div>
-        <div class="kpi-admin__actions">
-          <OnyxButton label="Create KPI" @click="createCustomKPI" />
+        <div class="pc-field-row">
+          <label class="pc-field">
+            <span>{{ t("admin.colName") }} *</span>
+            <input v-model="newName" type="text" required placeholder="Tier-1 Cloud Readiness" />
+          </label>
+          <label class="pc-field">
+            <span>{{ t("admin.attrKey") }} *</span>
+            <input v-model="newKey" type="text" required placeholder="cloud_tier1_pct" class="pc-mono" />
+          </label>
         </div>
-      </OnyxCard>
+        <label class="pc-field">
+          <span>{{ t("admin.colDescription") }}</span>
+          <input v-model="newDesc" type="text" />
+        </label>
+        <div class="pc-field-row">
+          <label class="pc-field">
+            <span>{{ t("kpiAdmin.colCategory") }}</span>
+            <select v-model="newCategory">
+              <option v-for="c in ['strategy', 'lifecycle', 'portfolio', 'governance', 'arm', 'custom']" :key="c" :value="c">{{ c }}</option>
+            </select>
+          </label>
+          <label class="pc-field">
+            <span>{{ t("kpiAdmin.calcType") }}</span>
+            <select v-model="newCalcType">
+              <option value="ratio_pct">{{ t("kpiAdmin.calcRatio") }}</option>
+              <option value="count">{{ t("kpiAdmin.calcCount") }}</option>
+            </select>
+          </label>
+          <label class="pc-field">
+            <span>{{ t("kpiAdmin.direction") }}</span>
+            <select v-model="newDirection">
+              <option value="higher_is_better">{{ t("kpiAdmin.higherBetter") }}</option>
+              <option value="lower_is_better">{{ t("kpiAdmin.lowerBetter") }}</option>
+            </select>
+          </label>
+        </div>
+
+        <fieldset class="kpi-admin__rule">
+          <legend>{{ t("kpiAdmin.baseFilter") }}</legend>
+          <div class="pc-field-row">
+            <label class="pc-field">
+              <span>{{ t("kpiAdmin.field") }}</span>
+              <input v-model="newBaseField" type="text" placeholder="type" class="pc-mono" />
+            </label>
+            <label class="pc-field">
+              <span>{{ t("kpiAdmin.value") }}</span>
+              <input v-model="newBaseValue" type="text" placeholder="Application" />
+            </label>
+          </div>
+        </fieldset>
+        <fieldset v-if="newCalcType === 'ratio_pct'" class="kpi-admin__rule">
+          <legend>{{ t("kpiAdmin.matchFilter") }}</legend>
+          <div class="pc-field-row">
+            <label class="pc-field">
+              <span>{{ t("kpiAdmin.field") }}</span>
+              <input v-model="newMatchField" type="text" placeholder="attr:hosting_model" class="pc-mono" />
+            </label>
+            <label class="pc-field">
+              <span>{{ t("kpiAdmin.value") }}</span>
+              <input v-model="newMatchValue" type="text" placeholder="Cloud" />
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="pc-field-row">
+          <label class="pc-field">
+            <span>{{ t("kpiAdmin.defaultTarget") }}</span>
+            <input v-model="newDefaultTarget" type="number" step="any" />
+          </label>
+          <label class="pc-field">
+            <span>{{ t("kpiAdmin.defaultWarning") }}</span>
+            <input v-model="newDefaultWarning" type="number" step="any" />
+          </label>
+        </div>
+        <p v-if="errorMsg" class="pc-alert pc-alert--err" role="alert">{{ errorMsg }}</p>
+        <div class="pc-form-actions">
+          <OnyxButton :label="t('common.cancel')" mode="outline" @click="dialog = ''" />
+          <OnyxButton :label="t('kpiAdmin.createKpi')" type="submit" />
+        </div>
+      </form>
     </div>
   </div>
 </template>
 
 <style scoped lang="scss">
-.kpi-admin {
+.kpi-admin__name {
+  font-weight: 500;
+}
+
+.kpi-admin__key {
+  font-size: 0.75rem;
+}
+
+.kpi-admin__target {
   display: flex;
-  flex-direction: column;
-  gap: var(--onyx-spacing-lg);
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
 
-  &__sub {
-    font-size: 0.78rem;
-    color: var(--onyx-color-text-icons-neutral-medium);
-  }
+.kpi-admin__scope {
+  font-weight: 500;
+  margin-right: 0.25rem;
+}
 
-  &__target-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--onyx-spacing-xs);
-    font-size: 0.85rem;
-  }
+.kpi-admin__remove {
+  width: 22px;
+  height: 22px;
+}
 
-  &__forms {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
-    gap: var(--onyx-spacing-md);
-  }
+.kpi-admin__rule {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--pc-radius);
 
-  &__grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    gap: var(--onyx-spacing-sm);
-    margin-top: var(--onyx-spacing-sm);
-  }
-
-  &__field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    font-size: 0.85rem;
-  }
-
-  &__select {
-    padding: 0.45rem 0.6rem;
-    border-radius: var(--onyx-radius-sm);
-    border: 1px solid var(--onyx-color-component-border-neutral);
-    background: var(--onyx-color-base-background-blank);
-    color: var(--onyx-color-text-icons-neutral-intense);
-  }
-
-  &__actions {
-    margin-top: var(--onyx-spacing-md);
-  }
-
-  &__msg {
-    margin: 0;
-    font-size: 0.875rem;
-    &--ok {
-      color: var(--onyx-color-text-icons-success-intense);
-    }
-    &--err {
-      color: var(--onyx-color-text-icons-danger-intense);
-    }
+  legend {
+    padding: 0 0.3rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--muted);
   }
 }
 </style>

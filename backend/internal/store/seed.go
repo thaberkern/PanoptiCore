@@ -26,7 +26,7 @@ func SeedDefaults(ctx context.Context, repo Repository, adminEmail, adminPasswor
 
 	if err := repo.EnsureUser(ctx, domain.User{
 		Email:        adminEmail,
-		DisplayName:  "PanotpiCore Admin",
+		DisplayName:  "PanoptiCore Admin",
 		PasswordHash: hash,
 		Roles:        []domain.Role{domain.RoleAdmin, domain.RoleArchitect},
 	}); err != nil {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { OnyxButton, OnyxCard, OnyxInput, OnyxTag } from "sit-onyx";
+import { iconTrash } from "@sit-onyx/icons";
+import { OnyxButton, OnyxIconButton, OnyxInput } from "sit-onyx";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -14,6 +15,7 @@ import {
   type UserSummaryDTO,
 } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
+import { confirmDelete } from "@/composables/confirmDelete";
 
 const props = defineProps<{
   scope: "inventory" | "capabilities";
@@ -207,6 +209,18 @@ function setCombinator(comb: "AND" | "OR") {
   emitFilter({ combinator: comb, rules: [...props.modelValue.rules] });
 }
 
+function toggleBuilder() {
+  if (expanded.value) {
+    expanded.value = false;
+    return;
+  }
+  if (props.modelValue.rules.length === 0) {
+    addRule();
+    return;
+  }
+  expanded.value = true;
+}
+
 function addRule() {
   expanded.value = true;
   const defaultField = props.attributeDefs[0] ? `attr:${props.attributeDefs[0].key}` : "type";
@@ -322,6 +336,7 @@ async function handleSavePreset() {
 
 async function handleDeletePreset() {
   if (!authStore.accessToken || !selectedPresetId.value) return;
+  if (!(await confirmDelete())) return;
   try {
     await apiClient.deleteSavedFilter(authStore.accessToken, selectedPresetId.value);
     selectedPresetId.value = "";
@@ -359,88 +374,90 @@ onMounted(() => {
 
 <template>
   <div class="adv-filter">
-    <!-- Top bar: toggle builder, saved presets, active chips -->
-    <div class="adv-filter__bar">
-      <OnyxButton
-        :label="expanded ? t('filters.hideBuilder') : t('filters.showBuilder', { count: modelValue.rules.length })"
-        mode="outline"
-        density="compact"
-        @click="expanded = !expanded"
-      />
-      <OnyxButton :label="t('filters.addRule')" mode="outline" density="compact" @click="addRule" />
+    <!-- Top bar: host controls (search/type), filter toggle, saved presets -->
+    <div class="pc-toolbar adv-filter__bar">
+      <slot name="leading" />
+
+      <button
+        type="button"
+        class="adv-filter__toggle"
+        :class="{ 'is-active': expanded || modelValue.rules.length > 0 }"
+        :aria-expanded="expanded"
+        @click="toggleBuilder"
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+        </svg>
+        <span>{{ t("filters.filterButton") }}</span>
+        <span v-if="modelValue.rules.length > 0" class="adv-filter__count">{{ modelValue.rules.length }}</span>
+      </button>
 
       <select
         v-if="savedFilters.length > 0"
         v-model="selectedPresetId"
-        class="adv-filter__select adv-filter__select--sm"
+        class="adv-filter__preset"
+        :aria-label="t('filters.savedPresets')"
         @change="applyPreset"
       >
         <option value="">{{ t("filters.savedPresets") }}</option>
         <option v-for="sf in savedFilters" :key="sf.id" :value="sf.id">
-          {{ sf.name }}{{ sf.is_shared ? " (Team)" : "" }}
+          {{ sf.name }}{{ sf.is_shared ? ` (${t("filters.team")})` : "" }}
         </option>
       </select>
 
-      <OnyxButton
+      <OnyxIconButton
         v-if="selectedPresetId"
-        :label="t('admin.delete')"
+        :icon="iconTrash"
+        :label="t('filters.deletePreset')"
         color="danger"
-        mode="plain"
-        density="compact"
         @click="handleDeletePreset"
       />
 
-      <OnyxButton
-        v-if="modelValue.rules.length > 0"
-        :label="t('filters.savePreset')"
-        mode="plain"
-        density="compact"
-        @click="showSaveForm = !showSaveForm"
-      />
-      <OnyxButton
-        v-if="modelValue.rules.length > 0"
-        :label="t('filters.resetAll')"
-        mode="plain"
-        color="danger"
-        density="compact"
-        @click="clearAll"
-      />
+      <slot name="trailing" />
     </div>
 
     <!-- Active Filter Chips -->
-    <div v-if="modelValue.rules.length > 0" class="adv-filter__chips">
-      <OnyxTag :label="modelValue.combinator" color="primary" density="compact" />
-      <span
-        v-for="(rule, idx) in modelValue.rules"
-        :key="idx"
-        class="adv-filter__chip"
-        @click="removeRule(idx)"
-      >
-        <OnyxTag :label="`${chipLabel(rule)} ×`" color="info" density="compact" />
+    <div v-if="modelValue.rules.length > 0" class="pc-chips adv-filter__chips">
+      <span class="pc-badge">{{ modelValue.combinator === "AND" ? t("filters.matchAll") : t("filters.matchAny") }}</span>
+      <span v-for="(rule, idx) in modelValue.rules" :key="idx" class="pc-chip adv-filter__chip">
+        {{ chipLabel(rule) }}
+        <button
+          type="button"
+          class="adv-filter__chip-x"
+          :aria-label="t('filters.removeRule')"
+          :title="t('filters.removeRule')"
+          @click="removeRule(idx)"
+        >
+          ×
+        </button>
       </span>
+      <button type="button" class="adv-filter__link" @click="showSaveForm = !showSaveForm">
+        {{ t("filters.savePreset") }}
+      </button>
+      <button type="button" class="adv-filter__link adv-filter__link--danger" @click="clearAll">
+        {{ t("filters.resetAll") }}
+      </button>
     </div>
 
     <!-- Save Preset Inline Form -->
-    <OnyxCard v-if="showSaveForm" class="adv-filter__save">
-      <form class="adv-filter__save-form" @submit.prevent="handleSavePreset">
-        <OnyxInput v-model="saveName" :label="t('filters.presetName')" required />
-        <label class="adv-filter__check">
-          <input v-model="saveShared" type="checkbox" />
-          <span>{{ t("filters.shareWithTeam") }}</span>
-        </label>
-        <OnyxButton :label="t('admin.save')" type="submit" density="compact" />
-      </form>
-    </OnyxCard>
+    <form v-if="showSaveForm" class="pc-section pc-section--tinted adv-filter__save-form" @submit.prevent="handleSavePreset">
+      <OnyxInput v-model="saveName" :label="t('filters.presetName')" required />
+      <label class="pc-check">
+        <input v-model="saveShared" type="checkbox" />
+        <span>{{ t("filters.shareWithTeam") }}</span>
+      </label>
+      <OnyxButton :label="t('admin.save')" type="submit" />
+    </form>
 
-    <p v-if="statusMessage" class="adv-filter__status">{{ statusMessage }}</p>
+    <p v-if="statusMessage" class="pc-alert pc-alert--ok">{{ statusMessage }}</p>
 
     <!-- Visual Rule Builder -->
-    <OnyxCard v-if="expanded" class="adv-filter__builder">
+    <div v-if="expanded" class="pc-section pc-section--tinted adv-filter__builder">
       <div class="adv-filter__comb">
-        <span>{{ t("filters.combinatorLabel") }}:</span>
+        <span>{{ t("filters.combinatorLabel") }}</span>
         <select
           :value="modelValue.combinator"
-          class="adv-filter__select adv-filter__select--sm"
+          class="pc-input--sm"
           @change="setCombinator(($event.target as HTMLSelectElement).value as 'AND' | 'OR')"
         >
           <option value="AND">AND ({{ t("filters.matchAll") }})</option>
@@ -452,7 +469,7 @@ onMounted(() => {
         <!-- Field selector -->
         <select
           :value="rule.field"
-          class="adv-filter__select"
+         
           @change="updateRule(idx, { field: ($event.target as HTMLSelectElement).value })"
         >
           <optgroup :label="t('filters.fixedFields')">
@@ -475,7 +492,7 @@ onMounted(() => {
         <!-- Operator selector -->
         <select
           :value="rule.operator"
-          class="adv-filter__select"
+         
           @change="updateRule(idx, { operator: ($event.target as HTMLSelectElement).value })"
         >
           <option v-for="op in operatorsForField(rule.field)" :key="op.value" :value="op.value">
@@ -491,12 +508,12 @@ onMounted(() => {
               type="text"
               :value="bomPackageObj(rule.value).name"
               :placeholder="t('bom.colName')"
-              class="adv-filter__select"
+             
               @input="updateBomPackage(idx, { name: ($event.target as HTMLInputElement).value })"
             />
             <select
               :value="bomPackageObj(rule.value).version_op"
-              class="adv-filter__select"
+             
               @change="updateBomPackage(idx, { version_op: ($event.target as HTMLSelectElement).value })"
             >
               <option value="eq">=</option>
@@ -511,14 +528,14 @@ onMounted(() => {
               type="text"
               :value="bomPackageObj(rule.value).version"
               placeholder="1.5.19"
-              class="adv-filter__select"
+             
               @input="updateBomPackage(idx, { version: ($event.target as HTMLInputElement).value })"
             />
             <input
               type="text"
               :value="bomPackageObj(rule.value).vendor"
               :placeholder="t('bom.colVendor')"
-              class="adv-filter__select"
+             
               @input="updateBomPackage(idx, { vendor: ($event.target as HTMLInputElement).value })"
             />
           </div>
@@ -527,11 +544,11 @@ onMounted(() => {
           <select
             v-else-if="fieldById(rule.field)?.kind === 'checkbox'"
             :value="String(Boolean(rule.value))"
-            class="adv-filter__select"
+           
             @change="updateRule(idx, { value: ($event.target as HTMLSelectElement).value === 'true' })"
           >
-            <option value="true">True / Ja</option>
-            <option value="false">False / Nein</option>
+            <option value="true">{{ t("filters.yes") }}</option>
+            <option value="false">{{ t("filters.no") }}</option>
           </select>
 
           <!-- Select single -->
@@ -542,7 +559,7 @@ onMounted(() => {
               rule.operator !== 'not_in'
             "
             :value="String(rule.value ?? '')"
-            class="adv-filter__select"
+           
             @change="updateRule(idx, { value: ($event.target as HTMLSelectElement).value })"
           >
             <option value="">—</option>
@@ -557,7 +574,7 @@ onMounted(() => {
             type="text"
             :value="Array.isArray(rule.value) ? rule.value.join(', ') : String(rule.value ?? '')"
             placeholder="Cloud, SaaS"
-            class="adv-filter__select"
+           
             @input="
               updateRule(idx, {
                 value: ($event.target as HTMLInputElement).value
@@ -579,25 +596,26 @@ onMounted(() => {
                   : 'text'
             "
             :value="String(rule.value ?? '')"
-            class="adv-filter__select"
+           
             @input="updateRule(idx, { value: ($event.target as HTMLInputElement).value })"
           />
         </template>
 
-        <OnyxButton
-          :label="t('admin.delete')"
+        <OnyxIconButton
+          :icon="iconTrash"
+          :label="t('filters.removeRule')"
           color="danger"
-          mode="outline"
-          density="compact"
           @click="removeRule(idx)"
         />
       </div>
 
       <div class="adv-filter__footer">
-        <OnyxButton :label="t('filters.addRule')" mode="outline" density="compact" @click="addRule" />
-        <OnyxButton :label="t('filters.applyAction')" density="compact" @click="emit('apply')" />
+        <OnyxButton :label="t('filters.addRule')" mode="outline" class="pc-btn-sm" @click="addRule" />
+        <span class="pc-toolbar__spacer" />
+        <OnyxButton :label="t('filters.close')" mode="plain" class="pc-btn-sm" @click="expanded = false" />
+        <OnyxButton :label="t('filters.applyAction')" class="pc-btn-sm" @click="emit('apply')" />
       </div>
-    </OnyxCard>
+    </div>
   </div>
 </template>
 
@@ -605,86 +623,158 @@ onMounted(() => {
 .adv-filter {
   display: flex;
   flex-direction: column;
-  gap: var(--onyx-spacing-xs);
+  gap: 0.6rem;
 
-  &__bar {
-    display: flex;
-    flex-wrap: wrap;
+  &__toggle {
+    display: inline-flex;
     align-items: center;
-    gap: var(--onyx-spacing-xs);
+    gap: 0.4rem;
+    min-height: var(--pc-control-h);
+    padding: 0.4rem 0.8rem;
+    border-radius: var(--pc-radius);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--foreground);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+
+    svg {
+      color: var(--muted);
+    }
+
+    &:hover {
+      background: var(--hover);
+    }
+
+    &.is-active {
+      border-color: color-mix(in srgb, var(--accent-strong) 55%, transparent);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+
+      svg {
+        color: currentColor;
+      }
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
   }
 
-  &__chips {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--onyx-spacing-2xs);
+  &__count {
+    min-width: 1.15rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.15rem;
+    text-align: center;
+  }
+
+  &__preset {
+    max-width: 14rem;
   }
 
   &__chip {
+    padding-right: 0.25rem;
+    cursor: default;
+  }
+
+  &__chip-x {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    font-size: 0.95rem;
+    line-height: 1;
     cursor: pointer;
+
+    &:hover {
+      background: var(--neg-soft);
+      color: var(--neg);
+    }
+  }
+
+  &__link {
+    border: none;
+    background: none;
+    padding: 0.2rem 0.35rem;
+    color: var(--accent-text);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: 6px;
+
+    &:hover {
+      background: var(--hover);
+    }
+
+    &--danger {
+      color: var(--muted);
+
+      &:hover {
+        color: var(--neg);
+        background: var(--neg-soft);
+      }
+    }
   }
 
   &__comb {
     display: flex;
     align-items: center;
-    gap: var(--onyx-spacing-sm);
-    margin-bottom: var(--onyx-spacing-sm);
-    font-size: 0.875rem;
+    gap: 0.6rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--muted);
   }
 
   &__rule {
     display: grid;
     grid-template-columns: minmax(11rem, 1fr) minmax(8rem, 0.7fr) minmax(11rem, 1.5fr) auto;
-    gap: var(--onyx-spacing-sm);
+    gap: 0.5rem;
     align-items: center;
-    margin-bottom: var(--onyx-spacing-xs);
+
+    :deep(select),
+    :deep(input) {
+      width: 100%;
+    }
   }
 
   &__bom-inputs {
     display: grid;
     grid-template-columns: 1.2fr 0.6fr 0.9fr 1fr;
-    gap: var(--onyx-spacing-2xs);
+    gap: 0.4rem;
   }
 
   &__footer {
     display: flex;
-    gap: var(--onyx-spacing-xs);
-    margin-top: var(--onyx-spacing-sm);
+    align-items: center;
+    gap: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
   }
 
   &__save-form {
-    display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: var(--onyx-spacing-md);
+    gap: 0.9rem;
   }
+}
 
-  &__check {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--onyx-spacing-2xs);
-    font-size: 0.875rem;
-    height: 2.5rem;
-  }
-
-  &__select {
-    height: 2.25rem;
-    padding: 0 var(--onyx-spacing-sm);
-    border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-    border-radius: var(--onyx-radius-sm);
-    background: var(--onyx-color-base-background-blank);
-    color: var(--onyx-color-text-icons-neutral-intense);
-
-    &--sm {
-      height: 2rem;
-    }
-  }
-
-  &__status {
-    margin: 0;
-    font-size: 0.85rem;
-    color: var(--onyx-color-text-icons-success-intense);
+@media (max-width: 860px) {
+  .adv-filter__rule {
+    grid-template-columns: 1fr;
   }
 }
 </style>

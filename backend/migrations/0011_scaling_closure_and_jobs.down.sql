@@ -1,4 +1,4 @@
--- PanotpiCore 0011_scaling_closure_and_jobs.down.sql
+-- PanoptiCore 0011_scaling_closure_and_jobs.down.sql
 DROP TABLE IF EXISTS async_jobs;
 DROP INDEX IF EXISTS idx_components_keyset_updated;
 DROP INDEX IF EXISTS idx_components_attrs_path_ops;

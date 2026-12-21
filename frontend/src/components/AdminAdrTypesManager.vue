@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { OnyxButton, OnyxCard, OnyxHeadline, OnyxInput, OnyxTable, OnyxTag } from "sit-onyx";
+import { iconEdit, iconTrash } from "@sit-onyx/icons";
+import { OnyxButton, OnyxIconButton, OnyxTable, OnyxTag } from "sit-onyx";
 import { onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import {
   apiClient,
   type ADRFieldDefDTO,
@@ -10,8 +12,24 @@ import {
   type MetaType,
 } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
+import { confirmDelete } from "@/composables/confirmDelete";
+import { vModalEscape } from "@/composables/vModalEscape";
 
+const { t } = useI18n();
 const authStore = useAuthStore();
+const showForm = ref(false);
+
+function openCreate() {
+  resetForm();
+  errorMsg.value = "";
+  showForm.value = true;
+}
+
+function openEdit(tp: ADRTypeDTO) {
+  startEdit(tp);
+  errorMsg.value = "";
+  showForm.value = true;
+}
 
 const adrTypes = ref<ADRTypeDTO[]>([]);
 const metaTypes = ref<MetaType[]>([]);
@@ -101,7 +119,7 @@ async function loadAll() {
     adrTypes.value = typesRes.items;
     metaTypes.value = mm.types;
   } catch (err) {
-    errorMsg.value = err instanceof Error ? err.message : "Failed to load ADR types";
+    errorMsg.value = err instanceof Error ? err.message : t("adrTypeAdmin.errors.load");
   }
 }
 
@@ -142,29 +160,31 @@ async function saveType() {
   try {
     if (editingId.value) {
       await apiClient.updateADRType(authStore.accessToken, editingId.value, payload);
-      statusMsg.value = "ADR type updated.";
+      statusMsg.value = t("adrTypeAdmin.updated");
     } else {
       await apiClient.createADRType(authStore.accessToken, payload);
-      statusMsg.value = "ADR type created.";
+      statusMsg.value = t("adrTypeAdmin.created");
     }
     resetForm();
+    showForm.value = false;
     await loadAll();
   } catch (err) {
-    errorMsg.value = err instanceof Error ? err.message : "Failed to save ADR type";
+    errorMsg.value = err instanceof Error ? err.message : t("adrTypeAdmin.errors.save");
   }
 }
 
 async function removeType(id: string) {
   if (!authStore.accessToken) return;
+  if (!(await confirmDelete(adrTypes.value.find((tp) => tp.id === id)?.name))) return;
   statusMsg.value = "";
   errorMsg.value = "";
   try {
     await apiClient.deleteADRType(authStore.accessToken, id);
-    statusMsg.value = "ADR type deleted.";
+    statusMsg.value = t("adrTypeAdmin.deleted");
     if (editingId.value === id) resetForm();
     await loadAll();
   } catch (err) {
-    errorMsg.value = err instanceof Error ? err.message : "Failed to delete ADR type";
+    errorMsg.value = err instanceof Error ? err.message : t("adrTypeAdmin.errors.delete");
   }
 }
 
@@ -172,264 +192,214 @@ onMounted(loadAll);
 </script>
 
 <template>
-  <div class="adr-admin">
-    <div class="adr-admin__core-note">
-      <strong>Mandatory Core Fields (always included in every ADR type):</strong>
-      Title, Status, Primary Asset, Related Assets, Decision Date, Deciders, Tags,
-      <em>Context &amp; Problem Statement</em> (Markdown), and <em>Decision / Outcome</em> (Markdown).
-      Configure only additional type-specific sections and fields below.
+  <div class="pc-page">
+    <div class="pc-toolbar">
+      <p class="pc-hint adr-admin__note">{{ t("adrTypeAdmin.coreNote") }}</p>
+      <span class="pc-toolbar__spacer" />
+      <OnyxButton :label="t('adrTypeAdmin.new')" @click="openCreate" />
     </div>
 
-    <p v-if="statusMsg" class="adr-admin__msg adr-admin__msg--ok">{{ statusMsg }}</p>
-    <p v-if="errorMsg" class="adr-admin__msg adr-admin__msg--err">{{ errorMsg }}</p>
+    <p v-if="statusMsg" class="pc-alert pc-alert--ok" role="status">{{ statusMsg }}</p>
+    <p v-if="errorMsg && !showForm" class="pc-alert pc-alert--err" role="alert">{{ errorMsg }}</p>
 
-    <OnyxTable striped>
+    <OnyxTable>
       <template #head>
         <tr>
-          <th>Key / Name</th>
-          <th>Allowed Assets</th>
-          <th>Extra Markdown Sections</th>
-          <th>Custom Fields</th>
-          <th>Actions</th>
+          <th>{{ t("admin.colName") }}</th>
+          <th>{{ t("adrTypeAdmin.allowedTypes") }}</th>
+          <th>{{ t("adrTypeAdmin.sections") }}</th>
+          <th>{{ t("adrTypeAdmin.fields") }}</th>
+          <th><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
         </tr>
       </template>
-      <tr v-for="t in adrTypes" :key="t.id">
+      <tr v-for="tp in adrTypes" :key="tp.id">
         <td>
-          <strong>{{ t.name }}</strong>
-          <div class="adr-admin__sub">{{ t.key }}</div>
+          <div class="adr-admin__name">{{ tp.name }}</div>
+          <div class="pc-mono pc-muted adr-admin__key">{{ tp.key }}</div>
         </td>
         <td>
-          <span v-if="!t.allowed_meta_types?.length" class="adr-admin__sub">All Asset Types</span>
+          <span v-if="!tp.allowed_meta_types?.length" class="pc-muted">{{ t("adrTypeAdmin.allTypes") }}</span>
           <div v-else class="adr-admin__tags">
-            <OnyxTag v-for="mt in t.allowed_meta_types" :key="mt" :label="mt" color="neutral" density="compact" />
+            <OnyxTag v-for="mt in tp.allowed_meta_types" :key="mt" :label="mt" color="neutral" />
+          </div>
+        </td>
+        <td>
+          <div class="adr-admin__tags">
+            <OnyxTag v-for="sec in tp.extra_sections ?? []" :key="sec.key" :label="sec.is_required ? `${sec.label} *` : sec.label" color="info" />
           </div>
         </td>
         <td>
           <div class="adr-admin__tags">
             <OnyxTag
-              v-for="s in t.extra_sections ?? []"
-              :key="s.key"
-              :label="s.is_required ? `${s.label} *` : s.label"
-              color="info"
-              density="compact"
-            />
-          </div>
-        </td>
-        <td>
-          <div class="adr-admin__tags">
-            <OnyxTag
-              v-for="f in t.custom_fields ?? []"
+              v-for="f in tp.custom_fields ?? []"
               :key="f.key"
-              :label="`${f.label} (${f.field_type})${f.is_required ? ' *' : ''}`"
+              :label="`${f.label} · ${f.field_type}${f.is_required ? ' *' : ''}`"
               color="neutral"
-              density="compact"
             />
           </div>
         </td>
-        <td class="adr-admin__row-actions">
-          <OnyxButton label="Edit" mode="plain" density="compact" @click="startEdit(t)" />
-          <OnyxButton label="Delete" color="danger" mode="plain" density="compact" @click="removeType(t.id)" />
+        <td class="pc-row-actions">
+          <OnyxIconButton :icon="iconEdit" :label="t('common.edit')" color="neutral" @click="openEdit(tp)" />
+          <OnyxIconButton :icon="iconTrash" :label="t('common.delete')" color="danger" @click="removeType(tp.id)" />
         </td>
       </tr>
     </OnyxTable>
 
-    <OnyxCard>
-      <OnyxHeadline is="h3">{{ editingId ? "Edit ADR Type" : "Create ADR Type" }}</OnyxHeadline>
-      <div class="adr-admin__grid">
-        <OnyxInput v-model="key" label="Key" placeholder="e.g. make_or_buy" />
-        <OnyxInput v-model="name" label="Name" placeholder="e.g. Make-or-Buy Decision" />
-        <OnyxInput v-model="description" label="Description" />
-        <label class="adr-admin__field">
-          <span>Badge Color</span>
-          <select v-model="colorToken" class="adr-admin__select">
-            <option value="info">Info</option>
-            <option value="primary">Primary</option>
-            <option value="success">Success</option>
-            <option value="warning">Warning</option>
-            <option value="danger">Danger</option>
-            <option value="neutral">Neutral</option>
-          </select>
+    <div v-if="showForm" class="pc-modal-backdrop" @click.self="showForm = false">
+      <form v-modal-escape="() => (showForm = false)" class="pc-modal pc-modal--wide" role="dialog" aria-modal="true" @submit.prevent="saveType">
+        <div class="pc-modal__head">
+          <h2 class="pc-modal__title">{{ editingId ? t("adrTypeAdmin.editTitle") : t("adrTypeAdmin.createTitle") }}</h2>
+        </div>
+
+        <div class="pc-field-row">
+          <label class="pc-field">
+            <span>{{ t("admin.colName") }} *</span>
+            <input v-model="name" type="text" required placeholder="Make-or-Buy Decision" />
+          </label>
+          <label class="pc-field">
+            <span>{{ t("admin.attrKey") }} *</span>
+            <input v-model="key" type="text" required placeholder="make_or_buy" class="pc-mono" />
+          </label>
+          <label class="pc-field">
+            <span>{{ t("adrTypeAdmin.color") }}</span>
+            <select v-model="colorToken">
+              <option v-for="c in ['info', 'primary', 'success', 'warning', 'danger', 'neutral']" :key="c" :value="c">{{ c }}</option>
+            </select>
+          </label>
+        </div>
+        <label class="pc-field">
+          <span>{{ t("admin.colDescription") }}</span>
+          <input v-model="description" type="text" />
         </label>
-      </div>
 
-      <div class="adr-admin__block">
-        <span class="adr-admin__block-title">Allowed Asset Types (leave all unchecked for all types)</span>
-        <div class="adr-admin__checks">
-          <label v-for="mt in metaTypes" :key="mt.key" class="adr-admin__check">
+        <fieldset class="adr-admin__block">
+          <legend>{{ t("adrTypeAdmin.allowedTypesHint") }}</legend>
+          <div class="pc-chips">
+            <label v-for="mt in metaTypes" :key="mt.key" class="pc-chip" :class="{ 'is-active': allowedMetaTypes.includes(mt.key) }">
+              <input type="checkbox" class="pc-sr-only" :checked="allowedMetaTypes.includes(mt.key)" @change="toggleMetaType(mt.key)" />
+              {{ mt.label }}
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="adr-admin__block">
+          <legend>{{ t("adrTypeAdmin.sections") }}</legend>
+          <div v-for="(sec, idx) in extraSections" :key="idx" class="adr-admin__item-row">
+            <input v-model="sec.label" type="text" :placeholder="t('adrTypeAdmin.labelPlaceholder')" :aria-label="t('adrTypeAdmin.label')" />
+            <input v-model="sec.key" type="text" placeholder="consequences" class="pc-mono" :aria-label="t('admin.attrKey')" />
+            <label class="pc-check">
+              <input v-model="sec.is_required" type="checkbox" />
+              <span>{{ t("adrTypeAdmin.required") }}</span>
+            </label>
+            <button type="button" class="pc-icon-btn pc-icon-btn--ghost" :aria-label="t('common.delete')" @click="removeSection(idx)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            </button>
+          </div>
+          <button type="button" class="adr-admin__add" @click="addSection">+ {{ t("adrTypeAdmin.addSection") }}</button>
+        </fieldset>
+
+        <fieldset class="adr-admin__block">
+          <legend>{{ t("adrTypeAdmin.fields") }}</legend>
+          <div v-for="(fld, idx) in customFields" :key="idx" class="adr-admin__item-row adr-admin__item-row--field">
+            <input v-model="fld.label" type="text" :placeholder="t('adrTypeAdmin.labelPlaceholder')" :aria-label="t('adrTypeAdmin.label')" />
+            <input v-model="fld.key" type="text" placeholder="risk_level" class="pc-mono" :aria-label="t('admin.attrKey')" />
+            <select v-model="fld.field_type" :aria-label="t('admin.attrType')">
+              <option v-for="ft in ['text', 'number', 'select', 'multiselect', 'date', 'checkbox', 'url']" :key="ft" :value="ft">{{ ft }}</option>
+            </select>
+            <label class="pc-check">
+              <input v-model="fld.is_required" type="checkbox" />
+              <span>{{ t("adrTypeAdmin.required") }}</span>
+            </label>
+            <button type="button" class="pc-icon-btn pc-icon-btn--ghost" :aria-label="t('common.delete')" @click="removeField(idx)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            </button>
             <input
-              type="checkbox"
-              :checked="allowedMetaTypes.includes(mt.key)"
-              @change="toggleMetaType(mt.key)"
+              v-if="fld.field_type === 'select' || fld.field_type === 'multiselect'"
+              v-model="fld.optionsCsv"
+              type="text"
+              class="adr-admin__options"
+              :placeholder="t('adrTypeAdmin.optionsPlaceholder')"
+              :aria-label="t('adrTypeAdmin.optionsPlaceholder')"
             />
-            <span>{{ mt.label }}</span>
-          </label>
-        </div>
-      </div>
+          </div>
+          <button type="button" class="adr-admin__add" @click="addField">+ {{ t("adrTypeAdmin.addField") }}</button>
+        </fieldset>
 
-      <div class="adr-admin__block">
-        <div class="adr-admin__block-head">
-          <span class="adr-admin__block-title">Additional Markdown Sections</span>
-          <OnyxButton label="+ Add Section" mode="outline" density="compact" @click="addSection" />
+        <p v-if="errorMsg" class="pc-alert pc-alert--err" role="alert">{{ errorMsg }}</p>
+        <div class="pc-form-actions">
+          <OnyxButton :label="t('common.cancel')" mode="outline" @click="showForm = false" />
+          <OnyxButton :label="t('admin.save')" type="submit" />
         </div>
-        <div v-for="(sec, idx) in extraSections" :key="idx" class="adr-admin__item-row">
-          <input v-model="sec.key" class="adr-admin__input" placeholder="key (e.g. consequences)" />
-          <input v-model="sec.label" class="adr-admin__input" placeholder="Label (e.g. Consequences)" />
-          <label class="adr-admin__check">
-            <input v-model="sec.is_required" type="checkbox" />
-            <span>Required</span>
-          </label>
-          <OnyxButton label="×" color="danger" mode="plain" density="compact" @click="removeSection(idx)" />
-        </div>
-      </div>
-
-      <div class="adr-admin__block">
-        <div class="adr-admin__block-head">
-          <span class="adr-admin__block-title">Additional Structured Fields</span>
-          <OnyxButton label="+ Add Field" mode="outline" density="compact" @click="addField" />
-        </div>
-        <div v-for="(fld, idx) in customFields" :key="idx" class="adr-admin__item-row">
-          <input v-model="fld.key" class="adr-admin__input" placeholder="key (e.g. risk_level)" />
-          <input v-model="fld.label" class="adr-admin__input" placeholder="Label (e.g. Risk Level)" />
-          <select v-model="fld.field_type" class="adr-admin__select">
-            <option value="text">text</option>
-            <option value="number">number</option>
-            <option value="select">select</option>
-            <option value="multiselect">multiselect</option>
-            <option value="date">date</option>
-            <option value="checkbox">checkbox</option>
-            <option value="url">url</option>
-          </select>
-          <input
-            v-if="fld.field_type === 'select' || fld.field_type === 'multiselect'"
-            v-model="fld.optionsCsv"
-            class="adr-admin__input"
-            placeholder="Options (comma-separated)"
-          />
-          <label class="adr-admin__check">
-            <input v-model="fld.is_required" type="checkbox" />
-            <span>Required</span>
-          </label>
-          <OnyxButton label="×" color="danger" mode="plain" density="compact" @click="removeField(idx)" />
-        </div>
-      </div>
-
-      <div class="adr-admin__actions">
-        <OnyxButton :label="editingId ? 'Update ADR Type' : 'Create ADR Type'" @click="saveType" />
-        <OnyxButton v-if="editingId" label="Cancel" mode="outline" @click="resetForm" />
-      </div>
-    </OnyxCard>
+      </form>
+    </div>
   </div>
 </template>
 
 <style scoped lang="scss">
-.adr-admin {
+.adr-admin__note {
+  max-width: 46rem;
+  margin: 0;
+}
+
+.adr-admin__name {
+  font-weight: 500;
+}
+
+.adr-admin__key {
+  font-size: 0.75rem;
+}
+
+.adr-admin__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.adr-admin__block {
   display: flex;
   flex-direction: column;
-  gap: var(--onyx-spacing-md);
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--pc-radius);
 
-  &__core-note {
-    padding: 0.7rem 0.9rem;
-    border-radius: 10px;
-    background: var(--surface-2, var(--onyx-color-base-background-tinted));
-    border: 1px solid var(--border, var(--onyx-color-component-border-neutral));
-    font-size: 0.85rem;
-    color: var(--muted, var(--onyx-color-text-icons-neutral-medium));
+  legend {
+    padding: 0 0.3rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--muted);
   }
+}
 
-  &__sub {
-    font-size: 0.78rem;
-    color: var(--muted, var(--onyx-color-text-icons-neutral-medium));
+.adr-admin__item-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto auto;
+  gap: 0.5rem;
+  align-items: center;
+
+  &--field {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 8.5rem auto auto;
   }
+}
 
-  &__tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-  }
+.adr-admin__options {
+  grid-column: 1 / 4;
+}
 
-  &__row-actions {
-    display: flex;
-    gap: 0.25rem;
-  }
+.adr-admin__add {
+  align-self: flex-start;
+  border: none;
+  background: none;
+  padding: 0.2rem 0;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--accent-strong);
+  cursor: pointer;
 
-  &__grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-    gap: var(--onyx-spacing-sm);
-    margin-top: var(--onyx-spacing-sm);
-  }
-
-  &__field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    font-size: 0.85rem;
-  }
-
-  &__select,
-  &__input {
-    padding: 0.42rem 0.6rem;
-    border-radius: 8px;
-    border: 1px solid var(--border-strong, var(--onyx-color-component-border-neutral));
-    background: var(--surface, var(--onyx-color-base-background-blank));
-    color: var(--foreground, var(--onyx-color-text-icons-neutral-intense));
-    font-size: 0.85rem;
-  }
-
-  &__block {
-    margin-top: var(--onyx-spacing-md);
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-  }
-
-  &__block-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  &__block-title {
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--foreground, var(--onyx-color-text-icons-neutral-intense));
-  }
-
-  &__checks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-  }
-
-  &__check {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    font-size: 0.82rem;
-  }
-
-  &__item-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
-  }
-
-  &__actions {
-    margin-top: var(--onyx-spacing-md);
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  &__msg {
-    margin: 0;
-    font-size: 0.85rem;
-    &--ok {
-      color: var(--accent-text, var(--onyx-color-text-icons-success-intense));
-    }
-    &--err {
-      color: var(--neg, var(--onyx-color-text-icons-danger-intense));
-    }
+  &:hover {
+    text-decoration: underline;
   }
 }
 </style>

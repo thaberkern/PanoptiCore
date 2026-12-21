@@ -26,7 +26,7 @@ Provide an Admin-only, Meta-Model-driven **4-Phase CSV Import Wizard** (`/admin`
 - **API (`POST /api/v1/admin/imports/csv/parse`):** Auto-detects delimiter (`,` / `;` / `\t`), strips UTF-8 BOM, stores the parsed session temporarily, and returns `session_id`, `headers[]`, `row_count`, and a 5-row preview.
 
 ### Phase 2: Column Mapping (CSV Headers → Inventory Asset Fields)
-- Map each CSV header to a PanotpiCore target field (or *Ignore*):
+- Map each CSV header to a PanoptiCore target field (or *Ignore*):
   - **Fixed & Hierarchy Fields:** `name`, `description`, `lifecycle_phase`, `element_type_id`, `tags`, `external_id`, plus Capability hierarchy fields (`level_1`..`level_X` for Wide mode, or `level_number` + `parent_ref` for Parent-Reference mode).
   - **Custom Attributes (`attr:<key>`):** Dynamically loaded from `/api/v1/metamodel` with `*` required indicators.
   - **Optional Fallback Defaults:** Set a constant fallback (e.g., default `element_type_id = Core Capability` or `lifecycle_phase = Active`) when the CSV omits a required column.
@@ -41,7 +41,7 @@ Provide an Admin-only, Meta-Model-driven **4-Phase CSV Import Wizard** (`/admin`
 - **API (`POST /api/v1/admin/imports/csv/{sessionId}/distinct-values`):**
   - Returns `{ "fields": { "<targetField>": [{ "value": "Aktiv", "count": 42 }, { "value": "", "count": 2 }] } }` including occurrence counts and empty-cell counts (`""`).
 - **UI (`AdminCsvImportWizard.vue`):**
-  - Displays a per-field progress badge (`3 / 3 mapped` vs. `1 unmapped`), 4-column mapping table (**CSV Value**, **Occurrences**, **PanotpiCore Target Value** dropdown, **Status Badge** `✓ Mapped` / `⚠ Unmapped`), smart DE/EN auto-matching (`"Aktiv" -> "Active"`, `"Ja" -> "true"`, `"L1" -> "1"`), and an inline **"Save as Import Template"** action persisting `column_mapping` + `value_mapping` + `default_values`.
+  - Displays a per-field progress badge (`3 / 3 mapped` vs. `1 unmapped`), 4-column mapping table (**CSV Value**, **Occurrences**, **PanoptiCore Target Value** dropdown, **Status Badge** `✓ Mapped` / `⚠ Unmapped`), smart DE/EN auto-matching (`"Aktiv" -> "Active"`, `"Ja" -> "true"`, `"L1" -> "1"`), and an inline **"Save as Import Template"** action persisting `column_mapping` + `value_mapping` + `default_values`.
 
 ### Phase 4: Dry-Run Validation & Import Execution
 1. **Dry-Run (`POST /api/v1/admin/imports/csv/{sessionId}/validate`):**

@@ -1,6 +1,6 @@
-# PanotpiCore — Native MCP Server Documentation
+# PanoptiCore — Native MCP Server Documentation
 
-PanotpiCore exposes a **native Model Context Protocol (MCP) server** directly from the Go backend so AI coding assistants (OpenCode, Claude Code), enterprise copilots, and automation workflows can query, analyze, and—when authorized—update Enterprise Architecture & Schwarz ARM data.
+PanoptiCore exposes a **native Model Context Protocol (MCP) server** directly from the Go backend so AI coding assistants (OpenCode, Claude Code), enterprise copilots, and automation workflows can query, analyze, and—when authorized—update Enterprise Architecture & Schwarz ARM data.
 
 ---
 
@@ -30,7 +30,7 @@ Every MCP request goes through the exact same authentication and RBAC pipeline a
 
 | URI | Description | Data Returned |
 | :--- | :--- | :--- |
-| `eam://metamodel` | Complete PanotpiCore Meta-Model | `types`, `relation_types`, `capability_levels`, `element_types`, `attributes` (incl. `options` & `is_required`), and `attribute_sets`. |
+| `eam://metamodel` | Complete PanoptiCore Meta-Model | `types`, `relation_types`, `capability_levels`, `element_types`, `attributes` (incl. `options` & `is_required`), and `attribute_sets`. |
 | `eam://capabilities/map` | Full Business Capability Map & Cloud Heatmap | Hierarchical Capability tree (`L1..LX`) with rolled-up Applications, `cloud_readiness_pct`, `metric_breakdown`, and owner `subscriptions`. |
 
 ### Parameterized URI Templates (`resources/templates/list`)

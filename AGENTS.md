@@ -28,7 +28,7 @@
 
 - Install deps: `npm install`
 - Dev server: `npm run dev` (proxies `/api` and `/mcp` to `http://localhost:8080`)
-- Typecheck: `npm run typecheck` (`vue-tsc --noEmit`)
+- Typecheck: `npm run typecheck` (`vue-tsc --noEmit -p tsconfig.app.json`)
 - Production build (typecheck + Vite): `npm run build`
 - All tests: `npm test` (`vitest run`)
 - Single test file: `npx vitest run src/stores/__tests__/auth.spec.ts`

@@ -8,7 +8,7 @@
 
 ## 1. Purpose
 
-Automatically generate up-to-date **Architecture Runtime Model (ARM)** diagrams directly from PanotpiCore's Fact Sheet & Relation graph for two flight levels:
+Automatically generate up-to-date **Architecture Runtime Model (ARM)** diagrams directly from PanoptiCore's Fact Sheet & Relation graph for two flight levels:
 
 | Scope | Root Entity | Flight Level | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -111,8 +111,8 @@ Automatically generate up-to-date **Architecture Runtime Model (ARM)** diagrams 
 - **Live Mode (Default):** Generated on the fly from PostgreSQL; always 100% consistent with Fact Sheets.
 - **Pinned Mode (`diagrams` table):**
   - Persists `scope`, `root_id`, `filters`, and `positions` (`entity_id -> { x, y, width, height }`).
-  - On load, PanotpiCore re-runs live extraction and merges pinned coordinates by `entity_id`:
+  - On load, PanoptiCore re-runs live extraction and merges pinned coordinates by `entity_id`:
     - Existing nodes keep saved coordinates while updating labels, owners, and lifecycle badges live.
     - Newly added dependencies/services are auto-placed near their parent and visually flagged as new.
     - Removed entities are automatically dropped with a non-blocking diff banner.
-- **Export:** One-click SVG and PNG export stamped with generation timestamp, source versions, and PanotpiCore deep-link URL.
+- **Export:** One-click SVG and PNG export stamped with generation timestamp, source versions, and PanoptiCore deep-link URL.

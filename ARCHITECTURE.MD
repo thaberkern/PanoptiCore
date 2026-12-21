@@ -1,6 +1,6 @@
-# PanotpiCore — Architecture Overview
+# PanoptiCore — Architecture Overview
 
-PanotpiCore is an Enterprise Architecture Management (EAM) platform inspired by Ardoq and SAP LeanIX, implementing the **Schwarz Architecture Runtime Model (ARM)** and **Capability-Based Planning** with native **Model Context Protocol (MCP)** support.
+PanoptiCore is an Enterprise Architecture Management (EAM) platform inspired by Ardoq and SAP LeanIX, implementing the **Schwarz Architecture Runtime Model (ARM)** and **Capability-Based Planning** with native **Model Context Protocol (MCP)** support.
 
 ## High-Level System Architecture
 
@@ -63,6 +63,7 @@ PanotpiCore is an Enterprise Architecture Management (EAM) platform inspired by 
 | [SPEC-0018](./spec/0018-quality-seal-and-asset-ownership.md) | Quality Seal & Asset Ownership: first-class `owner_user_id` with user search, periodic Quality Seal confirmation for `Application` and above, per-asset Admin intervals, inventory filtering, and 14-day email reminders |
 | [SPEC-0019](./spec/0019-linux-server-ops-scripts.md) | Linux Server Operations Scripts: Bash scripts (`install.sh`, `update.sh`, `backup.sh`, `restore.sh`) for Docker Compose + Git deployment, PostgreSQL/config backups with SHA-256 verification & retention, and health-checked updates |
 | [SPEC-0020](./spec/0020-operator-and-user-documentation.md) | Operator & User Documentation: English VitePress portal in Harbor Mint design hosted on GitHub Pages, covering End-User, Admin, Operator (Docker Compose, Kubernetes, Cloud Foundry), and REST/MCP Integration guides |
+| [SPEC-0021](./spec/0021-harbor-ui-consistency.md) | Harbor UI Consistency & Usability: shared `harbor-ui.css` layer and `pc-*` primitives, PageHeader, single-row toolbars, dialogs for create/edit, confirmed deletes, Admin settings navigation, complete DE/EN i18n |
 
 ## Integration & Developer Guides
 

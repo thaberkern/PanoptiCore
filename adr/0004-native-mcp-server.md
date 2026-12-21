@@ -5,7 +5,7 @@
 
 ## Context
 
-External AI agents, developer tools, and enterprise assistants should be able to query, analyze, and (when authorized) update PanotpiCore's Enterprise Architecture data and ARM models directly without scraping or custom glue scripts.
+External AI agents, developer tools, and enterprise assistants should be able to query, analyze, and (when authorized) update PanoptiCore's Enterprise Architecture data and ARM models directly without scraping or custom glue scripts.
 
 ## Decision
 

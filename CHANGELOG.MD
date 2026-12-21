@@ -1,11 +1,36 @@
 # Changelog
 
-All notable changes to **PanotpiCore** will be documented in this file.
+All notable changes to **PanoptiCore** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.16.0] - 2026-12-21
+
+### Added
+- **Harbor UI layer (`SPEC-0021`):** `frontend/src/styles/harbor-ui.css` maps Onyx to Harbor Mint tokens (light/dark) and provides shared `pc-*` primitives; new `PageHeader.vue`, `ConfirmDialog.vue`, `AdrForm.vue`, `utils/lifecycle.ts`, `utils/adr.ts` and modal/confirm composables.
+- **Delete confirmation:** All 12 destructive actions now ask for confirmation in a Harbor dialog.
+- **Admin settings layout:** Grouped sub-navigation (Metamodel / Governance / Data) replaces the overflowing tab bar; sections are deep-linkable via `?section=`.
+
+### Changed
+- **All views** (Dashboard, Inventory, Fact Sheet, ADRs, SBOM, Capability Map, ARM Diagrams, Admin) use one page header, single-row toolbars with live search, icon row actions and dialogs for create/edit forms.
+- **Capability Map:** View switch in the header, quick questions as chips, search applies to all views, calmer heatmap colors.
+- **ARM Diagrams:** Scope as segmented control, layers as toggle chips, Vue Flow themed for dark mode, taller canvas.
+- **ADRs:** Directory and fact-sheet tab share one form (now incl. decision date and tags in both), status filter chips with counts, expandable list.
+- **i18n:** Remaining hard-coded English strings (shell, ADRs, KPI admin, ADR types, quality seal, CSV import, error fallbacks) are translated (DE/EN).
+- **Fonts:** Removed unused `@fontsource` Source Sans / Source Code Pro; Geist is used throughout.
+- **`npm run typecheck`** now checks `tsconfig.app.json` (it previously checked nothing).
+
+### Fixed
+- 64 px empty space at the top of every page.
+- Owners could not confirm their own quality seal (`principal.user_id` → `userId`).
+- KPI scorecard links pointed to the non-existent route `/components/:id`.
+- Quality seal intervals could not be saved once a value was entered (number input vs. `.trim()`).
+- Fact-sheet tabs were cut off in an invisible horizontal scroll area.
+- Type errors in `AdminKpisManager`, `AdminQualitySealManager` and `ArmDiagramView` (TS2589).
+- Typo "PanotpiCore" → "PanoptiCore" across code and docs.
 
 ## [0.15.1] - 2026-12-21
 
@@ -45,7 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Frontend UI:** Added `AdminAdrTypesManager.vue` (`/admin` → *ADR Types*), `AssetAdrsPanel.vue` (`ComponentDetailView.vue` → *ADRs* tab with hierarchy rollup), and global `/adrs` directory (`AdrListView.vue` + Sidebar link).
 
 ### Changed
-- **SPEC-0014 Phase 3 Value Mapping Upgrade:** `POST /api/v1/admin/imports/csv/{sessionId}/distinct-values` now returns per-value occurrence counts (`{ value, count }`) including empty cells (`""`). `AdminCsvImportWizard.vue` Phase 3 displays per-field progress badges, 4-column mapping tables (CSV value, occurrences, PanotpiCore target dropdown, Mapped/Open status badge), `level_number` level mapping, and smart DE/EN auto-matching (`Aktiv -> Active`, `Ja -> true`, `L1 -> 1`).
+- **SPEC-0014 Phase 3 Value Mapping Upgrade:** `POST /api/v1/admin/imports/csv/{sessionId}/distinct-values` now returns per-value occurrence counts (`{ value, count }`) including empty cells (`""`). `AdminCsvImportWizard.vue` Phase 3 displays per-field progress badges, 4-column mapping tables (CSV value, occurrences, PanoptiCore target dropdown, Mapped/Open status badge), `level_number` level mapping, and smart DE/EN auto-matching (`Aktiv -> Active`, `Ja -> true`, `L1 -> 1`).
 
 ## [0.13.1] - 2026-12-17
 
@@ -204,7 +229,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Branding & UX Preferences:**
-  - Custom PanotpiCore SVG logo & favicon (`frontend/public/favicon.svg`), wired into `index.html` and `OnyxNavBar` (`logo-url`).
+  - Custom PanoptiCore SVG logo & favicon (`frontend/public/favicon.svg`), wired into `index.html` and `OnyxNavBar` (`logo-url`).
   - User profile menu (`OnyxUserMenu`) with native Onyx `OnyxColorSchemeMenuItem` (**Light / Dark / Auto** with `prefers-color-scheme` sync) and `OnyxLanguageMenuItem` (**Deutsch / English**, auto-detected from browser preferences with `en-US` fallback).
   - Full `de-DE` and `en-US` translations across all views and Onyx components.
 - **Relations UX:**

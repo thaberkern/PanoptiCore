@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { OnyxButton, OnyxCard, OnyxHeadline, OnyxLink } from "sit-onyx";
+import { OnyxButton, OnyxCard, OnyxHeadline } from "sit-onyx";
 import { computed, onMounted, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
+import { RouterLink, useRouter } from "vue-router";
 import {
   apiClient,
   type ComponentDTO,
@@ -15,6 +16,7 @@ import { useAuthStore } from "@/stores/auth";
 
 const authStore = useAuthStore();
 const router = useRouter();
+const { t } = useI18n();
 
 const scopeType = ref<KPIScopeType>("global");
 const scopeId = ref("");
@@ -37,13 +39,13 @@ const evaluations = ref<KPIEvaluationDTO[]>([]);
 const scopeCandidates = ref<ComponentDTO[]>([]);
 const expandedViolations = ref<Record<string, boolean>>({});
 
-const TOPIC_META: Record<string, { label: string; order: number }> = {
-  strategy: { label: "Strategy & Modernization", order: 1 },
-  lifecycle: { label: "Lifecycle & Risk", order: 2 },
-  governance: { label: "Governance & Data Quality", order: 3 },
-  portfolio: { label: "Portfolio Efficiency", order: 4 },
-  arm: { label: "ARM & Interfaces", order: 5 },
-  custom: { label: "Custom Metrics", order: 6 },
+const TOPIC_META: Record<string, { order: number }> = {
+  strategy: { order: 1 },
+  lifecycle: { order: 2 },
+  governance: { order: 3 },
+  portfolio: { order: 4 },
+  arm: { order: 5 },
+  custom: { order: 6 },
 };
 
 const canManageKPIs = computed(() => {
@@ -79,6 +81,11 @@ const summaryCounts = computed(() => {
   return counts;
 });
 
+const statusFilterOptions = computed<KPIStatus[]>(() => {
+  const base: KPIStatus[] = ["green", "yellow", "red"];
+  return summaryCounts.value.no_data > 0 ? [...base, "no_data"] : base;
+});
+
 const visibleEvaluations = computed(() => {
   if (!activeStatusFilter.value) return topicFilteredEvaluations.value;
   return topicFilteredEvaluations.value.filter((e) => e.status === activeStatusFilter.value);
@@ -104,7 +111,7 @@ const topicGroups = computed(() => {
       for (const item of items) counts[item.status] += 1;
       return {
         key,
-        label: TOPIC_META[key]?.label ?? key.charAt(0).toUpperCase() + key.slice(1),
+        label: TOPIC_META[key] ? topicLabel(key) : key.charAt(0).toUpperCase() + key.slice(1),
         items,
         counts,
       };
@@ -116,19 +123,19 @@ function toggleStatusFilter(status: KPIStatus) {
 }
 
 function topicLabel(cat: string): string {
-  return TOPIC_META[cat]?.label ?? cat;
+  return TOPIC_META[cat] ? t(`kpi.topics.${cat}`) : cat;
 }
 
 function statusTitle(status: KPIStatus): string {
   switch (status) {
     case "green":
-      return "On Target";
+      return t("kpi.status.green");
     case "yellow":
-      return "Warning";
+      return t("kpi.status.yellow");
     case "red":
-      return "Off Target";
+      return t("kpi.status.red");
     default:
-      return "No Data";
+      return t("kpi.status.no_data");
   }
 }
 
@@ -178,7 +185,7 @@ function drillDownTile(tile: KPILandscapeTileDTO) {
     landscapeParentId.value = tile.component_id;
     return;
   }
-  router.push(`/components/${tile.component_id}`);
+  router.push(`/inventory/${tile.component_id}`);
 }
 
 function ascendOneLevel() {
@@ -204,7 +211,7 @@ async function loadLandscape() {
       parent_id: landscapeParentId.value || undefined,
     });
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Failed to load KPI landscape";
+    errorMessage.value = err instanceof Error ? err.message : t("kpi.errors.landscape");
   } finally {
     landscapeLoading.value = false;
   }
@@ -251,7 +258,7 @@ async function loadEvaluations() {
       heatmapKpiId.value = res.items[0].kpi_id;
     }
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Failed to load KPIs";
+    errorMessage.value = err instanceof Error ? err.message : t("kpi.errors.load");
   } finally {
     loading.value = false;
   }
@@ -268,13 +275,13 @@ async function recordSnapshotNow() {
       scopeType.value,
       scopeType.value === "global" ? undefined : scopeId.value,
     );
-    statusMessage.value = `Recorded ${res.total} KPI snapshots.`;
+    statusMessage.value = t("kpi.snapshotRecorded", { count: res.total });
     await loadEvaluations();
     if (viewMode.value === "heatmap") {
       await loadLandscape();
     }
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Failed to record snapshot";
+    errorMessage.value = err instanceof Error ? err.message : t("kpi.errors.snapshot");
   } finally {
     recording.value = false;
   }
@@ -323,141 +330,112 @@ onMounted(() => {
 
 <template>
   <section class="kpi-scorecard">
-    <div class="kpi-scorecard__header">
-      <div class="kpi-scorecard__title-row">
-        <OnyxHeadline is="h2">EAM KPI Scorecard</OnyxHeadline>
-        <div class="kpi-scorecard__summary" role="group" aria-label="Filter by status">
-          <button
-            type="button"
-            class="kpi-filter-pill kpi-filter-pill--green"
-            :class="{ 'kpi-filter-pill--active': activeStatusFilter === 'green' }"
-            :aria-pressed="activeStatusFilter === 'green'"
-            @click="toggleStatusFilter('green')"
-          >
-            ✓ On Target ({{ summaryCounts.green }})
-          </button>
-          <button
-            type="button"
-            class="kpi-filter-pill kpi-filter-pill--yellow"
-            :class="{ 'kpi-filter-pill--active': activeStatusFilter === 'yellow' }"
-            :aria-pressed="activeStatusFilter === 'yellow'"
-            @click="toggleStatusFilter('yellow')"
-          >
-            ⚠ Warning ({{ summaryCounts.yellow }})
-          </button>
-          <button
-            type="button"
-            class="kpi-filter-pill kpi-filter-pill--red"
-            :class="{ 'kpi-filter-pill--active': activeStatusFilter === 'red' }"
-            :aria-pressed="activeStatusFilter === 'red'"
-            @click="toggleStatusFilter('red')"
-          >
-            ✗ Off Target ({{ summaryCounts.red }})
-          </button>
-          <button
-            v-if="summaryCounts.no_data > 0"
-            type="button"
-            class="kpi-filter-pill kpi-filter-pill--no_data"
-            :class="{ 'kpi-filter-pill--active': activeStatusFilter === 'no_data' }"
-            :aria-pressed="activeStatusFilter === 'no_data'"
-            @click="toggleStatusFilter('no_data')"
-          >
-            — No Data ({{ summaryCounts.no_data }})
-          </button>
-        </div>
-      </div>
-
-      <div class="kpi-scorecard__controls">
-        <div class="kpi-view-toggle" role="group" aria-label="Scorecard display mode">
-          <button
-            type="button"
-            class="kpi-view-toggle__btn"
-            :class="{ 'kpi-view-toggle__btn--active': viewMode === 'rows' }"
-            @click="viewMode = 'rows'"
-          >
-            Rows
-          </button>
-          <button
-            type="button"
-            class="kpi-view-toggle__btn"
-            :class="{ 'kpi-view-toggle__btn--active': viewMode === 'heatmap' }"
-            @click="viewMode = 'heatmap'"
-          >
-            Landscape Heatmap
-          </button>
-        </div>
-
-        <template v-if="viewMode === 'rows'">
-          <select v-model="scopeType" class="kpi-select" aria-label="KPI Scope">
-            <option value="global">Global</option>
-            <option value="domain">Domain</option>
-            <option value="capability">Capability</option>
-            <option value="team">Team</option>
-          </select>
-
-          <select
-            v-if="scopeType !== 'global'"
-            v-model="scopeId"
-            class="kpi-select"
-            aria-label="Scope Entity"
-          >
-            <option v-for="c in scopeCandidates" :key="c.id" :value="c.id">{{ c.name }}</option>
-          </select>
-
-          <select v-model="selectedCategory" class="kpi-select" aria-label="KPI Topic">
-            <option value="">All Topics</option>
-            <option v-for="cat in categories" :key="cat" :value="cat">{{ topicLabel(cat) }}</option>
-          </select>
-        </template>
-
-        <template v-else>
-          <select v-model="landscapeEntryType" class="kpi-select" aria-label="Landscape Hierarchy">
-            <option value="capability">Hierarchy: Capabilities (L1..Lx → Product → App)</option>
-            <option value="domain">Hierarchy: Domains (Domain → Product → App)</option>
-          </select>
-
-          <select v-model="heatmapKpiId" class="kpi-select" aria-label="Heatmap KPI Metric">
-            <option v-for="e in evaluations" :key="e.kpi_id" :value="e.kpi_id">
-              KPI: {{ e.name }}
-            </option>
-          </select>
-        </template>
-
-        <OnyxButton
-          v-if="canManageKPIs"
-          label="Snapshot"
-          mode="outline"
-          density="compact"
-          :loading="recording"
-          @click="recordSnapshotNow"
-        />
+    <div class="pc-section__head kpi-scorecard__header">
+      <OnyxHeadline is="h2">{{ t("kpi.title") }}</OnyxHeadline>
+      <div class="pc-seg" role="group" :aria-label="t('kpi.viewMode')">
+        <button
+          type="button"
+          class="pc-seg__btn"
+          :aria-pressed="viewMode === 'rows'"
+          @click="viewMode = 'rows'"
+        >
+          {{ t("kpi.viewRows") }}
+        </button>
+        <button
+          type="button"
+          class="pc-seg__btn"
+          :aria-pressed="viewMode === 'heatmap'"
+          @click="viewMode = 'heatmap'"
+        >
+          {{ t("kpi.viewHeatmap") }}
+        </button>
       </div>
     </div>
 
-    <p v-if="statusMessage" class="kpi-msg kpi-msg--ok">{{ statusMessage }}</p>
-    <p v-if="errorMessage" class="kpi-msg kpi-msg--err">{{ errorMessage }}</p>
+    <div class="pc-toolbar">
+
+      <template v-if="viewMode === 'rows'">
+        <select v-model="scopeType" :aria-label="t('kpi.scope')">
+          <option value="global">{{ t("kpi.scopes.global") }}</option>
+          <option value="domain">{{ t("kpi.scopes.domain") }}</option>
+          <option value="capability">{{ t("kpi.scopes.capability") }}</option>
+          <option value="team">{{ t("kpi.scopes.team") }}</option>
+        </select>
+
+        <select v-if="scopeType !== 'global'" v-model="scopeId" :aria-label="t('kpi.scopeEntity')">
+          <option v-for="c in scopeCandidates" :key="c.id" :value="c.id">{{ c.name }}</option>
+        </select>
+
+        <select v-model="selectedCategory" :aria-label="t('kpi.topic')">
+          <option value="">{{ t("kpi.allTopics") }}</option>
+          <option v-for="cat in categories" :key="cat" :value="cat">{{ topicLabel(cat) }}</option>
+        </select>
+      </template>
+
+      <template v-else>
+        <select v-model="landscapeEntryType" :aria-label="t('kpi.hierarchy')">
+          <option value="capability">{{ t("kpi.hierarchyCapability") }}</option>
+          <option value="domain">{{ t("kpi.hierarchyDomain") }}</option>
+        </select>
+
+        <select v-model="heatmapKpiId" :aria-label="t('kpi.metric')">
+          <option v-for="e in evaluations" :key="e.kpi_id" :value="e.kpi_id">
+            {{ e.name }}
+          </option>
+        </select>
+      </template>
+
+      <span class="pc-toolbar__spacer" />
+
+      <OnyxButton
+        v-if="canManageKPIs"
+        :label="t('kpi.snapshot')"
+        mode="outline"
+        :loading="recording"
+        @click="recordSnapshotNow"
+      />
+    </div>
+
+      <div class="pc-chips" role="group" :aria-label="t('kpi.filterByStatus')">
+        <button
+          v-for="st in statusFilterOptions"
+          :key="st"
+          type="button"
+          class="pc-chip kpi-status-chip"
+          :class="[`kpi-status-chip--${st}`, { 'is-active': activeStatusFilter === st }]"
+          :aria-pressed="activeStatusFilter === st"
+          @click="toggleStatusFilter(st)"
+        >
+          <span class="kpi-dot" :class="`kpi-dot--${st}`" />
+          {{ statusTitle(st) }}
+          <span class="pc-chip__count">{{ summaryCounts[st] }}</span>
+        </button>
+      </div>
+
+    <p v-if="statusMessage" class="pc-alert pc-alert--ok">{{ statusMessage }}</p>
+    <p v-if="errorMessage" class="pc-alert pc-alert--err">{{ errorMessage }}</p>
 
     <!-- 1. Compact Topic-Grouped Rows View -->
     <template v-if="viewMode === 'rows'">
-      <p v-if="loading && evaluations.length === 0" class="kpi-scorecard__subtitle">Loading KPIs…</p>
-      <p v-else-if="topicGroups.length === 0" class="kpi-scorecard__subtitle">
-        No KPIs match the active filter.
-        <button type="button" class="kpi-reset-link" @click="activeStatusFilter = ''">Reset filter</button>
-      </p>
+      <p v-if="loading && evaluations.length === 0" class="pc-hint">{{ t("kpi.loading") }}</p>
+      <div v-else-if="topicGroups.length === 0" class="pc-empty">
+        <p class="pc-empty__title">{{ t("kpi.emptyFiltered") }}</p>
+        <button type="button" class="pc-chip" @click="activeStatusFilter = ''">{{ t("kpi.resetFilter") }}</button>
+      </div>
 
       <div class="kpi-topics">
         <OnyxCard v-for="group in topicGroups" :key="group.key" class="kpi-topic-card">
           <div class="kpi-topic-card__header">
             <OnyxHeadline is="h3">{{ group.label }}</OnyxHeadline>
             <div class="kpi-topic-card__pills">
-              <span v-if="group.counts.green > 0" class="kpi-pill kpi-pill--green">
-                {{ group.counts.green }} ✓
+              <span v-if="group.counts.green > 0" class="kpi-pill" :title="statusTitle('green')">
+                <span class="kpi-dot kpi-dot--green" />{{ group.counts.green }}
               </span>
-              <span v-if="group.counts.yellow > 0" class="kpi-pill kpi-pill--yellow">
-                {{ group.counts.yellow }} ⚠
+              <span v-if="group.counts.yellow > 0" class="kpi-pill" :title="statusTitle('yellow')">
+                <span class="kpi-dot kpi-dot--yellow" />{{ group.counts.yellow }}
               </span>
-              <span v-if="group.counts.red > 0" class="kpi-pill kpi-pill--red">
-                {{ group.counts.red }} ✗
+              <span v-if="group.counts.red > 0" class="kpi-pill" :title="statusTitle('red')">
+                <span class="kpi-dot kpi-dot--red" />{{ group.counts.red }}
               </span>
             </div>
           </div>
@@ -477,9 +455,9 @@ onMounted(() => {
                       <template v-if="item.calculation_type === 'ratio_pct'">
                         {{ item.numerator_count }}/{{ item.denominator_count }}
                       </template>
-                      <template v-else>{{ item.denominator_count }} items</template>
+                      <template v-else>{{ t("kpi.items", { count: item.denominator_count }) }}</template>
                       <template v-if="item.units_to_target > 0">
-                        · <span class="kpi-row__gap">{{ item.units_to_target }} open</span>
+                        · <span class="kpi-row__gap">{{ t("kpi.open", { count: item.units_to_target }) }}</span>
                       </template>
                       <template v-if="item.target_date"> · {{ item.target_date }}</template>
                     </span>
@@ -488,7 +466,7 @@ onMounted(() => {
 
                 <div
                   class="kpi-bar"
-                  :title="`Actual vs. Target (${formatTargetLabel(item.target_value, item.unit, item.direction)})`"
+                  :title="t('kpi.actualVsTarget', { target: formatTargetLabel(item.target_value, item.unit, item.direction) })"
                 >
                   <div
                     class="kpi-bar__fill"
@@ -519,18 +497,22 @@ onMounted(() => {
                     v-if="item.violating_components && item.violating_components.length > 0"
                     type="button"
                     class="kpi-icon-btn kpi-icon-btn--warn"
-                    :title="`Show ${item.violating_components.length} violating components`"
+                    :class="{ 'is-open': expandedViolations[item.kpi_id] }"
+                    :title="t('kpi.showViolations', { count: item.violating_components.length })"
+                    :aria-expanded="!!expandedViolations[item.kpi_id]"
                     @click="toggleViolations(item.kpi_id)"
                   >
-                    ! {{ item.violating_components.length }}
+                    {{ item.violating_components.length }}
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
                   </button>
                   <button
                     type="button"
                     class="kpi-icon-btn"
-                    title="Open in Inventory"
+                    :title="t('kpi.openInInventory')"
+                    :aria-label="t('kpi.openInInventory')"
                     @click="openInInventory(item)"
                   >
-                    ↗
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7" /><path d="M8 7h9v9" /></svg>
                   </button>
                 </div>
               </div>
@@ -540,7 +522,7 @@ onMounted(() => {
                 class="kpi-row__violations"
               >
                 <li v-for="v in item.violating_components.slice(0, 8)" :key="v.component_id">
-                  <OnyxLink :href="`/components/${v.component_id}`">{{ v.name }}</OnyxLink>
+                  <RouterLink :to="`/inventory/${v.component_id}`" class="pc-name-link">{{ v.name }}</RouterLink>
                   <span class="kpi-row__vtype">{{ v.type }} · {{ v.lifecycle_phase }}</span>
                 </li>
               </ul>
@@ -560,7 +542,7 @@ onMounted(() => {
             :class="{ 'kpi-crumb--current': !landscapeParentId }"
             @click="jumpToBreadcrumb('')"
           >
-            {{ landscapeEntryType === "domain" ? "All Domains" : "Capabilities (L1)" }}
+            {{ landscapeEntryType === "domain" ? t("kpi.allDomains") : t("kpi.capabilitiesL1") }}
           </button>
 
           <template v-for="(crumb, idx) in landscapeData?.breadcrumbs ?? []" :key="crumb.id">
@@ -579,9 +561,9 @@ onMounted(() => {
 
         <OnyxButton
           v-if="landscapeParentId"
-          label="↑ Level Up"
+          :label="t('kpi.levelUp')"
           mode="outline"
-          density="compact"
+          class="pc-btn-sm"
           @click="ascendOneLevel"
         />
       </div>
@@ -590,18 +572,13 @@ onMounted(() => {
         <strong>{{ landscapeData.kpi.name }}:</strong> {{ landscapeData.kpi.description }}
       </p>
 
-      <p v-if="landscapeLoading" class="kpi-scorecard__subtitle">Loading landscape heatmap…</p>
-      <p v-else-if="visibleLandscapeTiles.length === 0" class="kpi-scorecard__subtitle">
-        No landscape elements at this level match the active filter.
-        <button
-          v-if="activeStatusFilter"
-          type="button"
-          class="kpi-reset-link"
-          @click="activeStatusFilter = ''"
-        >
-          Reset filter
+      <p v-if="landscapeLoading" class="pc-hint">{{ t("kpi.loadingLandscape") }}</p>
+      <div v-else-if="visibleLandscapeTiles.length === 0" class="pc-empty">
+        <p class="pc-empty__title">{{ t("kpi.emptyLandscape") }}</p>
+        <button v-if="activeStatusFilter" type="button" class="pc-chip" @click="activeStatusFilter = ''">
+          {{ t("kpi.resetFilter") }}
         </button>
-      </p>
+      </div>
 
       <div v-else class="kpi-landscape-grid">
         <div
@@ -614,20 +591,20 @@ onMounted(() => {
           ]"
           role="button"
           tabindex="0"
-          :title="tile.child_count > 0 ? `Drill down into ${tile.name}` : `Open ${tile.name} Fact Sheet`"
+          :title="tile.child_count > 0 ? t('kpi.drillInto', { name: tile.name }) : t('kpi.openFactSheetOf', { name: tile.name })"
           @click="drillDownTile(tile)"
           @keydown.enter.prevent="drillDownTile(tile)"
         >
           <div class="kpi-tile__top">
             <span class="kpi-tile__level">{{ tile.level_label }}</span>
-            <OnyxLink
-              :href="`/components/${tile.component_id}`"
+            <RouterLink
+              :to="`/inventory/${tile.component_id}`"
               class="kpi-tile__ext"
-              title="Open Fact Sheet"
+              :title="t('kpi.openFactSheet')"
               @click.stop
             >
               ↗
-            </OnyxLink>
+            </RouterLink>
           </div>
 
           <div class="kpi-tile__name">{{ tile.name }}</div>
@@ -638,7 +615,7 @@ onMounted(() => {
 
           <div class="kpi-tile__bottom">
             <span>
-              Target
+              {{ t("kpi.target") }}
               {{
                 formatTargetLabel(
                   tile.target_value,
@@ -668,14 +645,14 @@ onMounted(() => {
 
           <div class="kpi-tile__footer">
             <span v-if="tile.units_to_target > 0" class="kpi-tile__badge">
-              {{ tile.units_to_target }} open
+              {{ t("kpi.open", { count: tile.units_to_target }) }}
             </span>
             <span v-else class="kpi-tile__badge">{{ statusTitle(tile.status) }}</span>
 
             <span v-if="tile.child_count > 0" class="kpi-tile__drill">
-              {{ tile.child_count }} {{ tile.child_type_hint || "children" }} →
+              {{ tile.child_count }} {{ tile.child_type_hint || t("kpi.children") }} →
             </span>
-            <span v-else class="kpi-tile__drill">Fact Sheet ↗</span>
+            <span v-else class="kpi-tile__drill">{{ t("kpi.factSheet") }} ↗</span>
           </div>
         </div>
       </div>
@@ -687,119 +664,14 @@ onMounted(() => {
 .kpi-scorecard {
   display: flex;
   flex-direction: column;
-  gap: var(--onyx-spacing-sm);
-
-  &__header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--onyx-spacing-sm);
-  }
-
-  &__title-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--onyx-spacing-sm);
-  }
-
-  &__summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem;
-  }
-
-  &__subtitle {
-    margin: 0;
-    color: var(--onyx-color-text-icons-neutral-medium);
-    font-size: 0.85rem;
-  }
-
-  &__controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--onyx-spacing-xs);
-  }
+  gap: 1rem;
 }
 
-.kpi-filter-pill {
-  border: 1px solid transparent;
-  border-radius: 999px;
-  padding: 0.2rem 0.6rem;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
-
-  &:hover {
-    transform: translateY(-1px);
+.kpi-status-chip {
+  .kpi-dot {
+    width: 8px;
+    height: 8px;
   }
-
-  &--green {
-    background: var(--onyx-color-base-success-200);
-    color: var(--onyx-color-text-icons-success-intense);
-  }
-  &--yellow {
-    background: var(--onyx-color-base-warning-200);
-    color: var(--onyx-color-text-icons-warning-intense);
-  }
-  &--red {
-    background: var(--onyx-color-base-danger-200);
-    color: var(--onyx-color-text-icons-danger-intense);
-  }
-  &--no_data {
-    background: var(--onyx-color-base-neutral-200);
-    color: var(--onyx-color-text-icons-neutral-intense);
-  }
-
-  &--active {
-    border-color: currentColor;
-    box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 25%, transparent);
-  }
-}
-
-.kpi-view-toggle {
-  display: inline-flex;
-  border: 1px solid var(--onyx-color-component-border-neutral);
-  border-radius: var(--onyx-radius-sm);
-  overflow: hidden;
-
-  &__btn {
-    border: none;
-    background: var(--onyx-color-base-background-blank);
-    color: var(--onyx-color-text-icons-neutral-medium);
-    padding: 0.3rem 0.6rem;
-    font-size: 0.8rem;
-    font-weight: 600;
-    cursor: pointer;
-
-    &--active {
-      background: var(--onyx-color-base-primary-500);
-      color: var(--onyx-color-text-icons-neutral-inverted);
-    }
-  }
-}
-
-.kpi-reset-link {
-  border: none;
-  background: none;
-  color: var(--onyx-color-text-icons-primary-intense);
-  text-decoration: underline;
-  cursor: pointer;
-  font-size: inherit;
-  padding: 0 0.25rem;
-}
-
-.kpi-select {
-  padding: 0.3rem 0.55rem;
-  border-radius: var(--onyx-radius-sm);
-  border: 1px solid var(--onyx-color-component-border-neutral);
-  background: var(--onyx-color-base-background-blank);
-  color: var(--onyx-color-text-icons-neutral-intense);
-  font-size: 0.825rem;
 }
 
 .kpi-topics {
@@ -831,20 +703,19 @@ onMounted(() => {
 }
 
 .kpi-pill {
-  padding: 0.1rem 0.4rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.05rem 0.45rem;
   border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 
-  &--green {
-    background: var(--onyx-color-base-success-200);
-    color: var(--onyx-color-text-icons-success-intense);
-  }
-  &--yellow {
-    background: var(--onyx-color-base-warning-200);
-    color: var(--onyx-color-text-icons-warning-intense);
-  }
-  &--red {
-    background: var(--onyx-color-base-danger-200);
-    color: var(--onyx-color-text-icons-danger-intense);
+  .kpi-dot {
+    width: 7px;
+    height: 7px;
   }
 }
 

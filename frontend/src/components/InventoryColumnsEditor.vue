@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { iconArrowSmallDown, iconArrowSmallUp } from "@sit-onyx/icons";
-import { OnyxButton, OnyxCard, OnyxHeadline, OnyxIconButton, OnyxTag } from "sit-onyx";
+import { OnyxButton, OnyxIconButton, OnyxTag } from "sit-onyx";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type {
@@ -92,158 +92,117 @@ function handleSave() {
 </script>
 
 <template>
-  <OnyxCard class="col-editor">
-    <div class="col-editor__header">
+  <section class="pc-section col-editor">
+    <div class="pc-section__head">
       <div class="col-editor__title-wrap">
-        <OnyxHeadline is="h2">
+        <h3 class="pc-section__title">
           {{ mode === "admin" ? t("inventory.adminColumnsTitle") : t("inventory.userColumnsTitle") }}
-        </OnyxHeadline>
+        </h3>
         <OnyxTag
           v-if="mode === 'user'"
           :label="config.is_custom ? t('inventory.customColumnsBadge') : t('inventory.defaultColumnsBadge')"
           :color="config.is_custom ? 'info' : 'neutral'"
-          density="compact"
         />
       </div>
-      <OnyxButton v-if="mode === 'user'" :label="t('inventory.cancelAction')" mode="plain" density="compact" @click="emit('close')" />
+      <button
+        v-if="mode === 'user'"
+        type="button"
+        class="pc-icon-btn pc-icon-btn--ghost"
+        :aria-label="t('common.close')"
+        @click="emit('close')"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+      </button>
     </div>
 
-    <div class="col-editor__list">
-      <div v-for="(col, idx) in draftColumns" :key="col.key" class="col-editor__row">
-        <label class="col-editor__check">
+    <ol class="col-editor__list">
+      <li v-for="(col, idx) in draftColumns" :key="col.key" class="col-editor__row" :class="{ 'is-hidden': !col.visible }">
+        <label class="pc-check col-editor__check">
           <input v-model="col.visible" type="checkbox" :disabled="col.key === 'name'" />
-          <strong>{{ labelByKey.get(col.key) || col.key }}</strong>
-          <code>{{ col.key }}</code>
+          <span>{{ labelByKey.get(col.key) || col.key }}</span>
+          <span class="pc-mono pc-muted col-editor__key">{{ col.key }}</span>
         </label>
         <div class="col-editor__order">
-          <OnyxIconButton
-            :icon="iconArrowSmallUp"
-            :label="t('admin.moveUp')"
-            color="neutral"
-            density="compact"
-            :disabled="idx === 0"
-            @click="move(idx, -1)"
-          />
+          <OnyxIconButton :icon="iconArrowSmallUp" :label="t('admin.moveUp')" color="neutral" :disabled="idx === 0" @click="move(idx, -1)" />
           <OnyxIconButton
             :icon="iconArrowSmallDown"
             :label="t('admin.moveDown')"
             color="neutral"
-            density="compact"
             :disabled="idx === draftColumns.length - 1"
             @click="move(idx, 1)"
           />
         </div>
-      </div>
-    </div>
+      </li>
+    </ol>
 
-    <div class="col-editor__sort">
-      <label class="col-editor__field">
+    <div class="pc-field-row">
+      <label class="pc-field">
         <span>{{ t("inventory.defaultSortBy") }}</span>
-        <select v-model="draftSortBy" class="col-editor__select">
+        <select v-model="draftSortBy">
           <option v-for="c in allAvailableColumns" :key="c.key" :value="c.key">{{ c.label }}</option>
         </select>
       </label>
-      <label class="col-editor__field">
+      <label class="pc-field">
         <span>{{ t("inventory.defaultSortDir") }}</span>
-        <select v-model="draftSortDir" class="col-editor__select">
-          <option value="asc">ASC (A → Z)</option>
-          <option value="desc">DESC (Z → A)</option>
+        <select v-model="draftSortDir">
+          <option value="asc">{{ t("inventory.sortAsc") }}</option>
+          <option value="desc">{{ t("inventory.sortDesc") }}</option>
         </select>
       </label>
     </div>
 
-    <div class="col-editor__actions">
-      <OnyxButton :label="t('admin.save')" @click="handleSave" />
+    <div class="pc-form-actions">
       <OnyxButton
         v-if="mode === 'user' && config.is_custom"
         :label="t('inventory.resetToAdminDefault')"
         mode="outline"
-        color="danger"
         @click="emit('reset')"
       />
+      <OnyxButton :label="t('admin.save')" @click="handleSave" />
     </div>
-  </OnyxCard>
+  </section>
 </template>
 
 <style scoped lang="scss">
-.col-editor {
+.col-editor__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.col-editor__list {
   display: flex;
   flex-direction: column;
-  gap: var(--onyx-spacing-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--pc-radius);
+  max-height: 24rem;
+  overflow-y: auto;
+}
 
-  &__header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--onyx-spacing-sm);
+.col-editor__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.2rem 0.4rem 0.2rem 0.75rem;
+
+  & + & {
+    border-top: 1px solid var(--border-subtle);
   }
 
-  &__title-wrap {
-    display: flex;
-    align-items: center;
-    gap: var(--onyx-spacing-xs);
+  &.is-hidden .col-editor__check span:first-of-type {
+    color: var(--muted);
   }
+}
 
-  &__list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-    gap: var(--onyx-spacing-2xs);
-  }
+.col-editor__key {
+  font-size: 0.72rem;
+}
 
-  &__row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--onyx-spacing-xs);
-    padding: var(--onyx-spacing-2xs) var(--onyx-spacing-xs);
-    border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-    border-radius: var(--onyx-radius-sm);
-  }
-
-  &__check {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--onyx-spacing-2xs);
-    font-size: 0.85rem;
-    cursor: pointer;
-
-    code {
-      font-size: 0.75rem;
-      color: var(--onyx-color-text-icons-neutral-medium);
-    }
-  }
-
-  &__order {
-    display: flex;
-    gap: var(--onyx-spacing-3xs);
-  }
-
-  &__sort {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--onyx-spacing-md);
-  }
-
-  &__field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--onyx-spacing-3xs);
-    font-size: 0.875rem;
-  }
-
-  &__select {
-    height: 2.25rem;
-    padding: 0 var(--onyx-spacing-sm);
-    border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-    border-radius: var(--onyx-radius-sm);
-    background: var(--onyx-color-base-background-blank);
-    color: var(--onyx-color-text-icons-neutral-intense);
-  }
-
-  &__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--onyx-spacing-xs);
-  }
+.col-editor__order {
+  display: flex;
 }
 </style>

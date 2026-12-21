@@ -28,7 +28,7 @@
   <circle cx="32" cy="12" r="3.5" fill="#FFFFFF" />
   <circle cx="49" cy="42" r="3.5" fill="#FFFFFF" />
   <circle cx="15" cy="42" r="3.5" fill="#FFFFFF" />
-  <!-- Central PanotpiCore nucleus -->
+  <!-- Central PanoptiCore nucleus -->
   <circle cx="32" cy="32" r="8" fill="url(#pc-core)" stroke="#FFFFFF" stroke-width="2.5" />
   <circle cx="32" cy="32" r="3" fill="#0F172A" />
 </svg>

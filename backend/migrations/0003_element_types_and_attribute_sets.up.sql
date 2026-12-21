@@ -1,4 +1,4 @@
--- PanotpiCore 0003_element_types_and_attribute_sets.up.sql
+-- PanoptiCore 0003_element_types_and_attribute_sets.up.sql
 -- Mandatory per-level Element Types (Subtypes) and reusable Attribute Sets
 
 CREATE TABLE IF NOT EXISTS element_types (

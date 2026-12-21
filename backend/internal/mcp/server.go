@@ -17,14 +17,14 @@ import (
 
 const protocolVersion = "2025-03-26"
 
-// Server implements a native Streamable HTTP MCP (JSON-RPC 2.0) server backed by PanotpiCore.
+// Server implements a native Streamable HTTP MCP (JSON-RPC 2.0) server backed by PanoptiCore.
 type Server struct {
 	logger  *slog.Logger
 	version string
 	repo    store.Repository
 }
 
-// NewServer creates a new native PanotpiCore MCP Server.
+// NewServer creates a new native PanoptiCore MCP Server.
 func NewServer(logger *slog.Logger, version string, repo store.Repository) *Server {
 	return &Server{
 		logger:  logger,
@@ -118,7 +118,7 @@ func (s *Server) dispatch(ctx context.Context, method string, params json.RawMes
 			"resources": []map[string]any{
 				{
 					"uri":         "eam://metamodel",
-					"name":        "PanotpiCore Meta-Model",
+					"name":        "PanoptiCore Meta-Model",
 					"description": "All registered node types, relation types, capability levels, element types, custom attributes, and attribute sets.",
 					"mimeType":    "application/json",
 				},

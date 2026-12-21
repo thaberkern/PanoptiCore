@@ -1,4 +1,4 @@
--- PanotpiCore 0001_init.up.sql
+-- PanoptiCore 0001_init.up.sql
 -- Canonical EAM + Schwarz ARM Meta-Model & 3-Layer Versioning Schema
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";

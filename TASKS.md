@@ -129,6 +129,17 @@
 - [x] GitHub Pages CI/CD-Workflow (`.github/workflows/docs.yml`) & Build-Verifikation @status("Erledigt") #docs #ci #github-pages !high <!-- id: t-doc-04 -->
   GitHub Actions Workflow für automatischen VitePress-Build, Dead-Link-Check und Deployment auf GitHub Pages sowie erfolgreiche lokale Build-Prüfung.
 
+## Harbor UI Consistency (SPEC-0021)
+
+- [x] Harbor-UI-Schicht & `pc-*`-Primitive (`harbor-ui.css`, `PageHeader.vue`) @status("Erledigt") #frontend #design !high <!-- id: t-ui-01 -->
+  Token-Brücke Onyx → Harbor, globale Styles für Buttons/Tabs/Tags/Tabellen/native Controls/Vue Flow sowie gemeinsame Primitive gemäß spec/0021-harbor-ui-consistency.md.
+- [x] Masken auf einheitliche Muster umstellen (Dashboard, Inventar, Detail, ADRs, SBOM, Capability Map, ARM) @status("Erledigt") #frontend #ux !high <!-- id: t-ui-02 -->
+  PageHeader, einzeilige Toolbars mit Live-Suche, Dialoge für Anlegen/Bearbeiten, Icon-Aktionen, RouterLinks, gemeinsames `AdrForm.vue`.
+- [x] Admin als Einstellungs-Layout inkl. Untermasken @status("Erledigt") #frontend #admin !high <!-- id: t-ui-03 -->
+  Gruppierte Sub-Navigation (Metamodell/Governance/Daten) mit `?section=`-Deeplinks, Dialoge für Ebenen, Elementtypen, Attribute, Attribut-Sets, KPIs, ADR-Typen; überarbeitete Qualitätssiegel-, Spalten- und CSV-Import-Masken.
+- [x] Löschbestätigung, vollständige DE/EN-i18n & echter Typecheck @status("Erledigt") #frontend #i18n #qa !high <!-- id: t-ui-04 -->
+  `ConfirmDialog.vue` + `confirmDelete()` für alle Löschaktionen, hartkodierte englische Texte in i18n verschoben, `npm run typecheck` prüft jetzt `tsconfig.app.json` (alle Fehler behoben).
+
 ## Abgeschlossene Meilensteine
 
 - [x] Phase 1: Foundation, Governance, ADRs & Scaffolding (v0.1.0) @status("Erledigt") #phase1 !high <!-- id: t-p1-01 -->
@@ -136,4 +147,4 @@
 - [x] Phase 2: Meta-Modell, 3-Layer Versioning, Lean Auth & Core Onyx UI (v0.2.0) @status("Erledigt") #phase2 !high <!-- id: t-p2-01 -->
   Migration 0001_init, PostgresStore & MemoryStore, LocalAuthenticator + RBAC, /api/v1 CRUD + If-Match Optimistic Locking + Version History, Onyx Login/Inventory/Detail UI.
 - [x] Phase 3: Auto ARM Diagramme, Capability Map, Impact-Analyse, Icon/Darkmode/i18n (v0.3.0) @status("Erledigt") #phase3 !high <!-- id: t-p3-01 -->
-  ARM Generator (Product & Domain), Vue Flow + elkjs Auto-Layout, Live vs. Pinned Diagrams, SVG Export, Capability Map, N-Hop Impact Analysis, PanotpiCore Favicon/Logo, Light/Dark/Auto & DE/EN i18n, Relations-Klarnamen mit Links.
+  ARM Generator (Product & Domain), Vue Flow + elkjs Auto-Layout, Live vs. Pinned Diagrams, SVG Export, Capability Map, N-Hop Impact Analysis, PanoptiCore Favicon/Logo, Light/Dark/Auto & DE/EN i18n, Relations-Klarnamen mit Links.

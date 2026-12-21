@@ -1,4 +1,4 @@
--- PanotpiCore 0009_component_boms.up.sql
+-- PanoptiCore 0009_component_boms.up.sql
 -- Software Bill of Materials (SBOM) per technical component (not shown directly in main inventory)
 
 CREATE TABLE IF NOT EXISTS component_bom_entries (

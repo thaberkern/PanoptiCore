@@ -124,7 +124,7 @@ function isMultiChecked(key: string, optVal: string): boolean {
               :type="def.field_type"
               :value="modelValue[def.key] ?? ''"
               :required="assignment.is_required"
-              class="dyn-attrs__native-input"
+             
               @input="
                 updateField(
                   def.key,
@@ -146,7 +146,7 @@ function isMultiChecked(key: string, optVal: string): boolean {
               :value="String(modelValue[def.key] ?? '')"
               :required="assignment.is_required"
               rows="3"
-              class="dyn-attrs__native-textarea"
+             
               @input="updateField(def.key, ($event.target as HTMLTextAreaElement).value)"
             />
           </label>
@@ -160,7 +160,7 @@ function isMultiChecked(key: string, optVal: string): boolean {
             <select
               :value="String(modelValue[def.key] ?? '')"
               :required="assignment.is_required"
-              class="dyn-attrs__native-input"
+             
               @change="updateField(def.key, ($event.target as HTMLSelectElement).value)"
             >
               <option value="">—</option>
@@ -231,75 +231,100 @@ function isMultiChecked(key: string, optVal: string): boolean {
 .dyn-attrs {
   display: flex;
   flex-direction: column;
-  gap: var(--onyx-spacing-md);
-  padding-top: var(--onyx-spacing-sm);
-  border-top: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
+  gap: 1.1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
 
   &__section-title {
-    margin: 0 0 var(--onyx-spacing-xs);
-    font-size: 0.9rem;
-    color: var(--onyx-color-text-icons-neutral-medium);
+    margin: 0 0 0.6rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
   }
 
   &__grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-    gap: var(--onyx-spacing-md);
+    gap: 0.9rem 1rem;
+    align-items: start;
+  }
+
+  &__field {
+    min-width: 0;
   }
 
   &__native-label {
     display: flex;
     flex-direction: column;
-    gap: var(--onyx-spacing-3xs);
-    font-size: 0.875rem;
-  }
+    gap: 0.35rem;
 
-  &__native-input {
-    height: 2.5rem;
-    padding: 0 var(--onyx-spacing-sm);
-    border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-    border-radius: var(--onyx-radius-sm);
-    background: var(--onyx-color-base-background-blank);
-    color: var(--onyx-color-text-icons-neutral-intense);
-  }
+    > span {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--foreground);
+    }
 
-  &__native-textarea {
-    padding: var(--onyx-spacing-xs) var(--onyx-spacing-sm);
-    border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-    border-radius: var(--onyx-radius-sm);
-    background: var(--onyx-color-base-background-blank);
-    color: var(--onyx-color-text-icons-neutral-intense);
+    :where(input, select, textarea) {
+      width: 100%;
+    }
   }
 
   &__fieldset {
-    border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-    border-radius: var(--onyx-radius-sm);
-    padding: var(--onyx-spacing-xs) var(--onyx-spacing-sm);
+    border: none;
+    padding: 0;
     margin: 0;
-    font-size: 0.875rem;
+    min-width: 0;
+
+    legend {
+      padding: 0;
+      margin-bottom: 0.35rem;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--foreground);
+    }
   }
 
   &__options-row {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--onyx-spacing-sm);
-    margin-top: var(--onyx-spacing-3xs);
+    gap: 0.4rem;
   }
 
   &__check-label {
     display: inline-flex;
     align-items: center;
-    gap: var(--onyx-spacing-2xs);
-    font-size: 0.875rem;
+    gap: 0.45rem;
+    font-size: 0.85rem;
     cursor: pointer;
+
+    .dyn-attrs__options-row & {
+      padding: 0.35rem 0.7rem;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--pc-radius);
+      background: var(--surface);
+      transition: border-color 0.15s, background-color 0.15s;
+
+      &:has(input:checked) {
+        border-color: color-mix(in srgb, var(--accent-strong) 55%, transparent);
+        background: var(--accent-soft);
+        color: var(--accent-text);
+      }
+
+      &:hover {
+        background: var(--hover);
+      }
+    }
   }
 
   &__check-single {
-    height: 2.5rem;
+    min-height: var(--pc-control-h);
+    margin-top: 1.4rem;
   }
 
   &__req {
-    color: var(--onyx-color-text-icons-danger-intense);
+    color: var(--neg);
   }
 }
 </style>

@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import {
   OnyxButton,
-  OnyxCard,
-  OnyxEmpty,
-  OnyxHeadline,
   OnyxInput,
   OnyxPageLayout,
   OnyxTable,
@@ -11,7 +8,7 @@ import {
 } from "sit-onyx";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import {
   apiClient,
   type AdvancedFilterDTO,
@@ -27,6 +24,9 @@ import {
 import AdvancedFilterBar from "@/components/AdvancedFilterBar.vue";
 import DynamicAttributesForm from "@/components/DynamicAttributesForm.vue";
 import InventoryColumnsEditor from "@/components/InventoryColumnsEditor.vue";
+import PageHeader from "@/components/PageHeader.vue";
+import { LIFECYCLE_PHASES, lifecycleColor } from "@/utils/lifecycle";
+import { vModalEscape } from "@/composables/vModalEscape";
 import { useAuthStore } from "@/stores/auth";
 
 const { t, locale } = useI18n();
@@ -89,13 +89,20 @@ watch(
     }
   },
 );
-const selectedType = ref("");
+const selectedType = ref(typeof route.query.type === "string" ? route.query.type : "");
 const advancedFilter = ref<AdvancedFilterDTO>({ combinator: "AND", rules: [] });
 const loading = ref(false);
 const errorMessage = ref("");
 
 // Create Fact Sheet form
 const showCreate = ref(false);
+const createError = ref("");
+
+function openCreate() {
+  createError.value = "";
+  if (selectedType.value) newType.value = selectedType.value;
+  showCreate.value = true;
+}
 const newType = ref("Application");
 const newElementTypeId = ref("");
 const newName = ref("");
@@ -443,16 +450,10 @@ async function handleCreate() {
     showCreate.value = false;
     await router.push(`/inventory/${created.id}`);
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Failed to create Fact Sheet";
+    createError.value = err instanceof Error ? err.message : t("inventory.createFailed");
   }
 }
 
-function lifecycleColor(phase: LifecyclePhase) {
-  if (phase === "Active") return "success";
-  if (phase === "Plan" || phase === "PhaseIn") return "info";
-  if (phase === "PhaseOut") return "warning";
-  return "danger";
-}
 
 function qualitySealLabel(c: ComponentDTO): string {
   if (!c.quality_seal_status) return "—";
@@ -510,33 +511,60 @@ onBeforeUnmount(() => {
 
 <template>
   <OnyxPageLayout>
-    <div class="inventory">
-      <div class="inventory__toolbar">
-        <OnyxInput
-          v-model="searchQuery"
-          :label="t('inventory.searchLabel')"
-          type="search"
-          :placeholder="t('inventory.searchPlaceholder')"
-          @update:model-value="onSearchInput"
-          @keyup.enter="loadData(true)"
-        />
+    <div class="pc-page inventory">
+      <PageHeader :title="t('inventory.pageTitle')" :count="totalItems" :subtitle="t('inventory.subtitle')">
+        <template #actions>
+          <button
+            type="button"
+            class="pc-icon-btn"
+            :class="{ 'is-active': showColumnEditor }"
+            :title="t('inventory.configureColumns')"
+            :aria-label="t('inventory.configureColumns')"
+            :aria-pressed="showColumnEditor"
+            @click="showColumnEditor = !showColumnEditor"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="3" y="4" width="5" height="16" rx="1" />
+              <rect x="10" y="4" width="5" height="16" rx="1" />
+              <rect x="17" y="4" width="4" height="16" rx="1" />
+            </svg>
+          </button>
 
-        <label class="inventory__select-wrap">
-          <span>{{ t("inventory.typeLabel") }}</span>
-          <select v-model="selectedType" class="inventory__select" @change="loadData(true)">
-            <option value="">{{ t("inventory.allTypes") }}</option>
-            <option v-for="mt in metaTypes" :key="mt.key" :value="mt.key">
-              {{ mt.label }}
-            </option>
-          </select>
-        </label>
+          <div class="pc-seg" role="group" :aria-label="t('inventory.viewSwitchLabel')">
+            <button
+              type="button"
+              class="pc-seg__btn"
+              :title="t('inventory.viewFlatList')"
+              :aria-pressed="viewMode === 'list'"
+              @click="setViewMode('list')"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <line x1="4" y1="6" x2="20" y2="6" />
+                <line x1="4" y1="12" x2="20" y2="12" />
+                <line x1="4" y1="18" x2="20" y2="18" />
+              </svg>
+              {{ t("inventory.viewList") }}
+            </button>
+            <button
+              type="button"
+              class="pc-seg__btn"
+              :title="t('inventory.viewTreeList')"
+              :aria-pressed="viewMode === 'tree'"
+              @click="setViewMode('tree')"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="6" height="4" rx="1" />
+                <rect x="13" y="10" width="8" height="4" rx="1" />
+                <rect x="13" y="17" width="8" height="4" rx="1" />
+                <path d="M6 7v12h7M6 12h7" />
+              </svg>
+              {{ t("inventory.viewTree") }}
+            </button>
+          </div>
 
-        <OnyxButton :label="t('inventory.searchAction')" mode="outline" @click="loadData(true)" />
-        <OnyxButton
-          :label="showCreate ? t('inventory.cancelAction') : t('inventory.newAction')"
-          @click="showCreate = !showCreate"
-        />
-      </div>
+          <OnyxButton :label="t('inventory.newAction')" @click="openCreate" />
+        </template>
+      </PageHeader>
 
       <AdvancedFilterBar
         v-model="advancedFilter"
@@ -545,7 +573,31 @@ onBeforeUnmount(() => {
         :element-types="elementTypes"
         :attribute-defs="attributeDefs"
         @apply="loadData(true)"
-      />
+      >
+        <template #leading>
+          <div class="pc-search">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" stroke-linecap="round" />
+            </svg>
+            <input
+              v-model="searchQuery"
+              type="search"
+              :placeholder="t('inventory.searchPlaceholder')"
+              :aria-label="t('inventory.searchLabel')"
+              @input="onSearchInput"
+              @keyup.enter="loadData(true)"
+            />
+          </div>
+
+          <select v-model="selectedType" :aria-label="t('inventory.typeLabel')" @change="loadData(true)">
+            <option value="">{{ t("inventory.allTypes") }}</option>
+            <option v-for="mt in metaTypes" :key="mt.key" :value="mt.key">
+              {{ mt.label }}
+            </option>
+          </select>
+        </template>
+      </AdvancedFilterBar>
 
       <InventoryColumnsEditor
         v-if="showColumnEditor"
@@ -557,122 +609,22 @@ onBeforeUnmount(() => {
         @close="showColumnEditor = false"
       />
 
-      <OnyxCard v-if="showCreate" class="inventory__create">
-        <OnyxHeadline is="h2">{{ t("inventory.createTitle") }}</OnyxHeadline>
-        <form class="inventory__create-form" @submit.prevent="handleCreate">
-          <label class="inventory__select-wrap">
-            <span>{{ t("inventory.typeLabel") }}</span>
-            <select v-model="newType" class="inventory__select">
-              <option v-for="mt in metaTypes" :key="mt.key" :value="mt.key">
-                {{ mt.label }}
-              </option>
-            </select>
-          </label>
-          <label v-if="availableElementTypes.length > 0" class="inventory__select-wrap">
-            <span>{{ t("admin.tabElementTypes") }} *</span>
-            <select v-model="newElementTypeId" required class="inventory__select">
-              <option v-for="et in availableElementTypes" :key="et.id" :value="et.id">
-                {{ et.label }}
-              </option>
-            </select>
-          </label>
-          <OnyxInput v-model="newName" :label="t('inventory.nameLabel')" required />
-          <OnyxInput v-model="newDescription" :label="t('inventory.descriptionLabel')" />
-          <label class="inventory__select-wrap">
-            <span>{{ t("inventory.lifecycleLabel") }}</span>
-            <select v-model="newLifecycle" class="inventory__select">
-              <option value="Plan">Plan</option>
-              <option value="PhaseIn">PhaseIn</option>
-              <option value="Active">Active</option>
-              <option value="PhaseOut">PhaseOut</option>
-              <option value="EndOfLife">EndOfLife</option>
-            </select>
-          </label>
-          <div class="inventory__create-attrs">
-            <DynamicAttributesForm
-              v-model="newAttributes"
-              :meta-type="newType"
-              :element-type-id="newElementTypeId || undefined"
-              :definitions="attributeDefs"
-              :attribute-sets="attributeSets"
-            />
-          </div>
-          <OnyxButton :label="t('inventory.createAction')" type="submit" />
-        </form>
-      </OnyxCard>
+      <p v-if="errorMessage" class="pc-alert pc-alert--err">{{ errorMessage }}</p>
 
-      <p v-if="errorMessage" class="inventory__error">{{ errorMessage }}</p>
-
-      <OnyxTable striped>
-        <template #headline>
-          <OnyxHeadline is="h1">{{ t("inventory.title", { count: totalItems }) }}</OnyxHeadline>
-        </template>
-
-        <!-- Top-right icon controls: Columns + Flat List / Tree List toggle -->
-        <template #actions>
-          <div class="inventory__view-actions">
-            <button
-              type="button"
-              class="icon-toggle"
-              :class="{ 'icon-toggle--active': showColumnEditor }"
-              :title="t('inventory.configureColumns')"
-              :aria-label="t('inventory.configureColumns')"
-              @click="showColumnEditor = !showColumnEditor"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
-                <rect x="3" y="4" width="5" height="16" rx="1" />
-                <rect x="10" y="4" width="5" height="16" rx="1" />
-                <rect x="17" y="4" width="4" height="16" rx="1" />
-              </svg>
-            </button>
-
-            <div class="inventory__segmented" role="group" :aria-label="t('inventory.viewSwitchLabel')">
-              <button
-                type="button"
-                class="icon-toggle"
-                :class="{ 'icon-toggle--active': viewMode === 'list' }"
-                :title="t('inventory.viewFlatList')"
-                :aria-label="t('inventory.viewFlatList')"
-                :aria-pressed="viewMode === 'list'"
-                @click="setViewMode('list')"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                  <line x1="4" y1="6" x2="20" y2="6" />
-                  <line x1="4" y1="12" x2="20" y2="12" />
-                  <line x1="4" y1="18" x2="20" y2="18" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                class="icon-toggle"
-                :class="{ 'icon-toggle--active': viewMode === 'tree' }"
-                :title="t('inventory.viewTreeList')"
-                :aria-label="t('inventory.viewTreeList')"
-                :aria-pressed="viewMode === 'tree'"
-                @click="setViewMode('tree')"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="3" width="6" height="4" rx="1" />
-                  <rect x="13" y="10" width="8" height="4" rx="1" />
-                  <rect x="13" y="17" width="8" height="4" rx="1" />
-                  <path d="M6 7v12h7M6 12h7" />
-                </svg>
-              </button>
-            </div>
-          </div>
-        </template>
-
+      <OnyxTable class="inventory__table">
         <template #head>
           <tr>
             <th
               v-for="col in visibleColumns"
               :key="col.key"
               class="inventory__th-sortable"
+              :class="{ 'is-sorted': sortBy === col.key }"
+              :aria-sort="sortBy === col.key ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'"
               @click="toggleSort(col.key)"
             >
               <span>{{ columnLabel(col.key) }}</span>
-              <span class="inventory__sort-ind">
-                {{ sortBy === col.key ? (sortDir === "asc" ? "▲" : "▼") : "⇅" }}
+              <span class="inventory__sort-ind" aria-hidden="true">
+                {{ sortBy === col.key ? (sortDir === "asc" ? "↑" : "↓") : "↕" }}
               </span>
             </th>
           </tr>
@@ -686,8 +638,10 @@ onBeforeUnmount(() => {
             class="inventory__row"
             @click="router.push(`/inventory/${item.id}`)"
           >
-            <td v-for="col in visibleColumns" :key="col.key">
-              <strong v-if="col.key === 'name'">{{ item.name }}</strong>
+            <td v-for="col in visibleColumns" :key="col.key" :class="`inventory__td--${col.key}`">
+              <RouterLink v-if="col.key === 'name'" :to="`/inventory/${item.id}`" class="pc-name-link" @click.stop>
+                {{ item.name }}
+              </RouterLink>
               <OnyxTag
                 v-else-if="col.key === 'lifecycle_phase'"
                 :label="item.lifecycle_phase"
@@ -727,12 +681,11 @@ onBeforeUnmount(() => {
                     {{ expandedIds.has(row.node.component.id) ? "▾" : "▸" }}
                   </button>
                   <span v-else class="inventory__expand-spacer" />
-                  <strong>{{ col.key === "name" ? row.node.component.name : cellValue(row.node.component, col.key) }}</strong>
+                  <span class="inventory__tree-name">{{ col.key === "name" ? row.node.component.name : cellValue(row.node.component, col.key) }}</span>
                   <OnyxTag
                     v-if="row.node.has_children"
                     :label="String(row.node.child_count)"
                     color="neutral"
-                    density="compact"
                   />
                 </div>
                 <OnyxTag
@@ -754,7 +707,6 @@ onBeforeUnmount(() => {
                 <OnyxButton
                   :label="t('inventory.loadMoreChildren', { loaded: row.loadedCount, total: row.totalCount })"
                   mode="plain"
-                  density="compact"
                   @click="fetchTreeChildren(row.parentId, row.loadedCount ?? 0)"
                 />
               </td>
@@ -763,13 +715,16 @@ onBeforeUnmount(() => {
         </template>
 
         <template #empty>
-          <OnyxEmpty>{{ t("inventory.empty") }}</OnyxEmpty>
+          <div class="pc-empty inventory__empty">
+            <p class="pc-empty__title">{{ t("inventory.emptyTitle") }}</p>
+            <p class="pc-empty__text">{{ t("inventory.empty") }}</p>
+          </div>
         </template>
 
         <template #bottomLeft>
           <div class="inventory__paging-meta">
             <span>{{ pageRangeText }}</span>
-            <select v-model.number="pageSize" class="inventory__select inventory__select--sm" @change="loadData(true)">
+            <select v-model.number="pageSize" class="pc-input--sm" @change="loadData(true)">
               <option :value="25">25 / {{ t("inventory.page") }}</option>
               <option :value="50">50 / {{ t("inventory.page") }}</option>
               <option :value="100">100 / {{ t("inventory.page") }}</option>
@@ -783,7 +738,7 @@ onBeforeUnmount(() => {
               v-if="hasMore"
               :label="t('inventory.loadMoreChildren', { loaded: loadedCount, total: totalItems })"
               mode="outline"
-              density="compact"
+              class="pc-btn-sm"
               :loading="loading"
               @click="loadData(false)"
             />
@@ -791,71 +746,110 @@ onBeforeUnmount(() => {
         </template>
       </OnyxTable>
     </div>
+
+    <div v-if="showCreate" class="pc-modal-backdrop" @click.self="showCreate = false">
+      <form
+        v-modal-escape="() => (showCreate = false)"
+        class="pc-modal pc-modal--wide"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="t('inventory.createTitle')"
+        @submit.prevent="handleCreate"
+      >
+        <div class="pc-modal__head">
+          <h2 class="pc-modal__title">{{ t("inventory.createTitle") }}</h2>
+          <button type="button" class="pc-icon-btn pc-icon-btn--ghost" :aria-label="t('inventory.cancelAction')" @click="showCreate = false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+
+        <div class="pc-field-row">
+          <label class="pc-field">
+            <span>{{ t("inventory.typeLabel") }}</span>
+            <select v-model="newType">
+              <option v-for="mt in metaTypes" :key="mt.key" :value="mt.key">
+                {{ mt.label }}
+              </option>
+            </select>
+          </label>
+          <label v-if="availableElementTypes.length > 0" class="pc-field">
+            <span>{{ t("admin.tabElementTypes") }} *</span>
+            <select v-model="newElementTypeId" required>
+              <option v-for="et in availableElementTypes" :key="et.id" :value="et.id">
+                {{ et.label }}
+              </option>
+            </select>
+          </label>
+        </div>
+        <OnyxInput v-model="newName" :label="t('inventory.nameLabel')" required />
+        <OnyxInput v-model="newDescription" :label="t('inventory.descriptionLabel')" />
+        <label class="pc-field">
+          <span>{{ t("inventory.lifecycleLabel") }}</span>
+          <select v-model="newLifecycle">
+            <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ lc }}</option>
+          </select>
+        </label>
+        <DynamicAttributesForm
+          v-model="newAttributes"
+          :meta-type="newType"
+          :element-type-id="newElementTypeId || undefined"
+          :definitions="attributeDefs"
+          :attribute-sets="attributeSets"
+        />
+        <p v-if="createError" class="pc-alert pc-alert--err">{{ createError }}</p>
+        <div class="pc-form-actions">
+          <OnyxButton :label="t('inventory.cancelAction')" mode="outline" @click="showCreate = false" />
+          <OnyxButton :label="t('inventory.createAction')" type="submit" />
+        </div>
+      </form>
+    </div>
   </OnyxPageLayout>
 </template>
 
 <style scoped lang="scss">
 .inventory {
-  display: flex;
-  flex-direction: column;
-  gap: var(--onyx-spacing-lg);
-
-  &__toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--onyx-spacing-md);
-  }
-
-  &__select-wrap {
-    display: flex;
-    flex-direction: column;
-    gap: var(--onyx-spacing-3xs);
-    font-size: 0.875rem;
-  }
-
-  &__select {
-    height: 2.5rem;
-    padding: 0 var(--onyx-spacing-sm);
-    border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-    border-radius: var(--onyx-radius-sm);
-    background: var(--onyx-color-base-background-blank);
-    color: var(--onyx-color-text-icons-neutral-intense);
-
-    &--sm {
-      height: 2rem;
-    }
-  }
-
-  &__view-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--onyx-spacing-xs);
-  }
-
-  &__segmented {
-    display: inline-flex;
-    border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-    border-radius: var(--onyx-radius-sm);
-    overflow: hidden;
-  }
-
   &__th-sortable {
     cursor: pointer;
     user-select: none;
     white-space: nowrap;
+
+    &:hover,
+    &.is-sorted {
+      color: var(--foreground) !important;
+    }
   }
 
   &__sort-ind {
-    margin-left: var(--onyx-spacing-3xs);
+    margin-left: 0.3rem;
     font-size: 0.75rem;
-    opacity: 0.7;
+    opacity: 0.55;
+
+    .is-sorted & {
+      opacity: 1;
+      color: var(--accent-text);
+    }
+  }
+
+  &__td--name {
+    min-width: 12rem;
+  }
+
+  &__td--description {
+    max-width: 28rem;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   &__tree-cell {
     display: flex;
     align-items: center;
-    gap: var(--onyx-spacing-2xs);
+    gap: 0.35rem;
+  }
+
+  &__tree-name {
+    font-weight: 500;
   }
 
   &__expand-btn {
@@ -863,16 +857,17 @@ onBeforeUnmount(() => {
     height: 1.5rem;
     border: none;
     background: transparent;
-    color: var(--onyx-color-text-icons-neutral-intense);
+    color: var(--muted);
     cursor: pointer;
-    font-size: 0.9rem;
+    font-size: 0.85rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: var(--onyx-radius-sm);
+    border-radius: 6px;
 
     &:hover {
-      background: var(--onyx-color-base-background-tinted);
+      background: var(--hover);
+      color: var(--foreground);
     }
   }
 
@@ -884,64 +879,23 @@ onBeforeUnmount(() => {
   &__paging-meta {
     display: flex;
     align-items: center;
-    gap: var(--onyx-spacing-sm);
-    font-size: 0.85rem;
+    gap: 0.75rem;
+    font-size: 0.8rem;
+    color: var(--muted);
   }
 
   &__pagination {
     display: flex;
     align-items: center;
-    gap: var(--onyx-spacing-xs);
-  }
-
-  &__page-num {
-    font-size: 0.875rem;
-    min-width: 3.5rem;
-    text-align: center;
-  }
-
-  &__create-form {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-    gap: var(--onyx-spacing-md);
-    align-items: flex-end;
-    margin-top: var(--onyx-spacing-sm);
-  }
-
-  &__create-attrs {
-    grid-column: 1 / -1;
+    gap: 0.5rem;
   }
 
   &__row {
     cursor: pointer;
   }
 
-  &__error {
-    color: var(--onyx-color-text-icons-danger-intense);
-    margin: 0;
-  }
-}
-
-.icon-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-  border-radius: var(--onyx-radius-sm);
-  background: var(--onyx-color-base-background-blank);
-  color: var(--onyx-color-text-icons-neutral-intense);
-  cursor: pointer;
-
-  .inventory__segmented & {
+  &__empty {
     border: none;
-    border-radius: 0;
-  }
-
-  &--active {
-    background: var(--onyx-color-base-primary-100);
-    color: var(--onyx-color-base-primary-500);
   }
 }
 </style>

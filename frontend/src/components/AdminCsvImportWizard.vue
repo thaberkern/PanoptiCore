@@ -1,12 +1,5 @@
 <script setup lang="ts">
-import {
-  OnyxButton,
-  OnyxCard,
-  OnyxHeadline,
-  OnyxInput,
-  OnyxTable,
-  OnyxTag,
-} from "sit-onyx";
+import { OnyxButton, OnyxTable, OnyxTag } from "sit-onyx";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import {
@@ -237,6 +230,15 @@ function autoMapHeaders(headers: string[]) {
   }
 }
 
+const fileInput = ref<HTMLInputElement | null>(null);
+const STEP_KEYS = ["phase1", "phase2", "phase3", "phase4"] as const;
+
+function resetWizard() {
+  step.value = 1;
+  parsed.value = null;
+  report.value = null;
+}
+
 async function handleFileSelect(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -250,7 +252,7 @@ async function handleFileSelect(event: Event) {
     parsed.value = res;
     autoMapHeaders(res.headers);
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Failed to parse CSV";
+    errorMessage.value = err instanceof Error ? err.message : t("csvImport.errors.parse");
   } finally {
     busy.value = false;
     input.value = "";
@@ -283,7 +285,7 @@ async function goToPhase3() {
     valueMapping.value = nextVM;
     step.value = 3;
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Failed to extract distinct values";
+    errorMessage.value = err instanceof Error ? err.message : t("csvImport.errors.values");
   } finally {
     busy.value = false;
   }
@@ -313,7 +315,7 @@ async function goToPhase4() {
     );
     step.value = 4;
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Validation failed";
+    errorMessage.value = err instanceof Error ? err.message : t("csvImport.errors.validate");
   } finally {
     busy.value = false;
   }
@@ -331,7 +333,7 @@ async function handleExecuteImport() {
     );
     statusMessage.value = t("csvImport.completedNotice");
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Import failed";
+    errorMessage.value = err instanceof Error ? err.message : t("csvImport.errors.import");
   } finally {
     busy.value = false;
   }
@@ -348,7 +350,7 @@ async function handleSaveTemplate() {
     statusMessage.value = t("csvImport.templateSaved");
     await loadTemplates();
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Failed to save template";
+    errorMessage.value = err instanceof Error ? err.message : t("csvImport.errors.template");
   }
 }
 
@@ -381,68 +383,69 @@ onMounted(loadTemplates);
 </script>
 
 <template>
-  <div class="csv-wiz">
-    <!-- Phase indicator -->
-    <div class="csv-wiz__steps">
-      <OnyxTag :label="`1. ${t('csvImport.phase1')}`" :color="step === 1 ? 'primary' : step > 1 ? 'success' : 'neutral'" />
-      <span>→</span>
-      <OnyxTag :label="`2. ${t('csvImport.phase2')}`" :color="step === 2 ? 'primary' : step > 2 ? 'success' : 'neutral'" />
-      <span>→</span>
-      <OnyxTag :label="`3. ${t('csvImport.phase3')}`" :color="step === 3 ? 'primary' : step > 3 ? 'success' : 'neutral'" />
-      <span>→</span>
-      <OnyxTag :label="`4. ${t('csvImport.phase4')}`" :color="step === 4 ? 'primary' : 'neutral'" />
-    </div>
+  <div class="pc-page">
+    <ol class="csv-wiz__steps">
+      <li
+        v-for="(key, idx) in STEP_KEYS"
+        :key="key"
+        class="csv-wiz__step"
+        :class="{ 'is-active': step === idx + 1, 'is-done': step > idx + 1 }"
+        :aria-current="step === idx + 1 ? 'step' : undefined"
+      >
+        <span class="csv-wiz__step-num">{{ step > idx + 1 ? "✓" : idx + 1 }}</span>
+        <span>{{ t(`csvImport.${key}`) }}</span>
+      </li>
+    </ol>
 
-    <p v-if="statusMessage" class="csv-wiz__status">{{ statusMessage }}</p>
-    <p v-if="errorMessage" class="csv-wiz__error">{{ errorMessage }}</p>
+    <p v-if="statusMessage" class="pc-alert pc-alert--ok" role="status">{{ statusMessage }}</p>
+    <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
 
     <!-- PHASE 1: Upload -->
-    <OnyxCard v-if="step === 1" class="csv-wiz__card">
-      <OnyxHeadline is="h2">1. {{ t("csvImport.phase1") }}</OnyxHeadline>
-      <div class="csv-wiz__grid">
-        <label class="csv-wiz__field">
+    <section v-if="step === 1" class="pc-section">
+      <h3 class="pc-section__title">1. {{ t("csvImport.phase1") }}</h3>
+      <div class="pc-field-row">
+        <label class="pc-field">
           <span>{{ t("csvImport.targetType") }}</span>
-          <select v-model="metaTypeKey" class="csv-wiz__select">
+          <select v-model="metaTypeKey">
             <option v-for="mt in metaTypes" :key="mt.key" :value="mt.key">{{ mt.label }}</option>
           </select>
         </label>
 
-        <label v-if="metaTypeKey === 'Capability'" class="csv-wiz__field">
+        <label v-if="metaTypeKey === 'Capability'" class="pc-field">
           <span>{{ t("csvImport.hierarchyMode") }}</span>
-          <select v-model="hierarchyMode" class="csv-wiz__select">
+          <select v-model="hierarchyMode">
             <option value="wide">{{ t("csvImport.modeWide") }}</option>
             <option value="parent_ref">{{ t("csvImport.modeParentRef") }}</option>
           </select>
         </label>
 
-        <label class="csv-wiz__field">
+        <label class="pc-field">
           <span>{{ t("csvImport.duplicateStrategy") }}</span>
-          <select v-model="duplicateStrategy" class="csv-wiz__select">
+          <select v-model="duplicateStrategy">
             <option value="upsert">{{ t("csvImport.strategyUpsert") }}</option>
             <option value="skip">{{ t("csvImport.strategySkip") }}</option>
           </select>
         </label>
 
-        <label v-if="templates.length > 0" class="csv-wiz__field">
+        <label v-if="templates.length > 0" class="pc-field">
           <span>{{ t("csvImport.loadTemplate") }}</span>
-          <select v-model="selectedTemplateId" class="csv-wiz__select" @change="applyTemplate">
+          <select v-model="selectedTemplateId" @change="applyTemplate">
             <option value="">—</option>
             <option v-for="tpl in templates" :key="tpl.id" :value="tpl.id">{{ tpl.name }} ({{ tpl.meta_type_key }})</option>
           </select>
         </label>
       </div>
 
-      <div class="csv-wiz__upload-row">
-        <label class="csv-wiz__upload-btn">
-          <span>{{ t("csvImport.selectFile") }}</span>
-          <input type="file" accept=".csv,text/csv" hidden @change="handleFileSelect" />
-        </label>
-        <span v-if="parsed">
-          <strong>{{ parsed.filename }}</strong> ({{ parsed.row_count }} {{ t("csvImport.rows") }}, Delimiter: <code>{{ parsed.delimiter }}</code>)
+      <div class="pc-toolbar">
+        <OnyxButton :label="t('csvImport.selectFile')" mode="outline" @click="fileInput?.click()" />
+        <input ref="fileInput" type="file" accept=".csv,text/csv" hidden @change="handleFileSelect" />
+        <span v-if="parsed" class="pc-muted">
+          <strong class="csv-wiz__file">{{ parsed.filename }}</strong>
+          · {{ parsed.row_count }} {{ t("csvImport.rows") }} · {{ t("csvImport.delimiter") }} <code class="pc-mono">{{ parsed.delimiter }}</code>
         </span>
       </div>
 
-      <OnyxTable v-if="parsed" striped>
+      <OnyxTable v-if="parsed" class="csv-wiz__preview">
         <template #head>
           <tr>
             <th v-for="h in parsed.headers" :key="h">{{ h }}</th>
@@ -453,15 +456,15 @@ onMounted(loadTemplates);
         </tr>
       </OnyxTable>
 
-      <div class="csv-wiz__nav">
+      <div class="pc-form-actions">
         <OnyxButton :label="t('csvImport.nextToColumns')" :disabled="!parsed" @click="step = 2" />
       </div>
-    </OnyxCard>
+    </section>
 
     <!-- PHASE 2: Column Mapping -->
-    <OnyxCard v-if="step === 2 && parsed" class="csv-wiz__card">
-      <OnyxHeadline is="h2">2. {{ t("csvImport.phase2") }}</OnyxHeadline>
-      <OnyxTable striped>
+    <section v-if="step === 2 && parsed" class="pc-section">
+      <h3 class="pc-section__title">2. {{ t("csvImport.phase2") }}</h3>
+      <OnyxTable>
         <template #head>
           <tr>
             <th>{{ t("csvImport.csvColumn") }}</th>
@@ -473,7 +476,7 @@ onMounted(loadTemplates);
           <td><strong>{{ h }}</strong></td>
           <td><code>{{ parsed.preview[0]?.[idx] || "—" }}</code></td>
           <td>
-            <select v-model="columnMapping[h]" class="csv-wiz__select">
+            <select v-model="columnMapping[h]">
               <option value="">{{ t("csvImport.ignoreColumn") }}</option>
               <option v-for="opt in targetFieldOptions" :key="opt.key" :value="opt.key">
                 {{ opt.label }}
@@ -484,17 +487,17 @@ onMounted(loadTemplates);
       </OnyxTable>
 
       <!-- Default fallback values for mandatory fields -->
-      <div class="csv-wiz__grid">
-        <label v-if="applicableElementTypes.length > 0" class="csv-wiz__field">
+      <div class="pc-field-row">
+        <label v-if="applicableElementTypes.length > 0" class="pc-field">
           <span>{{ t("csvImport.defaultElementType") }}</span>
-          <select v-model="defaultValues.element_type_id" class="csv-wiz__select">
+          <select v-model="defaultValues.element_type_id">
             <option value="">—</option>
             <option v-for="et in applicableElementTypes" :key="et.id" :value="et.id">{{ et.label }}</option>
           </select>
         </label>
-        <label class="csv-wiz__field">
+        <label class="pc-field">
           <span>{{ t("csvImport.defaultLifecycle") }}</span>
-          <select v-model="defaultValues.lifecycle_phase" class="csv-wiz__select">
+          <select v-model="defaultValues.lifecycle_phase">
             <option value="Active">Active</option>
             <option value="Plan">Plan</option>
             <option value="PhaseIn">PhaseIn</option>
@@ -504,33 +507,33 @@ onMounted(loadTemplates);
         </label>
       </div>
 
-      <div class="csv-wiz__nav">
+      <div class="pc-form-actions">
         <OnyxButton :label="t('csvImport.back')" mode="outline" @click="step = 1" />
         <OnyxButton :label="t('csvImport.nextToValues')" :loading="busy" @click="goToPhase3" />
       </div>
-    </OnyxCard>
+    </section>
 
     <!-- PHASE 3: Value Mapping -->
-    <OnyxCard v-if="step === 3" class="csv-wiz__card">
-      <OnyxHeadline is="h2">3. {{ t("csvImport.phase3") }}</OnyxHeadline>
+    <section v-if="step === 3" class="pc-section">
+      <h3 class="pc-section__title">3. {{ t("csvImport.phase3") }}</h3>
       <p v-if="discreteFieldsForPhase3.length === 0">{{ t("csvImport.noDiscreteFields") }}</p>
 
       <div v-for="df in discreteFieldsForPhase3" :key="df.fieldKey" class="csv-wiz__val-group">
         <div class="csv-wiz__val-header">
-          <h3>{{ df.label }}</h3>
+          <h4 class="csv-wiz__val-title">{{ df.label }}</h4>
           <OnyxTag
             :label="t('csvImport.progressMapped', { mapped: mappedCountForField(df), total: df.rawValues.length })"
             :color="mappedCountForField(df) === df.rawValues.length ? 'success' : 'warning'"
-            density="compact"
+           
           />
         </div>
-        <OnyxTable striped>
+        <OnyxTable>
           <template #head>
             <tr>
               <th>{{ t("csvImport.csvRawValue") }}</th>
               <th>{{ t("csvImport.occurrences") }}</th>
               <th>{{ t("csvImport.mappedValue") }}</th>
-              <th>Status</th>
+              <th>{{ t("csvImport.status") }}</th>
             </tr>
           </template>
           <tr v-for="rv in df.rawValues" :key="rv.value">
@@ -542,7 +545,7 @@ onMounted(loadTemplates);
             <td>
               <select
                 :value="valueMapping[df.fieldKey]?.[rv.value] ?? ''"
-                class="csv-wiz__select"
+               
                 @change="setValueMap(df.fieldKey, rv.value, ($event.target as HTMLSelectElement).value)"
               >
                 <option value="">— {{ t("csvImport.unmapped") }} —</option>
@@ -555,7 +558,7 @@ onMounted(loadTemplates);
               <OnyxTag
                 :label="valueMapping[df.fieldKey]?.[rv.value] ? t('csvImport.mappedBadge') : t('csvImport.openBadge')"
                 :color="valueMapping[df.fieldKey]?.[rv.value] ? 'success' : 'warning'"
-                density="compact"
+               
               />
             </td>
           </tr>
@@ -563,21 +566,24 @@ onMounted(loadTemplates);
       </div>
 
       <div class="csv-wiz__save-tpl">
-        <OnyxInput v-model="templateName" :label="t('csvImport.templateName')" placeholder="e.g. LeanIX Capability Export" />
+        <label class="pc-field">
+          <span>{{ t("csvImport.templateName") }}</span>
+          <input v-model="templateName" type="text" placeholder="LeanIX Capability Export" />
+        </label>
         <OnyxButton :label="t('csvImport.saveTemplate')" mode="outline" @click="handleSaveTemplate" />
       </div>
 
-      <div class="csv-wiz__nav">
+      <div class="pc-form-actions">
         <OnyxButton :label="t('csvImport.back')" mode="outline" @click="step = 2" />
         <OnyxButton :label="t('csvImport.nextToValidate')" :loading="busy" @click="goToPhase4" />
       </div>
-    </OnyxCard>
+    </section>
 
     <!-- PHASE 4: Dry-Run & Import -->
-    <OnyxCard v-if="step === 4 && report" class="csv-wiz__card">
-      <OnyxHeadline is="h2">
+    <section v-if="step === 4 && report" class="pc-section">
+      <h3 class="pc-section__title">
         4. {{ report.dry_run ? t("csvImport.dryRunTitle") : t("csvImport.resultTitle") }}
-      </OnyxHeadline>
+      </h3>
 
       <div class="csv-wiz__kpis">
         <OnyxTag :label="`${t('csvImport.created')}: ${report.created}`" color="success" />
@@ -589,8 +595,8 @@ onMounted(loadTemplates);
       <OnyxTable v-if="report.issues.length > 0" striped>
         <template #head>
           <tr>
-            <th>Row</th>
-            <th>Error</th>
+            <th>{{ t("csvImport.row") }}</th>
+            <th>{{ t("csvImport.error") }}</th>
           </tr>
         </template>
         <tr v-for="(iss, idx) in report.issues" :key="idx">
@@ -599,13 +605,12 @@ onMounted(loadTemplates);
         </tr>
       </OnyxTable>
 
-      <div class="csv-wiz__nav">
+      <div class="pc-form-actions">
         <OnyxButton :label="t('csvImport.back')" mode="outline" @click="step = 3" />
         <OnyxButton
           v-if="report.issues.length > 0"
           :label="t('csvImport.downloadErrors')"
           mode="outline"
-          color="danger"
           @click="downloadErrorCsv"
         />
         <OnyxButton
@@ -618,116 +623,101 @@ onMounted(loadTemplates);
           v-else
           :label="t('csvImport.newImport')"
           mode="outline"
-          @click="step = 1; parsed = null; report = null"
+          @click="resetWizard"
         />
       </div>
-    </OnyxCard>
+    </section>
   </div>
 </template>
 
 <style scoped lang="scss">
-.csv-wiz {
+.csv-wiz__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.csv-wiz__step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+
+  &.is-active {
+    color: var(--foreground);
+    font-weight: 600;
+  }
+}
+
+.csv-wiz__step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  font-size: 0.75rem;
+  font-weight: 600;
+
+  .is-active & {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-contrast, #04261c);
+  }
+
+  .is-done & {
+    border-color: var(--accent);
+    color: var(--accent-strong);
+  }
+}
+
+.csv-wiz__file {
+  color: var(--foreground);
+}
+
+.csv-wiz__preview {
+  max-height: 22rem;
+  overflow: auto;
+}
+
+.csv-wiz__val-group {
   display: flex;
   flex-direction: column;
-  gap: var(--onyx-spacing-md);
+  gap: 0.5rem;
+}
 
-  &__steps {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--onyx-spacing-xs);
+.csv-wiz__val-header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.csv-wiz__val-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.csv-wiz__save-tpl {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+
+  .pc-field {
+    flex: 1 1 18rem;
+    max-width: 26rem;
   }
+}
 
-  &__card {
-    display: flex;
-    flex-direction: column;
-    gap: var(--onyx-spacing-md);
-  }
-
-  &__grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-    gap: var(--onyx-spacing-md);
-  }
-
-  &__field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--onyx-spacing-3xs);
-    font-size: 0.875rem;
-  }
-
-  &__select {
-    height: 2.25rem;
-    padding: 0 var(--onyx-spacing-sm);
-    border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-    border-radius: var(--onyx-radius-sm);
-    background: var(--onyx-color-base-background-blank);
-    color: var(--onyx-color-text-icons-neutral-intense);
-  }
-
-  &__upload-row {
-    display: flex;
-    align-items: center;
-    gap: var(--onyx-spacing-md);
-  }
-
-  &__upload-btn {
-    display: inline-flex;
-    align-items: center;
-    height: 2.5rem;
-    padding: 0 var(--onyx-spacing-md);
-    border: var(--onyx-1px-in-rem) solid var(--onyx-color-base-primary-500);
-    border-radius: var(--onyx-radius-sm);
-    color: var(--onyx-color-base-primary-500);
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  &__val-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--onyx-spacing-xs);
-  }
-
-  &__val-header {
-    display: flex;
-    align-items: center;
-    gap: var(--onyx-spacing-sm);
-
-    h3 {
-      margin: 0;
-    }
-  }
-
-  &__save-tpl {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--onyx-spacing-sm);
-  }
-
-  &__kpis {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--onyx-spacing-sm);
-  }
-
-  &__nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--onyx-spacing-sm);
-    padding-top: var(--onyx-spacing-sm);
-  }
-
-  &__status {
-    margin: 0;
-    color: var(--onyx-color-text-icons-success-intense);
-  }
-
-  &__error {
-    margin: 0;
-    color: var(--onyx-color-text-icons-danger-intense);
-  }
+.csv-wiz__kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
 }
 </style>

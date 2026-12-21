@@ -9,6 +9,7 @@ import {
   iconDashboardDuotone,
   iconInventoryDuotone,
 } from "@/assets/duotoneIcons";
+import ConfirmDialog from "@/components/ConfirmDialog.vue";
 import { useAuthStore } from "@/stores/auth";
 import { usePreferencesStore } from "@/stores/preferences";
 
@@ -21,7 +22,7 @@ const router = useRouter();
 const mobileMenuOpen = ref(false);
 const profileMenuOpen = ref(false);
 const globalSearch = ref("");
-const appVersion = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.8.1";
+const appVersion = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev";
 
 const isLoginRoute = computed(() => route.name === "login");
 
@@ -42,9 +43,9 @@ const userInitials = computed(() => {
 const primaryRole = computed(() => authStore.principal?.roles?.[0] ?? "");
 
 const themeLabel = computed(() => {
-  if (preferences.colorScheme === "dark") return "Dark";
-  if (preferences.colorScheme === "light") return "Light";
-  return "Auto";
+  if (preferences.colorScheme === "dark") return t("nav.themeDark");
+  if (preferences.colorScheme === "light") return t("nav.themeLight");
+  return t("nav.themeAuto");
 });
 
 function cycleTheme() {
@@ -103,7 +104,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="mokka-side-toggle"
-          aria-label="Toggle navigation"
+          :aria-label="t('nav.toggleNav')"
           @click="mobileMenuOpen = !mobileMenuOpen"
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -113,8 +114,8 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="mokka-side-body">
-        <div class="mokka-nav-label">Workspace</div>
-        <nav class="mokka-nav-list" aria-label="Main navigation">
+        <div class="mokka-nav-label">{{ t("nav.workspace") }}</div>
+        <nav class="mokka-nav-list" :aria-label="t('nav.workspace')">
           <RouterLink
             to="/"
             class="mokka-nav-item"
@@ -167,14 +168,14 @@ onBeforeUnmount(() => {
               <line x1="8" y1="13" x2="16" y2="13" stroke-linecap="round" />
               <line x1="8" y1="17" x2="13" y2="17" stroke-linecap="round" />
             </svg>
-            <span>ADRs</span>
+            <span>{{ t("nav.adrs") }}</span>
           </RouterLink>
         </nav>
 
         <template v-if="authStore.hasRole('Admin')">
           <hr class="mokka-nav-sep" />
-          <div class="mokka-nav-label">Governance</div>
-          <nav class="mokka-nav-list" aria-label="Admin navigation">
+          <div class="mokka-nav-label">{{ t("nav.governance") }}</div>
+          <nav class="mokka-nav-list" :aria-label="t('nav.governance')">
             <RouterLink
               to="/admin"
               class="mokka-nav-item"
@@ -190,10 +191,10 @@ onBeforeUnmount(() => {
         <div class="mokka-side-foot">
           <hr class="mokka-nav-sep" />
           <div class="mokka-side-controls">
-            <button type="button" class="mokka-side-chip" title="Switch theme" @click="cycleTheme">
-              Theme: {{ themeLabel }}
+            <button type="button" class="mokka-side-chip" :title="t('nav.theme')" @click="cycleTheme">
+              {{ t("nav.theme") }}: {{ themeLabel }}
             </button>
-            <button type="button" class="mokka-side-chip" title="Switch language" @click="toggleLocale">
+            <button type="button" class="mokka-side-chip" :title="t('nav.language')" @click="toggleLocale">
               {{ preferences.locale === "de-DE" ? "DE" : "EN" }}
             </button>
           </div>
@@ -232,9 +233,9 @@ onBeforeUnmount(() => {
             v-model="globalSearch"
             type="search"
             :placeholder="t('inventory.searchPlaceholder')"
-            aria-label="Global Fact Sheet search"
+            :aria-label="t('nav.searchLabel')"
           />
-          <button type="submit" class="mokka-search-btn">Search</button>
+          <button type="submit" class="mokka-search-btn">{{ t("nav.search") }}</button>
         </form>
 
         <div class="mokka-top-actions">
@@ -254,10 +255,10 @@ onBeforeUnmount(() => {
               <span v-if="authStore.principal">{{ authStore.principal.email }}</span>
             </div>
             <button type="button" class="mokka-menu-item" @click="cycleTheme">
-              Theme: {{ themeLabel }}
+              {{ t("nav.theme") }}: {{ themeLabel }}
             </button>
             <button type="button" class="mokka-menu-item" @click="toggleLocale">
-              Language: {{ preferences.locale === "de-DE" ? "Deutsch" : "English" }}
+              {{ t("nav.language") }}: {{ preferences.locale === "de-DE" ? "Deutsch" : "English" }}
             </button>
             <button
               v-if="authStore.isAuthenticated"
@@ -278,6 +279,8 @@ onBeforeUnmount(() => {
       </div>
     </div>
   </div>
+
+  <ConfirmDialog />
 </template>
 
 <style scoped lang="scss">

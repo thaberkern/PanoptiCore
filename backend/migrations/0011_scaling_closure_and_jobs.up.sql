@@ -1,4 +1,4 @@
--- PanotpiCore 0011_scaling_closure_and_jobs.up.sql
+-- PanoptiCore 0011_scaling_closure_and_jobs.up.sql
 -- High-performance scaling (>10k users, >30k artifacts): pg_trgm, closure table, keyset indexes & async_jobs (SPEC-0013)
 
 CREATE EXTENSION IF NOT EXISTS "pg_trgm";

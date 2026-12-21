@@ -9,7 +9,7 @@ import (
 	"github.com/panopticore/panopticore/backend/internal/domain"
 )
 
-// ParseSBOMImport auto-detects CycloneDX JSON, SPDX JSON, or PanotpiCore Simple JSON.
+// ParseSBOMImport auto-detects CycloneDX JSON, SPDX JSON, or PanoptiCore Simple JSON.
 func ParseSBOMImport(raw []byte) (format string, entries []domain.BOMEntry, err error) {
 	var probe map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &probe); err != nil {
@@ -135,7 +135,7 @@ func ParseSBOMImport(raw []byte) (format string, entries []domain.BOMEntry, err 
 		return "spdx", out, nil
 	}
 
-	// 3. PanotpiCore Simple JSON ({ "entries": [...] })
+	// 3. PanoptiCore Simple JSON ({ "entries": [...] })
 	var simple struct {
 		Entries []domain.BOMEntry `json:"entries"`
 	}

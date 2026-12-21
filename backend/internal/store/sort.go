@@ -228,7 +228,7 @@ func compareComponents(a, b domain.Component, etLabels map[string]string, sortBy
 	}
 }
 
-// BuildHierarchyChildren maps every parent ComponentID -> direct child ComponentIDs along the PanotpiCore chain:
+// BuildHierarchyChildren maps every parent ComponentID -> direct child ComponentIDs along the PanoptiCore chain:
 // Capability (L1..LX) -> Product -> Application -> SoftwareComponent -> MicroComponent.
 func BuildHierarchyChildren(
 	comps []domain.Component,

@@ -1,4 +1,4 @@
--- PanotpiCore 0010_csv_import_templates.up.sql
+-- PanoptiCore 0010_csv_import_templates.up.sql
 -- Reusable Admin CSV Import mapping templates (SPEC-0014)
 
 CREATE TABLE IF NOT EXISTS csv_import_templates (

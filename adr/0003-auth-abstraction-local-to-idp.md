@@ -5,14 +5,14 @@
 
 ## Context
 
-PanotpiCore targets 10,000 users and will integrate with the Company Identity Provider (OIDC / SIAM) for Single Sign-On (SSO) later. For initial development and early adoption, we need a lean, self-contained authentication mechanism without coupling business logic or frontend views to a specific IdP.
+PanoptiCore targets 10,000 users and will integrate with the Company Identity Provider (OIDC / SIAM) for Single Sign-On (SSO) later. For initial development and early adoption, we need a lean, self-contained authentication mechanism without coupling business logic or frontend views to a specific IdP.
 
 ## Decision
 
 1. **Backend (`internal/auth`):**
    - Define an `Authenticator` interface returning a normalized `Principal { UserID, Email, DisplayName, Roles[] }`.
    - **Phase 1 (`local`):** Local `users` table (argon2id/bcrypt password hash, role) with `/api/v1/auth/login` and `/api/v1/auth/refresh` issuing signed JWTs, plus a configurable dev-seed admin user.
-   - **Phase 2 (`oidc`):** Drop-in `OIDCAuthenticator` validating Company IdP JWTs via cached JWKS and mapping IdP groups to PanotpiCore roles (`Viewer`, `Contributor`, `Architect`, `Admin`).
+   - **Phase 2 (`oidc`):** Drop-in `OIDCAuthenticator` validating Company IdP JWTs via cached JWKS and mapping IdP groups to PanoptiCore roles (`Viewer`, `Contributor`, `Architect`, `Admin`).
    - Selected via configuration (`AUTH_PROVIDER=local|oidc`) with zero changes to domain handlers or MCP tools.
 
 2. **Frontend (`frontend/src/stores/auth.ts`):**

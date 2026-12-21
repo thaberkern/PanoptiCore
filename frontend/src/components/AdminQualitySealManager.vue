@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { OnyxButton, OnyxCard, OnyxHeadline, OnyxInput, OnyxTable } from "sit-onyx";
+import { OnyxButton, OnyxTable } from "sit-onyx";
 import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import {
   apiClient,
   type CapabilityLevelDTO,
@@ -8,12 +9,14 @@ import {
 } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 
+const { t } = useI18n();
 const authStore = useAuthStore();
 
 const defaultIntervalDays = ref(180);
 const reminderLeadDays = ref(14);
 const capabilityLevels = ref<CapabilityLevelDTO[]>([]);
-const typeIntervalEdits = ref<Record<string, string>>({});
+// Values may arrive as numbers from <input type="number"> v-model; always normalise via String().
+const typeIntervalEdits = ref<Record<string, string | number>>({});
 const statusMessage = ref("");
 const errorMessage = ref("");
 
@@ -31,14 +34,14 @@ const assetTypeRows = computed<AssetTypeRow[]>(() => {
       key: `Capability:${lvl.level_number}`,
       metaTypeKey: "Capability",
       capabilityLevelNumber: lvl.level_number,
-      label: `Capability — Level ${lvl.level_number} (${lvl.name})`,
+      label: `Capability · L${lvl.level_number} ${lvl.name}`,
     }));
   if (capRows.length === 0) {
     capRows.push({
       key: "Capability:0",
       metaTypeKey: "Capability",
       capabilityLevelNumber: null,
-      label: "Capability (All Levels)",
+      label: `Capability · ${t("admin.allLevels")}`,
     });
   }
   return [
@@ -49,23 +52,23 @@ const assetTypeRows = computed<AssetTypeRow[]>(() => {
       key: "SoftwareComponent:0",
       metaTypeKey: "SoftwareComponent",
       capabilityLevelNumber: null,
-      label: "Component (SoftwareComponent)",
+      label: "SoftwareComponent",
     },
     {
       key: "MicroComponent:0",
       metaTypeKey: "MicroComponent",
       capabilityLevelNumber: null,
-      label: "Micro Component (MicroComponent)",
+      label: "MicroComponent",
     },
     { key: "Domain:0", metaTypeKey: "Domain", capabilityLevelNumber: null, label: "Domain" },
     { key: "Team:0", metaTypeKey: "Team", capabilityLevelNumber: null, label: "Team" },
-    { key: "DataObject:0", metaTypeKey: "DataObject", capabilityLevelNumber: null, label: "Data Object (DataObject)" },
+    { key: "DataObject:0", metaTypeKey: "DataObject", capabilityLevelNumber: null, label: "DataObject" },
     { key: "Service:0", metaTypeKey: "Service", capabilityLevelNumber: null, label: "Service" },
     {
       key: "BusinessFunction:0",
       metaTypeKey: "BusinessFunction",
       capabilityLevelNumber: null,
-      label: "Business Function (BusinessFunction)",
+      label: "BusinessFunction",
     },
   ];
 });
@@ -91,7 +94,7 @@ async function loadSettingsAndMeta() {
     }
     typeIntervalEdits.value = nextTypeEdits;
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Failed to load quality seal settings";
+    errorMessage.value = err instanceof Error ? err.message : t("qsealAdmin.errors.load");
   }
 }
 
@@ -102,11 +105,11 @@ async function saveSettings() {
 
   const typeIntervals: QualitySealTypeIntervalDTO[] = [];
   for (const row of assetTypeRows.value) {
-    const raw = (typeIntervalEdits.value[row.key] ?? "").trim();
+    const raw = String(typeIntervalEdits.value[row.key] ?? "").trim();
     if (raw === "") continue;
     const parsed = Number(raw);
     if (!Number.isInteger(parsed) || parsed <= 0) {
-      errorMessage.value = `Interval for ${row.label} must be a positive integer (days).`;
+      errorMessage.value = t("qsealAdmin.errors.interval", { label: row.label });
       return;
     }
     typeIntervals.push({
@@ -124,9 +127,9 @@ async function saveSettings() {
     });
     defaultIntervalDays.value = updated.default_interval_days;
     reminderLeadDays.value = updated.reminder_lead_days;
-    statusMessage.value = "Quality seal settings & asset type intervals saved.";
+    statusMessage.value = t("qsealAdmin.saved");
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Failed to save settings";
+    errorMessage.value = err instanceof Error ? err.message : t("qsealAdmin.errors.save");
   }
 }
 
@@ -136,92 +139,68 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="qseal-admin">
-    <p v-if="statusMessage" class="qseal-admin__status">{{ statusMessage }}</p>
-    <p v-if="errorMessage" class="qseal-admin__error">{{ errorMessage }}</p>
+  <form class="pc-page" @submit.prevent="saveSettings">
+    <section class="pc-section">
+      <div class="pc-section__head">
+        <h3 class="pc-section__title">{{ t("qsealAdmin.defaultsTitle") }}</h3>
+      </div>
+      <div class="pc-field-row">
+        <label class="pc-field">
+          <span>{{ t("qsealAdmin.defaultInterval") }}</span>
+          <input v-model.number="defaultIntervalDays" type="number" min="1" required />
+        </label>
+        <label class="pc-field">
+          <span>{{ t("qsealAdmin.reminderLead") }}</span>
+          <input v-model.number="reminderLeadDays" type="number" min="0" required />
+        </label>
+      </div>
+    </section>
 
-    <OnyxCard>
-      <OnyxHeadline is="h2">Global Defaults &amp; Intervals per Asset Type / Capability Level</OnyxHeadline>
-      <form class="qseal-admin__settings-wrap" @submit.prevent="saveSettings">
-        <div class="qseal-admin__settings-form">
-          <OnyxInput
-            v-model="defaultIntervalDays"
-            type="number"
-            min="1"
-            label="Global Default Interval (Days)"
-            required
-          />
-          <OnyxInput
-            v-model="reminderLeadDays"
-            type="number"
-            min="0"
-            label="Email Reminder Lead Time (Days before expiry)"
-            required
-          />
-        </div>
-
-        <OnyxTable>
-          <template #head>
-            <tr>
-              <th>Asset Type / Capability Level</th>
-              <th>Interval (Days, empty = Global Default {{ defaultIntervalDays }}d)</th>
-            </tr>
-          </template>
-          <tr v-for="row in assetTypeRows" :key="row.key">
-            <td><strong>{{ row.label }}</strong></td>
-            <td>
-              <input
-                v-model="typeIntervalEdits[row.key]"
-                type="number"
-                min="1"
-                :placeholder="`${defaultIntervalDays} (global)`"
-                class="qseal-admin__interval-input"
-              />
-            </td>
-          </tr>
-        </OnyxTable>
-
+    <section class="pc-section">
+      <div class="pc-section__head">
         <div>
-          <OnyxButton label="Save Intervals &amp; Defaults" type="submit" />
+          <h3 class="pc-section__title">{{ t("qsealAdmin.perTypeTitle") }}</h3>
+          <p class="pc-section__desc">{{ t("qsealAdmin.perTypeHint", { days: defaultIntervalDays }) }}</p>
         </div>
-      </form>
-    </OnyxCard>
-  </div>
+      </div>
+      <OnyxTable>
+        <template #head>
+          <tr>
+            <th>{{ t("qsealAdmin.colType") }}</th>
+            <th>{{ t("qsealAdmin.colInterval") }}</th>
+          </tr>
+        </template>
+        <tr v-for="row in assetTypeRows" :key="row.key">
+          <td class="qseal-admin__label">{{ row.label }}</td>
+          <td>
+            <input
+              v-model="typeIntervalEdits[row.key]"
+              type="number"
+              min="1"
+              class="pc-input--sm qseal-admin__interval"
+              :placeholder="t('qsealAdmin.inherit', { days: defaultIntervalDays })"
+              :aria-label="`${row.label}: ${t('qsealAdmin.colInterval')}`"
+            />
+          </td>
+        </tr>
+      </OnyxTable>
+    </section>
+
+    <p v-if="statusMessage" class="pc-alert pc-alert--ok" role="status">{{ statusMessage }}</p>
+    <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
+
+    <div class="pc-form-actions">
+      <OnyxButton :label="t('admin.save')" type="submit" />
+    </div>
+  </form>
 </template>
 
 <style scoped>
-.qseal-admin {
-  display: grid;
-  gap: var(--onyx-spacing-md);
+.qseal-admin__label {
+  font-weight: 500;
 }
 
-.qseal-admin__settings-wrap {
-  display: grid;
-  gap: var(--onyx-spacing-md);
-  margin-top: var(--onyx-spacing-sm);
-}
-
-.qseal-admin__settings-form {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--onyx-spacing-md);
-  align-items: end;
-}
-
-.qseal-admin__interval-input {
-  width: 160px;
-  padding: 0.45rem 0.6rem;
-  border-radius: var(--onyx-radius-sm);
-  border: 1px solid var(--onyx-color-base-neutral-300);
-  background: var(--onyx-color-base-background-blank);
-  color: var(--onyx-color-text-icons-neutral-intense);
-}
-
-.qseal-admin__status {
-  color: var(--onyx-color-text-icons-success-intense);
-}
-
-.qseal-admin__error {
-  color: var(--onyx-color-text-icons-danger-intense);
+.qseal-admin__interval {
+  width: 10rem;
 }
 </style>

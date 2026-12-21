@@ -1,4 +1,4 @@
--- PanotpiCore 0005_saved_filters.up.sql
+-- PanoptiCore 0005_saved_filters.up.sql
 -- Personal and team-shared Advanced Filter presets
 
 CREATE TABLE IF NOT EXISTS saved_filters (

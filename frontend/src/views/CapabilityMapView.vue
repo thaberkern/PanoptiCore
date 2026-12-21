@@ -2,22 +2,10 @@
 import { Background } from "@vue-flow/background";
 import { Controls } from "@vue-flow/controls";
 import { type Edge, type Node, VueFlow } from "@vue-flow/core";
-import {
-  OnyxButton,
-  OnyxCard,
-  OnyxEmpty,
-  OnyxHeadline,
-  OnyxInput,
-  OnyxLink,
-  OnyxPageLayout,
-  OnyxTab,
-  OnyxTable,
-  OnyxTabs,
-  OnyxTag,
-} from "sit-onyx";
+import { OnyxPageLayout, OnyxTable, OnyxTag } from "sit-onyx";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import {
   apiClient,
   type AdvancedFilterDTO,
@@ -27,13 +15,16 @@ import {
   type MetaType,
 } from "@/api/client";
 import AdvancedFilterBar from "@/components/AdvancedFilterBar.vue";
+import PageHeader from "@/components/PageHeader.vue";
 import { useAuthStore } from "@/stores/auth";
 
 const { t } = useI18n();
 const authStore = useAuthStore();
 const router = useRouter();
 
-const viewMode = ref("nested");
+type ViewMode = "nested" | "treemap" | "list" | "graph";
+const VIEW_MODES: ViewMode[] = ["nested", "treemap", "list", "graph"];
+const viewMode = ref<ViewMode>("nested");
 const metric = ref("hosting_model");
 const mineOnly = ref(false);
 const searchQuery = ref("");
@@ -75,7 +66,7 @@ async function loadAnalytics() {
     availableMetrics.value = res.available_metrics;
     roots.value = res.items;
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Failed to load Capability Analytics";
+    errorMessage.value = err instanceof Error ? err.message : t("capabilities.loadFailed");
   }
 }
 
@@ -85,7 +76,18 @@ function toggleMineOnly() {
   void loadAnalytics();
 }
 
-function applyPreset(targetView: string, targetMetric: string) {
+const PRESETS: { key: string; view: ViewMode; metric: string }[] = [
+  { key: "presetCloud", view: "treemap", metric: "hosting_model" },
+  { key: "presetEol", view: "treemap", metric: "lifecycle" },
+  { key: "presetSourcing", view: "nested", metric: "sourcing" },
+  { key: "presetCriticality", view: "treemap", metric: "business_criticality" },
+];
+
+function viewLabel(mode: ViewMode): string {
+  return t(`capabilities.view${mode.charAt(0).toUpperCase()}${mode.slice(1)}`);
+}
+
+function applyPreset(targetView: ViewMode, targetMetric: string) {
   viewMode.value = targetView;
   metric.value = targetMetric;
   void loadAnalytics();
@@ -131,12 +133,27 @@ const flatRows = computed<FlatRow[]>(() => {
   return rows;
 });
 
+function nodeMatches(node: CapabilityAnalyticsNodeDTO, q: string): boolean {
+  return (
+    node.name.toLowerCase().includes(q) ||
+    node.description.toLowerCase().includes(q) ||
+    node.rolled_up_applications.some((a) => a.name.toLowerCase().includes(q)) ||
+    node.children.some((c) => nodeMatches(c, q))
+  );
+}
+
+/** Search applies to every view: keep nodes that match themselves or via a descendant/app. */
+const visibleRoots = computed<CapabilityAnalyticsNodeDTO[]>(() => {
+  const q = searchQuery.value.trim().toLowerCase();
+  return q ? roots.value.filter((r) => nodeMatches(r, q)) : roots.value;
+});
+
 // Active tiles for Treemap (children of drilled-in root, or top-level roots)
 const treemapTiles = computed<CapabilityAnalyticsNodeDTO[]>(() => {
-  if (roots.value.length === 1 && roots.value[0].children.length > 0) {
-    return roots.value[0].children;
-  }
-  return roots.value;
+  const q = searchQuery.value.trim().toLowerCase();
+  const base =
+    roots.value.length === 1 && roots.value[0].children.length > 0 ? roots.value[0].children : roots.value;
+  return q ? base.filter((n) => nodeMatches(n, q)) : base;
 });
 
 function heatmapClass(node: CapabilityAnalyticsNodeDTO): string {
@@ -272,80 +289,32 @@ onMounted(loadAnalytics);
 
 <template>
   <OnyxPageLayout>
-    <div class="cap-map">
-      <div class="cap-map__header">
-        <OnyxHeadline is="h1">{{ t("capabilities.title") }}</OnyxHeadline>
-        <p class="cap-map__subtitle">{{ t("capabilities.subtitle") }}</p>
-      </div>
-
-      <!-- Breadcrumb Drilldown -->
-      <div class="cap-map__breadcrumbs">
-        <OnyxButton :label="t('capabilities.allLevels')" mode="plain" density="compact" @click="jumpBreadcrumb(-1)" />
-        <template v-for="(crumb, idx) in breadcrumb" :key="crumb.id">
-          <span>/</span>
-          <OnyxButton :label="crumb.name" mode="plain" density="compact" @click="jumpBreadcrumb(idx)" />
+    <div class="pc-page">
+      <PageHeader :title="t('capabilities.title')" :subtitle="t('capabilities.subtitle')">
+        <template v-if="breadcrumb.length > 0" #crumbs>
+          <button type="button" class="cap-crumb" @click="jumpBreadcrumb(-1)">{{ t("capabilities.allLevels") }}</button>
+          <template v-for="(crumb, idx) in breadcrumb" :key="crumb.id">
+            <span aria-hidden="true">/</span>
+            <button type="button" class="cap-crumb" :disabled="idx === breadcrumb.length - 1" @click="jumpBreadcrumb(idx)">
+              {{ crumb.name }}
+            </button>
+          </template>
         </template>
-      </div>
-
-      <!-- Shared Filter & Heatmap Controls -->
-      <div class="cap-map__toolbar">
-        <OnyxInput
-          v-model="searchQuery"
-          :label="t('capabilities.searchLabel')"
-          type="search"
-          :placeholder="t('capabilities.searchPlaceholder')"
-        />
-
-        <label class="cap-map__field">
-          <span>{{ t("capabilities.heatmapMetric") }}</span>
-          <select v-model="metric" class="cap-map__select" @change="loadAnalytics">
-            <option value="hosting_model">Hosting Model (Cloud vs. OnPrem)</option>
-            <option value="lifecycle">Lifecycle Phase</option>
-            <option
-              v-for="m in availableMetrics.filter((a) => a.key !== 'hosting_model')"
-              :key="m.key"
-              :value="m.key"
+        <template #actions>
+          <div class="pc-seg" role="group" :aria-label="t('capabilities.viewLabel')">
+            <button
+              v-for="mode in VIEW_MODES"
+              :key="mode"
+              type="button"
+              class="pc-seg__btn"
+              :aria-pressed="viewMode === mode"
+              @click="viewMode = mode"
             >
-              {{ m.label }}
-            </option>
-          </select>
-        </label>
-
-        <OnyxButton
-          :label="mineOnly ? t('capabilities.showingMine') : t('capabilities.myCapabilities')"
-          :mode="mineOnly ? 'default' : 'outline'"
-          @click="toggleMineOnly"
-        />
-      </div>
-
-      <!-- Owner-Cockpit Dynamic Question Presets -->
-      <div class="cap-map__presets">
-        <span class="cap-map__presets-label">{{ t("capabilities.presetsLabel") }}:</span>
-        <OnyxButton
-          :label="t('capabilities.presetCloud')"
-          mode="outline"
-          density="compact"
-          @click="applyPreset('treemap', 'hosting_model')"
-        />
-        <OnyxButton
-          :label="t('capabilities.presetEol')"
-          mode="outline"
-          density="compact"
-          @click="applyPreset('treemap', 'lifecycle')"
-        />
-        <OnyxButton
-          :label="t('capabilities.presetSourcing')"
-          mode="outline"
-          density="compact"
-          @click="applyPreset('nested', 'sourcing')"
-        />
-        <OnyxButton
-          :label="t('capabilities.presetCriticality')"
-          mode="outline"
-          density="compact"
-          @click="applyPreset('treemap', 'business_criticality')"
-        />
-      </div>
+              {{ viewLabel(mode) }}
+            </button>
+          </div>
+        </template>
+      </PageHeader>
 
       <AdvancedFilterBar
         v-model="advancedFilter"
@@ -354,381 +323,434 @@ onMounted(loadAnalytics);
         :element-types="elementTypes"
         :attribute-defs="allAttributeDefs"
         @apply="loadAnalytics"
-      />
-
-      <p v-if="errorMessage" class="cap-map__error">{{ errorMessage }}</p>
-
-      <OnyxTabs v-model="viewMode" :label="t('capabilities.title')">
-        <!-- View 1: Nested Box Map -->
-        <OnyxTab value="nested" :label="t('capabilities.viewNested')">
-          <div v-if="roots.length > 0" class="nested-grid">
-            <OnyxCard
-              v-for="cap in roots"
-              :key="cap.id"
-              :class="['nested-box', heatmapClass(cap)]"
-            >
-              <div class="nested-box__top">
-                <div>
-                  <OnyxTag :label="cap.level_name" color="neutral" density="compact" />
-                  <OnyxLink :href="`/inventory/${cap.id}`">
-                    <OnyxHeadline is="h2">{{ cap.name }}</OnyxHeadline>
-                  </OnyxLink>
-                </div>
-                <div class="nested-box__badges">
-                  <OnyxTag :label="t('capabilities.appsCount', { count: cap.rolled_up_app_count })" color="info" />
-                  <OnyxButton
-                    v-if="cap.children.length > 0"
-                    :label="t('capabilities.drillDown')"
-                    mode="outline"
-                    density="compact"
-                    @click="drillDown(cap)"
-                  />
-                </div>
-              </div>
-              <p class="nested-box__breakdown">{{ formatBreakdown(cap.metric_breakdown) }}</p>
-              <div v-if="cap.subscriptions?.length" class="nested-box__owners">
-                <OnyxTag
-                  v-for="sub in cap.subscriptions"
-                  :key="sub.id"
-                  :label="`${sub.role}: ${sub.user_display_name || sub.user_email}`"
-                  :color="sub.role === 'Accountable' ? 'warning' : 'info'"
-                  density="compact"
-                />
-              </div>
-
-              <div v-if="cap.children.length > 0" class="nested-box__children">
-                <div
-                  v-for="child in cap.children"
-                  :key="child.id"
-                  :class="['nested-subbox', heatmapClass(child)]"
-                  @click="drillDown(child)"
-                >
-                  <div class="nested-subbox__head">
-                    <strong>{{ child.name }}</strong>
-                    <OnyxTag :label="`${child.rolled_up_app_count} App(s)`" color="neutral" density="compact" />
-                  </div>
-                  <small>{{ formatBreakdown(child.metric_breakdown) }}</small>
-                  <div v-if="child.children.length > 0" class="nested-subbox__leafs">
-                    <OnyxTag
-                      v-for="leaf in child.children"
-                      :key="leaf.id"
-                      :label="`${leaf.name} (${leaf.rolled_up_app_count})`"
-                      color="neutral"
-                      density="compact"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div v-if="cap.rolled_up_applications.length > 0" class="nested-box__apps">
-                <OnyxLink
-                  v-for="app in cap.rolled_up_applications"
-                  :key="app.id"
-                  :href="`/inventory/${app.id}`"
-                >
-                  {{ app.name }}
-                </OnyxLink>
-              </div>
-            </OnyxCard>
+      >
+        <template #leading>
+          <div class="pc-search">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" stroke-linecap="round" />
+            </svg>
+            <input
+              v-model="searchQuery"
+              type="search"
+              :placeholder="t('capabilities.searchPlaceholder')"
+              :aria-label="t('capabilities.searchLabel')"
+            />
           </div>
-          <OnyxEmpty v-else>{{ t("capabilities.empty") }}</OnyxEmpty>
-        </OnyxTab>
+          <select v-model="metric" :aria-label="t('capabilities.heatmapMetric')" :title="t('capabilities.heatmapMetric')" @change="loadAnalytics">
+            <option value="hosting_model">{{ t("capabilities.metricHosting") }}</option>
+            <option value="lifecycle">{{ t("capabilities.metricLifecycle") }}</option>
+            <option v-for="m in availableMetrics.filter((a) => a.key !== 'hosting_model')" :key="m.key" :value="m.key">
+              {{ m.label }}
+            </option>
+          </select>
+        </template>
+        <template #trailing>
+          <button type="button" class="pc-chip" :class="{ 'is-active': mineOnly }" :aria-pressed="mineOnly" @click="toggleMineOnly">
+            {{ t("capabilities.myCapabilities") }}
+          </button>
+        </template>
+      </AdvancedFilterBar>
 
-        <!-- View 2: Treemap / TreeChart Heatmap -->
-        <OnyxTab value="treemap" :label="t('capabilities.viewTreemap')">
-          <div v-if="treemapTiles.length > 0" class="treemap">
-            <div
-              v-for="tile in treemapTiles"
-              :key="tile.id"
-              :class="['treemap__tile', heatmapClass(tile)]"
-              :style="{ flexGrow: Math.max(1, tile.rolled_up_app_count), flexBasis: `${Math.max(18, tile.rolled_up_app_count * 14)}rem` }"
-              @click="tile.children.length > 0 ? drillDown(tile) : router.push(`/inventory/${tile.id}`)"
-            >
-              <div class="treemap__head">
-                <OnyxTag :label="tile.level_name" color="neutral" density="compact" />
-                <strong>{{ tile.name }}</strong>
+      <div class="pc-chips" role="group" :aria-label="t('capabilities.presetsLabel')">
+        <span class="pc-toolbar__label">{{ t("capabilities.presetsLabel") }}</span>
+        <button
+          v-for="preset in PRESETS"
+          :key="preset.key"
+          type="button"
+          class="pc-chip"
+          :class="{ 'is-active': viewMode === preset.view && metric === preset.metric }"
+          @click="applyPreset(preset.view, preset.metric)"
+        >
+          {{ t(`capabilities.${preset.key}`) }}
+        </button>
+      </div>
+
+      <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
+
+      <!-- View 1: Nested Box Map -->
+      <template v-if="viewMode === 'nested'">
+        <div v-if="visibleRoots.length > 0" class="nested-grid">
+          <section v-for="cap in visibleRoots" :key="cap.id" :class="['nested-box', heatmapClass(cap)]">
+            <div class="nested-box__top">
+              <div class="nested-box__title">
+                <span class="nested-box__level">{{ cap.level_name }}</span>
+                <RouterLink :to="`/inventory/${cap.id}`" class="nested-box__name">{{ cap.name }}</RouterLink>
               </div>
-              <div class="treemap__kpi">
-                <span class="treemap__pct">{{ tile.cloud_readiness_pct }}% Cloud</span>
-                <span>{{ tile.rolled_up_app_count }} App(s)</span>
-              </div>
-              <div class="treemap__breakdown">{{ formatBreakdown(tile.metric_breakdown) }}</div>
-              <div v-if="tile.rolled_up_applications.length > 0" class="treemap__apps">
-                <span v-for="app in tile.rolled_up_applications" :key="app.id" class="treemap__app-chip">
-                  {{ app.name }}
-                </span>
+              <div class="nested-box__badges">
+                <span class="pc-badge">{{ t("capabilities.appsCount", { count: cap.rolled_up_app_count }) }}</span>
+                <button
+                  v-if="cap.children.length > 0"
+                  type="button"
+                  class="pc-icon-btn"
+                  :title="t('capabilities.drillDown')"
+                  :aria-label="t('capabilities.drillDown')"
+                  @click="drillDown(cap)"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h6v6M10 14 21 3M21 14v7H3V3h7" /></svg>
+                </button>
               </div>
             </div>
-          </div>
-          <OnyxEmpty v-else>{{ t("capabilities.empty") }}</OnyxEmpty>
-        </OnyxTab>
+            <p class="nested-box__breakdown">{{ formatBreakdown(cap.metric_breakdown) }}</p>
+            <div v-if="cap.subscriptions?.length" class="nested-box__owners">
+              <OnyxTag
+                v-for="sub in cap.subscriptions"
+                :key="sub.id"
+                :label="`${sub.role}: ${sub.user_display_name || sub.user_email}`"
+                :color="sub.role === 'Accountable' ? 'warning' : 'info'"
+              />
+            </div>
 
-        <!-- View 3: Hierarchical List -->
-        <OnyxTab value="list" :label="t('capabilities.viewList')">
-          <OnyxTable striped>
-            <template #head>
-              <tr>
-                <th>{{ t("inventory.colName") }}</th>
-                <th>{{ t("capabilities.colLevel") }}</th>
-                <th>{{ t("capabilities.colApps") }}</th>
-                <th>{{ t("capabilities.colBreakdown") }}</th>
-                <th>{{ t("admin.colActions") }}</th>
-              </tr>
-            </template>
-            <tr v-for="row in flatRows" :key="row.node.id">
-              <td :style="{ paddingLeft: `${row.indent * 1.5 + 0.75}rem` }">
-                <OnyxLink :href="`/inventory/${row.node.id}`">
-                  <strong>{{ row.node.name }}</strong>
-                </OnyxLink>
-              </td>
-              <td><OnyxTag :label="row.node.level_name" color="info" density="compact" /></td>
-              <td>{{ row.node.rolled_up_app_count }}</td>
-              <td>{{ formatBreakdown(row.node.metric_breakdown) }}</td>
-              <td>
-                <OnyxButton
-                  v-if="row.node.children.length > 0"
-                  :label="t('capabilities.drillDown')"
-                  mode="outline"
-                  density="compact"
-                  @click="drillDown(row.node)"
-                />
-              </td>
+            <div v-if="cap.children.length > 0" class="nested-box__children">
+              <button
+                v-for="child in cap.children"
+                :key="child.id"
+                type="button"
+                :class="['nested-subbox', heatmapClass(child)]"
+                @click="drillDown(child)"
+              >
+                <span class="nested-subbox__head">
+                  <strong>{{ child.name }}</strong>
+                  <span class="pc-muted">{{ t("capabilities.appsCount", { count: child.rolled_up_app_count }) }}</span>
+                </span>
+                <small>{{ formatBreakdown(child.metric_breakdown) }}</small>
+                <span v-if="child.children.length > 0" class="nested-subbox__leafs">
+                  <span v-for="leaf in child.children" :key="leaf.id" class="cap-leaf">{{ leaf.name }} ({{ leaf.rolled_up_app_count }})</span>
+                </span>
+              </button>
+            </div>
+
+            <div v-if="cap.rolled_up_applications.length > 0" class="nested-box__apps">
+              <RouterLink v-for="app in cap.rolled_up_applications" :key="app.id" :to="`/inventory/${app.id}`" class="pc-name-link">
+                {{ app.name }}
+              </RouterLink>
+            </div>
+          </section>
+        </div>
+        <div v-else class="pc-empty">
+          <p class="pc-empty__title">{{ t("capabilities.empty") }}</p>
+        </div>
+      </template>
+
+      <!-- View 2: Treemap Heatmap -->
+      <template v-else-if="viewMode === 'treemap'">
+        <div v-if="treemapTiles.length > 0" class="treemap">
+          <button
+            v-for="tile in treemapTiles"
+            :key="tile.id"
+            type="button"
+            :class="['treemap__tile', heatmapClass(tile)]"
+            :style="{ flexGrow: Math.max(1, tile.rolled_up_app_count), flexBasis: `${Math.max(16, tile.rolled_up_app_count * 12)}rem` }"
+            @click="tile.children.length > 0 ? drillDown(tile) : router.push(`/inventory/${tile.id}`)"
+          >
+            <span class="treemap__head">
+              <span class="nested-box__level">{{ tile.level_name }}</span>
+              <strong>{{ tile.name }}</strong>
+            </span>
+            <span class="treemap__kpi">
+              <span class="treemap__pct">{{ t("capabilities.cloudPct", { pct: tile.cloud_readiness_pct }) }}</span>
+              <span>{{ t("capabilities.appsCount", { count: tile.rolled_up_app_count }) }}</span>
+            </span>
+            <span class="treemap__breakdown">{{ formatBreakdown(tile.metric_breakdown) }}</span>
+            <span v-if="tile.rolled_up_applications.length > 0" class="treemap__apps">
+              <span v-for="app in tile.rolled_up_applications" :key="app.id" class="cap-leaf">{{ app.name }}</span>
+            </span>
+          </button>
+        </div>
+        <div v-else class="pc-empty">
+          <p class="pc-empty__title">{{ t("capabilities.empty") }}</p>
+        </div>
+      </template>
+
+      <!-- View 3: Hierarchical List -->
+      <template v-else-if="viewMode === 'list'">
+        <OnyxTable v-if="flatRows.length > 0">
+          <template #head>
+            <tr>
+              <th>{{ t("inventory.colName") }}</th>
+              <th>{{ t("capabilities.colLevel") }}</th>
+              <th>{{ t("capabilities.colApps") }}</th>
+              <th>{{ t("capabilities.colBreakdown") }}</th>
+              <th><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
             </tr>
-          </OnyxTable>
-        </OnyxTab>
+          </template>
+          <tr v-for="row in flatRows" :key="row.node.id">
+            <td :style="{ paddingLeft: `${row.indent * 1.25 + 0.75}rem` }">
+              <RouterLink :to="`/inventory/${row.node.id}`" class="pc-name-link">{{ row.node.name }}</RouterLink>
+            </td>
+            <td><OnyxTag :label="row.node.level_name" color="info" /></td>
+            <td class="pc-mono">{{ row.node.rolled_up_app_count }}</td>
+            <td class="pc-muted">{{ formatBreakdown(row.node.metric_breakdown) }}</td>
+            <td class="pc-row-actions">
+              <button
+                v-if="row.node.children.length > 0"
+                type="button"
+                class="pc-icon-btn"
+                :title="t('capabilities.drillDown')"
+                :aria-label="t('capabilities.drillDown')"
+                @click="drillDown(row.node)"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h6v6M10 14 21 3M21 14v7H3V3h7" /></svg>
+              </button>
+            </td>
+          </tr>
+        </OnyxTable>
+        <div v-else class="pc-empty">
+          <p class="pc-empty__title">{{ t("capabilities.empty") }}</p>
+        </div>
+      </template>
 
-        <!-- View 4: Vue Flow Hierarchy Graph -->
-        <OnyxTab value="graph" :label="t('capabilities.viewGraph')">
-          <div class="cap-flow">
-            <VueFlow
-              :nodes="flowGraph.nodes"
-              :edges="flowGraph.edges"
-              fit-view-on-init
-              @node-click="onFlowNodeClick"
-            >
-              <Background />
-              <Controls />
-            </VueFlow>
-          </div>
-        </OnyxTab>
-      </OnyxTabs>
+      <!-- View 4: Vue Flow Hierarchy Graph -->
+      <div v-else class="cap-flow">
+        <VueFlow :nodes="flowGraph.nodes" :edges="flowGraph.edges" fit-view-on-init @node-click="onFlowNodeClick">
+          <Background />
+          <Controls />
+        </VueFlow>
+      </div>
     </div>
   </OnyxPageLayout>
 </template>
 
 <style scoped lang="scss">
-.cap-map {
-  display: flex;
-  flex-direction: column;
-  gap: var(--onyx-spacing-md);
+.cap-crumb {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent-strong);
+  cursor: pointer;
 
-  &__subtitle {
-    margin-top: var(--onyx-spacing-2xs);
-    color: var(--onyx-color-text-icons-neutral-medium);
+  &:hover:not(:disabled) {
+    text-decoration: underline;
   }
 
-  &__breadcrumbs {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--onyx-spacing-2xs);
-  }
-
-  &__toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--onyx-spacing-md);
-  }
-
-  &__field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--onyx-spacing-3xs);
-    font-size: 0.875rem;
-  }
-
-  &__select {
-    height: 2.5rem;
-    padding: 0 var(--onyx-spacing-sm);
-    border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-    border-radius: var(--onyx-radius-sm);
-    background: var(--onyx-color-base-background-blank);
-    color: var(--onyx-color-text-icons-neutral-intense);
-  }
-
-  &__error {
-    color: var(--onyx-color-text-icons-danger-intense);
-  }
-
-  &__presets {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--onyx-spacing-xs);
-  }
-
-  &__presets-label {
-    font-size: 0.85rem;
-    color: var(--onyx-color-text-icons-neutral-medium);
+  &:disabled {
+    color: var(--foreground);
+    cursor: default;
   }
 }
 
-.nested-box__owners {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--onyx-spacing-3xs);
-  margin-bottom: var(--onyx-spacing-xs);
+.cap-leaf {
+  display: inline-flex;
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.72rem;
+  color: var(--muted);
 }
 
 .nested-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));
-  gap: var(--onyx-spacing-md);
+  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+  gap: 1rem;
 }
 
 .nested-box {
-  border-left: 4px solid var(--onyx-color-component-border-neutral);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: var(--pc-radius-lg);
 
   &__top {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    gap: var(--onyx-spacing-sm);
+    gap: 0.75rem;
+  }
+
+  &__title {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+
+  &__level {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  &__name {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--foreground);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--accent-strong);
+    }
   }
 
   &__badges {
     display: flex;
     align-items: center;
-    gap: var(--onyx-spacing-2xs);
+    gap: 0.4rem;
+    flex-shrink: 0;
   }
 
   &__breakdown {
-    font-size: 0.85rem;
-    color: var(--onyx-color-text-icons-neutral-medium);
-    margin: var(--onyx-spacing-xs) 0;
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  &__owners {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
   }
 
   &__children {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-    gap: var(--onyx-spacing-sm);
-    margin-top: var(--onyx-spacing-sm);
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: 0.5rem;
   }
 
   &__apps {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--onyx-spacing-sm);
-    margin-top: var(--onyx-spacing-sm);
-    padding-top: var(--onyx-spacing-xs);
-    border-top: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-    font-size: 0.85rem;
+    gap: 0.35rem 0.9rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 0.8rem;
   }
 }
 
 .nested-subbox {
-  padding: var(--onyx-spacing-sm);
-  border-radius: var(--onyx-radius-sm);
-  border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--pc-radius);
+  font: inherit;
+  color: inherit;
+  text-align: left;
   cursor: pointer;
+
+  &:hover {
+    border-color: var(--accent);
+  }
 
   &__head {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    gap: var(--onyx-spacing-xs);
+    align-items: baseline;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+  }
+
+  small {
+    font-size: 0.75rem;
+    color: var(--muted);
   }
 
   &__leafs {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--onyx-spacing-3xs);
-    margin-top: var(--onyx-spacing-xs);
+    gap: 0.25rem;
   }
 }
 
 .treemap {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--onyx-spacing-sm);
+  gap: 0.6rem;
 
   &__tile {
-    min-height: 11rem;
-    padding: var(--onyx-spacing-md);
-    border-radius: var(--onyx-radius-md);
-    border: 2px solid var(--onyx-color-component-border-neutral);
-    cursor: pointer;
+    min-height: 10rem;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-left-width: 4px;
+    border-radius: var(--pc-radius-lg);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: var(--onyx-spacing-xs);
+    gap: 0.5rem;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      box-shadow: var(--focus-ring);
+    }
   }
 
   &__head {
     display: flex;
-    align-items: center;
-    gap: var(--onyx-spacing-xs);
+    flex-direction: column;
+    gap: 0.15rem;
   }
 
   &__kpi {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
+    font-size: 0.8rem;
+    color: var(--muted);
   }
 
   &__pct {
     font-size: 1.35rem;
-    font-weight: 700;
+    font-weight: 600;
+    color: var(--foreground);
+    font-variant-numeric: tabular-nums;
   }
 
   &__breakdown {
-    font-size: 0.85rem;
+    font-size: 0.78rem;
+    color: var(--muted);
   }
 
   &__apps {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--onyx-spacing-3xs);
-  }
-
-  &__app-chip {
-    font-size: 0.75rem;
-    padding: 2px 6px;
-    border-radius: var(--onyx-radius-sm);
-    background: var(--onyx-color-base-background-blank);
+    gap: 0.25rem;
   }
 }
 
 .heat--success {
-  border-color: var(--onyx-color-base-success-500);
-  background: color-mix(in srgb, var(--onyx-color-base-success-100) 55%, var(--onyx-color-base-background-blank));
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface));
 }
 
 .heat--warning {
-  border-color: var(--onyx-color-base-warning-500);
-  background: color-mix(in srgb, var(--onyx-color-base-warning-100) 55%, var(--onyx-color-base-background-blank));
+  border-left-color: var(--warn);
+  background: color-mix(in srgb, var(--warn-soft) 45%, var(--surface));
 }
 
 .heat--danger {
-  border-color: var(--onyx-color-base-danger-500);
-  background: color-mix(in srgb, var(--onyx-color-base-danger-100) 55%, var(--onyx-color-base-background-blank));
+  border-left-color: var(--neg);
+  background: color-mix(in srgb, var(--neg-soft) 45%, var(--surface));
 }
 
 .heat--info {
-  border-color: var(--onyx-color-base-info-500);
-  background: color-mix(in srgb, var(--onyx-color-base-info-100) 55%, var(--onyx-color-base-background-blank));
+  border-left-color: var(--info);
+  background: color-mix(in srgb, var(--info-soft) 45%, var(--surface));
 }
 
 .heat--neutral {
-  border-color: var(--onyx-color-component-border-neutral);
-  background: var(--onyx-color-base-background-tinted);
+  border-left-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.nested-subbox {
+  border-left-width: 3px;
 }
 
 .cap-flow {
   height: 36rem;
-  border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-  border-radius: var(--onyx-radius-md);
-  background: var(--onyx-color-base-background-blank);
+  border: 1px solid var(--border);
+  border-radius: var(--pc-radius-lg);
+  background: var(--surface);
+  overflow: hidden;
 }
 </style>

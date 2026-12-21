@@ -1,4 +1,4 @@
-# PanotpiCore — Implementation Plan
+# PanoptiCore — Implementation Plan
 
 **Goal:** Enterprise Architecture Management (EAM) platform (Ardoq / LeanIX style) implementing the **Schwarz Architecture Runtime Model (ARM)**, designed for **10,000 users**, with **built-in versioning**, **lean local auth swappable to Company IdP (OIDC/SIAM)**, and **native MCP server support**.
 
@@ -39,7 +39,7 @@
   - `GET /api/v1/arm/diagrams/generate` (`scope=product|domain`, enforcing ARM Platform rules)
   - Vue Flow + `elkjs` deterministic auto-layout (compound Domain/Team/Platform containers, cross-domain edges)
   - Live vs. Pinned diagram persistence with coordinate merging and diff notices
-  - SVG export stamped with timestamp & PanotpiCore deep-link
+  - SVG export stamped with timestamp & PanoptiCore deep-link
 - [x] Hierarchical Capability Map (`CapabilityMapView.vue` + heatmap overlay + `/api/v1/capabilities/map`)
 - [x] N-hop upstream/downstream impact analysis (`/api/v1/arm/impact/{id}` + Impact tab in Fact Sheet detail)
 
@@ -65,3 +65,8 @@
 ## Governance & Data Quality (`SPEC-0018`)
 - [x] **Quality Seal & Asset Ownership (`SPEC-0018`):** Migration `0013_quality_seal_and_owner`, first-class `owner_user_id` with user search (`GET /api/v1/users?q=...`), Quality Seal lifecycle (`unverified` / `valid` / `broken`) for `Application` and above, per-asset Admin intervals, inventory filtering & sorting, `internal/mail` + `internal/qualityseal` 14-day email reminder scheduler, MCP `confirm_quality_seal`, and Onyx UI.
 - [x] **Linux Server Operations Scripts (`SPEC-0019`):** Production `deploy/docker-compose.yml` & `deploy/.env.example`, `deploy/scripts/{install,update,backup,restore}.sh`, `deploy/scripts/lib/common.sh`, and `deploy/README.md`.
+
+---
+
+## UI Consistency (`SPEC-0021`)
+- [x] **Harbor UI Consistency & Usability (`SPEC-0021`, v0.16.0):** Shared `harbor-ui.css` layer with `pc-*` primitives and `PageHeader`, single-row toolbars with live search, dialogs for create/edit, confirmed deletes, Admin settings navigation with deep links, shared ADR form, complete DE/EN i18n and a working `vue-tsc` typecheck.

@@ -50,7 +50,7 @@ Indexes:
   - Auto-detects and ingests:
     1. **CycloneDX JSON** (`bomFormat: "CycloneDX"`, `components[]`)
     2. **SPDX JSON** (`spdxVersion`, `packages[]`)
-    3. **PanotpiCore Simple JSON** (`entries[]`)
+    3. **PanoptiCore Simple JSON** (`entries[]`)
   - Designed for automated CI/CD push via M2M PATs (`SPEC-0009`).
 
 ---

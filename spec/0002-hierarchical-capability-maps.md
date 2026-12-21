@@ -16,7 +16,7 @@ Enable multi-level, configurable **Business Capability Maps** with drilldown acr
 ## 2. Configurable Capability Hierarchy Levels (Global)
 
 ### 2.1 Level Registry (`capability_levels` table)
-- Global scheme across PanotpiCore (one canonical corporate Capability Map).
+- Global scheme across PanoptiCore (one canonical corporate Capability Map).
 - Columns:
   - `level_number` (`INT PRIMARY KEY`, `1..N`)
   - `name` (`TEXT NOT NULL`, default: `"Level 1"`, `"Level 2"`, …)

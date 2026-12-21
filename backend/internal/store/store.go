@@ -7,7 +7,7 @@ import (
 	"github.com/panopticore/panopticore/backend/internal/domain"
 )
 
-// Repository defines persistence operations for PanotpiCore.
+// Repository defines persistence operations for PanoptiCore.
 type Repository interface {
 	// Users (Phase 1 local auth)
 	EnsureUser(ctx context.Context, user domain.User) error

@@ -5,7 +5,7 @@
 
 ## Context
 
-PanotpiCore consists of a Go backend (REST API + native MCP server), a Vue 3 frontend using the Onyx design system, shared deployment definitions, and architecture/specification docs. Schwarz Engineering Principles recommend product-level monorepos and standardized project templates (`SchwarzIT/go-template` and `vue-blueprint.schwarz`).
+PanoptiCore consists of a Go backend (REST API + native MCP server), a Vue 3 frontend using the Onyx design system, shared deployment definitions, and architecture/specification docs. Schwarz Engineering Principles recommend product-level monorepos and standardized project templates (`SchwarzIT/go-template` and `vue-blueprint.schwarz`).
 
 ## Decision
 

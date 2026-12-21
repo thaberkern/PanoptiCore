@@ -3,8 +3,8 @@ import { Background } from "@vue-flow/background";
 import { Controls } from "@vue-flow/controls";
 import { type Edge, type Node, VueFlow } from "@vue-flow/core";
 import { MiniMap } from "@vue-flow/minimap";
-import { OnyxButton, OnyxHeadline, OnyxPageLayout, OnyxTag } from "sit-onyx";
-import { onMounted, ref, watch } from "vue";
+import { OnyxButton, OnyxPageLayout, OnyxTag } from "sit-onyx";
+import { onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import {
@@ -15,6 +15,7 @@ import {
   type PinnedDiagramDTO,
 } from "@/api/client";
 import { layoutArmDiagram } from "@/arm/layout";
+import PageHeader from "@/components/PageHeader.vue";
 import { useAuthStore } from "@/stores/auth";
 
 const { t } = useI18n();
@@ -32,8 +33,9 @@ const savedDiagrams = ref<PinnedDiagramDTO[]>([]);
 const selectedPinnedId = ref("");
 const activeDto = ref<AutoDiagramDTO | null>(null);
 
-const nodes = ref<Node[]>([]);
-const edges = ref<Edge[]>([]);
+// shallowRef: Vue Flow node/edge types are too deep for ref() unwrapping (TS2589) and are replaced wholesale.
+const nodes = shallowRef<Node[]>([]);
+const edges = shallowRef<Edge[]>([]);
 const statusMessage = ref("");
 const newNodesCount = ref(0);
 const errorMessage = ref("");
@@ -150,7 +152,7 @@ function handleExportSvg() {
   <rect width="100%" height="100%" fill="#f8fafc" />
   ${rects}
   <text x="16" y="${maxY + padding + 18}" font-family="sans-serif" font-size="11" fill="#64748b">
-    PanotpiCore ARM (${activeDto.value.scope}) · ${escapeXml(activeDto.value.root_name)} · Generated ${activeDto.value.generated_at} · ${escapeXml(window.location.href)}
+    PanoptiCore ARM (${activeDto.value.scope}) · ${escapeXml(activeDto.value.root_name)} · Generated ${activeDto.value.generated_at} · ${escapeXml(window.location.href)}
   </text>
 </svg>`;
 
@@ -184,60 +186,75 @@ onMounted(loadCandidates);
 
 <template>
   <OnyxPageLayout>
-    <div class="arm-page">
-      <div class="arm-page__header">
-        <OnyxHeadline is="h1">{{ t("arm.title") }}</OnyxHeadline>
-        <OnyxTag
-          :label="selectedPinnedId ? t('arm.pinnedDiagrams') : t('arm.liveMode')"
-          :color="selectedPinnedId ? 'info' : 'success'"
-        />
-      </div>
-
-      <div class="arm-page__toolbar">
-        <label class="arm-page__field">
-          <span>{{ t("arm.scopeLabel") }}</span>
-          <select v-model="scope" class="arm-page__select">
-            <option value="product">{{ t("arm.scopeProduct") }}</option>
-            <option value="domain">{{ t("arm.scopeDomain") }}</option>
-          </select>
-        </label>
-
-        <label class="arm-page__field">
-          <span>{{ t("arm.rootLabel") }}</span>
-          <select v-model="rootId" class="arm-page__select" @change="generateLive()">
-            <option v-for="c in candidates" :key="c.id" :value="c.id">{{ c.name }}</option>
-          </select>
-        </label>
-
-        <label v-if="savedDiagrams.length > 0" class="arm-page__field">
-          <span>{{ t("arm.pinnedDiagrams") }}</span>
-          <select v-model="selectedPinnedId" class="arm-page__select" @change="handleSelectPinned">
-            <option value="">{{ t("arm.liveMode") }}</option>
-            <option v-for="d in savedDiagrams" :key="d.id" :value="d.id">
-              {{ d.name }} (v{{ d.version }})
-            </option>
-          </select>
-        </label>
-
-        <div class="arm-page__toggles">
-          <label><input v-model="showData" type="checkbox" @change="generateLive()" /> {{ t("arm.showData") }}</label>
-          <label><input v-model="showCapabilities" type="checkbox" @change="generateLive()" /> {{ t("arm.showCapabilities") }}</label>
-          <label><input v-model="showPlatforms" type="checkbox" @change="generateLive()" /> {{ t("arm.showPlatforms") }}</label>
-        </div>
-
-        <div class="arm-page__actions">
-          <OnyxButton :label="t('arm.generateAction')" mode="outline" @click="generateLive()" />
-          <OnyxButton :label="t('arm.pinAction')" @click="handlePinLayout" />
+    <div class="pc-page">
+      <PageHeader :title="t('arm.title')" :subtitle="t('arm.hintClickNode')">
+        <template #title-extra>
+          <OnyxTag
+            :label="selectedPinnedId ? t('arm.pinnedMode') : t('arm.liveMode')"
+            :color="selectedPinnedId ? 'info' : 'success'"
+          />
+        </template>
+        <template #actions>
           <OnyxButton :label="t('arm.exportSvgAction')" mode="outline" @click="handleExportSvg" />
+          <OnyxButton :label="t('arm.pinAction')" @click="handlePinLayout" />
+        </template>
+      </PageHeader>
+
+      <div class="pc-toolbar">
+        <div class="pc-seg" role="group" :aria-label="t('arm.scopeLabel')">
+          <button type="button" class="pc-seg__btn" :aria-pressed="scope === 'product'" @click="scope = 'product'">
+            {{ t("arm.scopeProduct") }}
+          </button>
+          <button type="button" class="pc-seg__btn" :aria-pressed="scope === 'domain'" @click="scope = 'domain'">
+            {{ t("arm.scopeDomain") }}
+          </button>
         </div>
+
+        <select v-model="rootId" :aria-label="t('arm.rootLabel')" :title="t('arm.rootLabel')" @change="generateLive()">
+          <option v-for="c in candidates" :key="c.id" :value="c.id">{{ c.name }}</option>
+        </select>
+
+        <select
+          v-if="savedDiagrams.length > 0"
+          v-model="selectedPinnedId"
+          :aria-label="t('arm.pinnedDiagrams')"
+          :title="t('arm.pinnedDiagrams')"
+          @change="handleSelectPinned"
+        >
+          <option value="">{{ t("arm.liveMode") }}</option>
+          <option v-for="d in savedDiagrams" :key="d.id" :value="d.id">{{ d.name }} (v{{ d.version }})</option>
+        </select>
+
+        <span class="pc-toolbar__spacer" />
+
+        <span class="pc-toolbar__label">{{ t("arm.layers") }}</span>
+        <label class="pc-chip" :class="{ 'is-active': showData }">
+          <input v-model="showData" type="checkbox" class="pc-sr-only" @change="generateLive()" />
+          {{ t("arm.showData") }}
+        </label>
+        <label class="pc-chip" :class="{ 'is-active': showCapabilities }">
+          <input v-model="showCapabilities" type="checkbox" class="pc-sr-only" @change="generateLive()" />
+          {{ t("arm.showCapabilities") }}
+        </label>
+        <label class="pc-chip" :class="{ 'is-active': showPlatforms }">
+          <input v-model="showPlatforms" type="checkbox" class="pc-sr-only" @change="generateLive()" />
+          {{ t("arm.showPlatforms") }}
+        </label>
+
+        <button
+          type="button"
+          class="pc-icon-btn"
+          :title="t('arm.generateAction')"
+          :aria-label="t('arm.generateAction')"
+          @click="generateLive()"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg>
+        </button>
       </div>
 
-      <p class="arm-page__hint">{{ t("arm.hintClickNode") }}</p>
-      <p v-if="statusMessage" class="arm-page__status">{{ statusMessage }}</p>
-      <p v-if="newNodesCount > 0" class="arm-page__notice">
-        {{ t("arm.newNodesNotice", { count: newNodesCount }) }}
-      </p>
-      <p v-if="errorMessage" class="arm-page__error">{{ errorMessage }}</p>
+      <p v-if="statusMessage" class="pc-alert pc-alert--ok" role="status">{{ statusMessage }}</p>
+      <p v-if="newNodesCount > 0" class="pc-alert pc-alert--warn">{{ t("arm.newNodesNotice", { count: newNodesCount }) }}</p>
+      <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
 
       <div class="arm-canvas">
         <VueFlow :nodes="nodes" :edges="edges" fit-view-on-init @node-click="onNodeClick">
@@ -251,79 +268,11 @@ onMounted(loadCandidates);
 </template>
 
 <style scoped lang="scss">
-.arm-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--onyx-spacing-md);
-
-  &__header {
-    display: flex;
-    align-items: center;
-    gap: var(--onyx-spacing-sm);
-  }
-
-  &__toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--onyx-spacing-md);
-  }
-
-  &__field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--onyx-spacing-3xs);
-    font-size: 0.875rem;
-  }
-
-  &__select {
-    height: 2.5rem;
-    padding: 0 var(--onyx-spacing-sm);
-    border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-    border-radius: var(--onyx-radius-sm);
-    background: var(--onyx-color-base-background-blank);
-    color: var(--onyx-color-text-icons-neutral-intense);
-  }
-
-  &__toggles {
-    display: flex;
-    align-items: center;
-    gap: var(--onyx-spacing-sm);
-    height: 2.5rem;
-    font-size: 0.875rem;
-  }
-
-  &__actions {
-    display: flex;
-    gap: var(--onyx-spacing-xs);
-  }
-
-  &__hint {
-    margin: 0;
-    font-size: 0.875rem;
-    color: var(--onyx-color-text-icons-neutral-medium);
-  }
-
-  &__status {
-    margin: 0;
-    color: var(--onyx-color-text-icons-success-intense);
-  }
-
-  &__notice {
-    margin: 0;
-    color: var(--onyx-color-text-icons-warning-intense);
-  }
-
-  &__error {
-    margin: 0;
-    color: var(--onyx-color-text-icons-danger-intense);
-  }
-}
-
 .arm-canvas {
-  height: 38rem;
-  border: var(--onyx-1px-in-rem) solid var(--onyx-color-component-border-neutral);
-  border-radius: var(--onyx-radius-md);
-  background: var(--onyx-color-base-background-blank);
+  height: max(32rem, calc(100vh - 16rem));
+  border: 1px solid var(--border);
+  border-radius: var(--pc-radius-lg);
+  background: var(--surface);
+  overflow: hidden;
 }
 </style>
