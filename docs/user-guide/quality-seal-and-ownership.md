@@ -36,4 +36,5 @@ PanoptiCore's background scheduler checks seal expirations automatically and sen
 
 1. Open the Fact Sheet and review attributes, relations, and lifecycle status.
 2. Click **Confirm Quality Seal** in the Quality Seal panel (available to the assigned `Owner` or an `Admin`).
+![Quality Seal panel on the Fact Sheet overview](/images/fact-sheet-overview.png)
 3. PanoptiCore records an immutable version snapshot in `component_versions` and resets the expiration timer.

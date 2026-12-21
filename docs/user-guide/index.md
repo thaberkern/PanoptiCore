@@ -17,12 +17,16 @@ PanoptiCore enforces Role-Based Access Control (RBAC) across the Web UI, REST AP
 
 PanoptiCore uses a persistent **left vertical sidebar** (`Harbor Mint` navy rail) for top-level navigation:
 
-- **Dashboard** — Executive EAM KPI Scorecard with Rows, Heatmap, and Landscape Drilldown views.
+![PanoptiCore dashboard with sidebar navigation and EAM KPI scorecard](/images/dashboard-kpi-scorecard.png)
+
+- **Dashboard** — Executive EAM KPI Scorecard with Scorecard and Landscape Heatmap views.
 - **Inventory** — Flat list and hierarchical tree across all Fact Sheets with Infinite Scroll and boolean rule filtering.
 - **Capability Map** — Interactive L1–LX hierarchy with Nested Box, Treemap Heatmap, List, and Graph views.
 - **ARM Diagrams** — Auto-generated Operational (`Product`) and Scaled (`Domain`) architecture diagrams.
 - **ADRs** — Global Architecture Decision Record directory (`/adrs`) with full-text search and status filters.
 - **Admin** — Meta-model, KPIs, CSV Import Wizard, ADR Types, and Quality Seal settings (Admin role only).
+
+Every page follows the same layout: a page header with the primary actions on the right, a single toolbar row with live search, selects and filters, and compact icon buttons for row actions. Create and edit forms open in dialogs (`Esc` closes them), and every delete asks for confirmation.
 
 ### Personal Preferences
 In the bottom sidebar controls you can switch:

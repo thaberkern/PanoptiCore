@@ -4,13 +4,17 @@ The **Inventory** view (`/inventory`) is the central catalog for all EAM Fact Sh
 
 ## List vs. Hierarchy Tree Mode
 
-Use the **List / Tree toggle** in the top-right toolbar:
+![Inventory list view](/images/inventory-list.png)
+
+Use the **List / Tree toggle** in the page header:
 - **List Mode:** Server-side sorted table with cursor-based **Infinite Scroll** capable of browsing >30,000 artifacts smoothly.
 - **Tree Mode:** Lazy-loaded parent-child hierarchy (`Domain` → `Product` → `Application` → `SoftwareComponent` → `MicroComponent`, or `Capability` L1 → LX).
 
+![Inventory tree mode](/images/inventory-tree.png)
+
 ## Configurable Columns
 
-Click **Columns** to show, hide, or reorder columns per user (stored as your personal preference). Administrators can define the global default column layout.
+Click the **Columns** icon button next to the List / Tree toggle to show, hide, or reorder columns per user (stored as your personal preference). Administrators can define the global default column layout.
 
 Available columns include:
 - Core fields: `Name`, `Type`, `Element Type`, `Lifecycle Phase`, `Tags`, `Updated At`
@@ -20,6 +24,8 @@ Available columns include:
 ## Advanced Boolean Filter Builder
 
 Click **Filter** to open the visual **AND / OR Rule Builder**:
+
+![Advanced filter rule builder in the inventory](/images/inventory-advanced-filters.png)
 
 1. Combine conditions using `AND` or `OR`.
 2. Filter on:
@@ -31,10 +37,12 @@ Click **Filter** to open the visual **AND / OR Rule Builder**:
 
 ## Fact Sheet Detail & Versioning
 
-Clicking any row opens its **Fact Sheet** (`/components/:id`) with dedicated tabs:
+Clicking any row opens its **Fact Sheet** (`/inventory/:id`) with dedicated tabs:
+
+![Fact Sheet overview with master data, quality seal and metadata](/images/fact-sheet-overview.png)
 - **Overview & Attributes:** Core metadata, `Element Type`, dynamic `Attribute Sets`, and `Owner` / `Quality Seal` panel.
 - **Relations:** Bidirectional smart-label relation picker with inline Quick-Create and optional validity metadata.
-- **Impact Analysis:** N-hop upstream (consumers) and downstream (dependencies) graph.
+- **Impact Analysis:** N-hop upstream (consumers) and downstream (dependencies) tables.
 - **SBOM:** Software Bill of Materials entries and CycloneDX/SPDX import (on `Application` / `SoftwareComponent` / `MicroComponent`).
 - **ADRs:** Linked Architecture Decision Records with optional child-asset rollup.
 - **History:** Immutable `component_versions` audit log showing every change, author, timestamp, and `change_reason`.

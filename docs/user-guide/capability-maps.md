@@ -13,7 +13,9 @@ flowchart LR
 
 ## Four Visualization Modes
 
-In **Capability Map** (`/capabilities`), switch seamlessly between four perspectives:
+In **Capability Map** (`/capabilities`), use the view switch in the page header (**Boxes**, **Heatmap**, **List**, **Graph**) to change between four perspectives. The search field applies to all views.
+
+![Capability map in nested box view](/images/capability-map-nested.png)
 
 1. **Nested Box Map:** Classic EAM capability grid showing L1 pillars and nested L2/L3 capabilities with rolled-up application counts.
 2. **Treemap Heatmap:** Area-weighted view highlighting capability hotspots by selected metric.
@@ -24,15 +26,17 @@ Use the **Breadcrumb bar** to drill down into any capability subtree and return 
 
 ## Dynamic Heatmap Metrics
 
-Select a **Heatmap Dimension** to color-code capabilities based on rolled-up child applications:
+Select a **Heatmap Dimension** in the toolbar to color-code capabilities based on rolled-up child applications:
 - **Cloud Readiness (`hosting_model`):** Evaluates the application `hosting_model` attribute with automatic fallback to `RUNS_ON` platform relations.
 - **Lifecycle Phase:** Highlights `EndOfLife` or `PhaseOut` risk concentrations.
 - **Sourcing & Business Criticality:** Standard governance dimensions.
 - **Custom Attributes:** Any heatmap-eligible custom attribute configured by your Admin.
 
+![Capability heatmap for cloud readiness](/images/capability-map-heatmap.png)
+
 ## Owner Cockpit ("My Capabilities")
 
-Toggle **My Capabilities** to filter the map to capabilities where you are subscribed as `Responsible` or `Accountable`. Combine this with built-in question presets:
+Toggle the **My Capabilities** chip to filter the map to capabilities where you are subscribed as `Responsible` or `Accountable`. Combine this with the built-in **Quick Questions** chips:
 - *Cloud Readiness*
 - *End-of-Life Risk*
 - *Sourcing Distribution*
