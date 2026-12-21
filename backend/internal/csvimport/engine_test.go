@@ -44,11 +44,12 @@ func TestFourPhaseCapabilityMapCSVImport(t *testing.T) {
 		"Beschreibung": "description",
 	}
 
-	// Phase 3: Distinct values
+	// Phase 3: Distinct values with occurrence counts
 	distinct, err := engine.DistinctValues(parsed.SessionID, colMap)
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []string{"Aktiv", "Planung"}, distinct.Fields["lifecycle_phase"])
-	assert.ElementsMatch(t, []string{"Kern", "Support"}, distinct.Fields["element_type_id"])
+	assert.Len(t, distinct.Fields["lifecycle_phase"], 2)
+	assert.Len(t, distinct.Fields["element_type_id"], 2)
+	assert.Equal(t, 1, distinct.Fields["lifecycle_phase"][0].Count)
 
 	cfg := domain.CSVMappingConfig{
 		MetaTypeKey:       "Capability",

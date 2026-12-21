@@ -131,7 +131,7 @@ func (e *Engine) pruneExpiredLocked() {
 	}
 }
 
-// DistinctValues extracts unique non-empty CSV values for every mapped target field.
+// DistinctValues extracts unique CSV values (including empty-cell counts) for every mapped target field.
 func (e *Engine) DistinctValues(sessionID string, columnMapping map[string]string) (domain.CSVDistinctValuesResponse, error) {
 	sess, err := e.getSession(sessionID)
 	if err != nil {
@@ -143,7 +143,7 @@ func (e *Engine) DistinctValues(sessionID string, columnMapping map[string]strin
 		headerIdx[h] = i
 	}
 
-	sets := map[string]map[string]struct{}{}
+	counts := map[string]map[string]int{}
 	for csvHeader, targetField := range columnMapping {
 		if targetField == "" {
 			continue
@@ -152,26 +152,36 @@ func (e *Engine) DistinctValues(sessionID string, columnMapping map[string]strin
 		if !ok {
 			continue
 		}
-		if sets[targetField] == nil {
-			sets[targetField] = map[string]struct{}{}
+		if counts[targetField] == nil {
+			counts[targetField] = map[string]int{}
 		}
 		for _, row := range sess.Rows {
+			v := ""
 			if colIdx < len(row) {
-				v := strings.TrimSpace(row[colIdx])
-				if v != "" {
-					sets[targetField][v] = struct{}{}
-				}
+				v = strings.TrimSpace(row[colIdx])
 			}
+			counts[targetField][v]++
 		}
 	}
 
-	out := make(map[string][]string, len(sets))
-	for field, vals := range sets {
-		list := make([]string, 0, len(vals))
-		for v := range vals {
-			list = append(list, v)
+	out := make(map[string][]domain.CSVDistinctValue, len(counts))
+	for field, vals := range counts {
+		list := make([]domain.CSVDistinctValue, 0, len(vals))
+		for v, cnt := range vals {
+			list = append(list, domain.CSVDistinctValue{Value: v, Count: cnt})
 		}
-		sort.Strings(list)
+		sort.Slice(list, func(i, j int) bool {
+			if list[i].Value == "" {
+				return false
+			}
+			if list[j].Value == "" {
+				return true
+			}
+			if list[i].Count != list[j].Count {
+				return list[i].Count > list[j].Count
+			}
+			return list[i].Value < list[j].Value
+		})
 		out[field] = list
 	}
 	return domain.CSVDistinctValuesResponse{Fields: out}, nil
@@ -241,18 +251,18 @@ func (e *Engine) Run(
 
 	reason := fmt.Sprintf("CSV Import: %s", sess.Filename)
 
-	// Helper to read + apply value mapping + default fallback for a row
+	// Helper to read + apply value mapping (including empty-cell "" mapping) + default fallback for a row
 	resolveField := func(row []string, targetField string) any {
 		for csvHeader, mapped := range cfg.ColumnMapping {
 			if mapped == targetField {
 				if idx, ok := headerIdx[csvHeader]; ok && idx < len(row) {
 					rawVal := strings.TrimSpace(row[idx])
-					if rawVal != "" {
-						if vm, ok2 := cfg.ValueMapping[targetField]; ok2 {
-							if mappedVal, hasMap := vm[rawVal]; hasMap && mappedVal != "" {
-								return coerceValue(targetField, mappedVal, mm.Attributes)
-							}
+					if vm, ok2 := cfg.ValueMapping[targetField]; ok2 {
+						if mappedVal, hasMap := vm[rawVal]; hasMap && mappedVal != "" {
+							return coerceValue(targetField, mappedVal, mm.Attributes)
 						}
+					}
+					if rawVal != "" {
 						return coerceValue(targetField, rawVal, mm.Attributes)
 					}
 				}

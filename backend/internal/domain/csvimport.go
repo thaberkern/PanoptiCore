@@ -37,9 +37,15 @@ type CSVMappingConfig struct {
 	DefaultValues     map[string]any               `json:"default_values"`     // targetField -> default value
 }
 
-// CSVDistinctValuesResponse returns distinct raw values per discrete target field for Phase 3.
+// CSVDistinctValue represents one unique raw CSV value and how many rows contain it.
+type CSVDistinctValue struct {
+	Value string `json:"value"`
+	Count int    `json:"count"`
+}
+
+// CSVDistinctValuesResponse returns distinct raw values (with counts) per mapped field for Phase 3.
 type CSVDistinctValuesResponse struct {
-	Fields map[string][]string `json:"fields"`
+	Fields map[string][]CSVDistinctValue `json:"fields"`
 }
 
 // CSVRowIssue describes a validation or execution error on a specific 1-based CSV row.

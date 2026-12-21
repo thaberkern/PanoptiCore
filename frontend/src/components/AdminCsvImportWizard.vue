@@ -45,7 +45,7 @@ const templateName = ref("");
 const parsed = ref<CSVParseResponseDTO | null>(null);
 const columnMapping = ref<Record<string, string>>({});
 const defaultValues = ref<Record<string, unknown>>({});
-const distinctValues = ref<Record<string, string[]>>({});
+const distinctValues = ref<Record<string, { value: string; count: number }[]>>({});
 const valueMapping = ref<Record<string, Record<string, string>>>({});
 
 const report = ref<CSVImportReportDTO | null>(null);
@@ -92,7 +92,7 @@ interface DiscreteFieldMeta {
   fieldKey: string;
   label: string;
   allowedOptions: { value: string; label: string }[];
-  rawValues: string[];
+  rawValues: { value: string; count: number }[];
 }
 
 const discreteFieldsForPhase3 = computed<DiscreteFieldMeta[]>(() => {
@@ -103,6 +103,14 @@ const discreteFieldsForPhase3 = computed<DiscreteFieldMeta[]>(() => {
       out.push({ fieldKey, label, allowedOptions: allowed, rawValues: raw });
     }
   };
+
+  if (metaTypeKey.value === "Capability" && props.levels.length > 0) {
+    check(
+      "level_number",
+      t("admin.tabLevels"),
+      props.levels.map((l) => ({ value: String(l.level_number), label: `L${l.level_number} — ${l.name}` })),
+    );
+  }
 
   check(
     "lifecycle_phase",
@@ -134,6 +142,52 @@ const discreteFieldsForPhase3 = computed<DiscreteFieldMeta[]>(() => {
   }
   return out;
 });
+
+function mappedCountForField(df: DiscreteFieldMeta): number {
+  const map = valueMapping.value[df.fieldKey] ?? {};
+  return df.rawValues.filter((rv) => Boolean(map[rv.value])).length;
+}
+
+function smartAutoMatch(fieldKey: string, rawVal: string, allowed: { value: string; label: string }[]): string {
+  const low = rawVal.trim().toLowerCase();
+  if (!low) return "";
+
+  const exact = allowed.find(
+    (opt) => opt.value.toLowerCase() === low || opt.label.toLowerCase() === low,
+  );
+  if (exact) return exact.value;
+
+  if (fieldKey === "lifecycle_phase") {
+    const deMap: Record<string, string> = {
+      planung: "Plan",
+      geplant: "Plan",
+      einführung: "PhaseIn",
+      aktiv: "Active",
+      "in betrieb": "Active",
+      produktiv: "Active",
+      abkündigung: "PhaseOut",
+      abgekündigt: "PhaseOut",
+      auslaufend: "PhaseOut",
+      eingestellt: "EndOfLife",
+      eol: "EndOfLife",
+    };
+    if (deMap[low]) return deMap[low];
+  }
+
+  if (fieldKey === "level_number") {
+    const numMatch = low.match(/\d+/);
+    if (numMatch && allowed.some((o) => o.value === numMatch[0])) {
+      return numMatch[0];
+    }
+  }
+
+  if (allowed.some((o) => o.value === "true") && allowed.some((o) => o.value === "false")) {
+    if (["ja", "yes", "1", "wahr", "x"].includes(low)) return "true";
+    if (["nein", "no", "0", "falsch"].includes(low)) return "false";
+  }
+
+  return "";
+}
 
 async function loadTemplates() {
   if (!authStore.accessToken) return;
@@ -215,18 +269,14 @@ async function goToPhase3() {
     );
     distinctValues.value = res.fields;
 
-    // Auto-match case-insensitive values for discrete fields
+    // Auto-match case-insensitive & common DE/EN values for discrete fields
     const nextVM: Record<string, Record<string, string>> = { ...valueMapping.value };
     for (const df of discreteFieldsForPhase3.value) {
       const fieldMap = { ...(nextVM[df.fieldKey] ?? {}) };
-      for (const raw of df.rawValues) {
-        if (fieldMap[raw]) continue;
-        const found = df.allowedOptions.find(
-          (opt) =>
-            opt.value.toLowerCase() === raw.toLowerCase() ||
-            opt.label.toLowerCase() === raw.toLowerCase(),
-        );
-        if (found) fieldMap[raw] = found.value;
+      for (const rv of df.rawValues) {
+        if (fieldMap[rv.value]) continue;
+        const matched = smartAutoMatch(df.fieldKey, rv.value, df.allowedOptions);
+        if (matched) fieldMap[rv.value] = matched;
       }
       nextVM[df.fieldKey] = fieldMap;
     }
@@ -466,27 +516,47 @@ onMounted(loadTemplates);
       <p v-if="discreteFieldsForPhase3.length === 0">{{ t("csvImport.noDiscreteFields") }}</p>
 
       <div v-for="df in discreteFieldsForPhase3" :key="df.fieldKey" class="csv-wiz__val-group">
-        <h3>{{ df.label }}</h3>
+        <div class="csv-wiz__val-header">
+          <h3>{{ df.label }}</h3>
+          <OnyxTag
+            :label="t('csvImport.progressMapped', { mapped: mappedCountForField(df), total: df.rawValues.length })"
+            :color="mappedCountForField(df) === df.rawValues.length ? 'success' : 'warning'"
+            density="compact"
+          />
+        </div>
         <OnyxTable striped>
           <template #head>
             <tr>
               <th>{{ t("csvImport.csvRawValue") }}</th>
+              <th>{{ t("csvImport.occurrences") }}</th>
               <th>{{ t("csvImport.mappedValue") }}</th>
+              <th>Status</th>
             </tr>
           </template>
-          <tr v-for="raw in df.rawValues" :key="raw">
-            <td><code>{{ raw }}</code></td>
+          <tr v-for="rv in df.rawValues" :key="rv.value">
+            <td>
+              <code v-if="rv.value">{{ rv.value }}</code>
+              <em v-else>({{ t("csvImport.emptyCell") }})</em>
+            </td>
+            <td>{{ rv.count }} {{ t("csvImport.rows") }}</td>
             <td>
               <select
-                :value="valueMapping[df.fieldKey]?.[raw] ?? ''"
+                :value="valueMapping[df.fieldKey]?.[rv.value] ?? ''"
                 class="csv-wiz__select"
-                @change="setValueMap(df.fieldKey, raw, ($event.target as HTMLSelectElement).value)"
+                @change="setValueMap(df.fieldKey, rv.value, ($event.target as HTMLSelectElement).value)"
               >
                 <option value="">— {{ t("csvImport.unmapped") }} —</option>
                 <option v-for="opt in df.allowedOptions" :key="opt.value" :value="opt.value">
                   {{ opt.label }}
                 </option>
               </select>
+            </td>
+            <td>
+              <OnyxTag
+                :label="valueMapping[df.fieldKey]?.[rv.value] ? t('csvImport.mappedBadge') : t('csvImport.openBadge')"
+                :color="valueMapping[df.fieldKey]?.[rv.value] ? 'success' : 'warning'"
+                density="compact"
+              />
             </td>
           </tr>
         </OnyxTable>
@@ -618,6 +688,16 @@ onMounted(loadTemplates);
     display: flex;
     flex-direction: column;
     gap: var(--onyx-spacing-xs);
+  }
+
+  &__val-header {
+    display: flex;
+    align-items: center;
+    gap: var(--onyx-spacing-sm);
+
+    h3 {
+      margin: 0;
+    }
   }
 
   &__save-tpl {

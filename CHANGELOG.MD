@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **SPEC-0014 Phase 3 Value Mapping Upgrade:** `POST /api/v1/admin/imports/csv/{sessionId}/distinct-values` now returns per-value occurrence counts (`{ value, count }`) including empty cells (`""`). `AdminCsvImportWizard.vue` Phase 3 displays per-field progress badges, 4-column mapping tables (CSV value, occurrences, PanotpiCore target dropdown, Mapped/Open status badge), `level_number` level mapping, and smart DE/EN auto-matching (`Aktiv -> Active`, `Ja -> true`, `L1 -> 1`).
+
 ## [0.13.1] - 2026-12-17
 
 ### Added

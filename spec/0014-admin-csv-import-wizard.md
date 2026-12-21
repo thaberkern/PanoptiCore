@@ -33,10 +33,15 @@ Provide an Admin-only, Meta-Model-driven **4-Phase CSV Import Wizard** (`/admin`
 - Auto-matches headers by exact/normalized field key or label.
 
 ### Phase 3: Value Mapping (Distinct CSV Values → Allowed Target Values)
-- For every mapped discrete target field (`lifecycle_phase`, `element_type_id`, and Custom Attributes of type `select`, `radio`, `multiselect`, `checkbox`):
-  - **API (`POST /api/v1/admin/imports/csv/{sessionId}/distinct-values`):** Returns all distinct raw values observed in the uploaded CSV column.
-  - UI displays a mapping table (`CSV Value` → dropdown of allowed PanotpiCore values), auto-matching case-insensitive exact matches and highlighting unmapped values (e.g. `"Aktiv"` → `"Active"`, `"Kern"` → `Core Capability`, `"Ja"` → `true`).
-- Optional **"Save as Import Template"** action persists `column_mapping` + `value_mapping` + `hierarchy_mode` into `csv_import_templates` for recurring imports.
+- Covers **every** mapped target field with a constrained domain:
+  - `level_number` (Parent-Reference mode → configured `capability_levels` `1..N`)
+  - `element_type_id` (configured `element_types` for the target `meta_type`)
+  - `lifecycle_phase` (`Plan`, `PhaseIn`, `Active`, `PhaseOut`, `EndOfLife`)
+  - All discrete Custom Attributes (directly assigned **or** via `attribute_sets`) of type `select`, `radio`, `multiselect` (individual comma-separated tokens extracted separately), and `checkbox` (`true`/`false`).
+- **API (`POST /api/v1/admin/imports/csv/{sessionId}/distinct-values`):**
+  - Returns `{ "fields": { "<targetField>": [{ "value": "Aktiv", "count": 42 }, { "value": "", "count": 2 }] } }` including occurrence counts and empty-cell counts (`""`).
+- **UI (`AdminCsvImportWizard.vue`):**
+  - Displays a per-field progress badge (`3 / 3 mapped` vs. `1 unmapped`), 4-column mapping table (**CSV Value**, **Occurrences**, **PanotpiCore Target Value** dropdown, **Status Badge** `✓ Mapped` / `⚠ Unmapped`), smart DE/EN auto-matching (`"Aktiv" -> "Active"`, `"Ja" -> "true"`, `"L1" -> "1"`), and an inline **"Save as Import Template"** action persisting `column_mapping` + `value_mapping` + `default_values`.
 
 ### Phase 4: Dry-Run Validation & Import Execution
 1. **Dry-Run (`POST /api/v1/admin/imports/csv/{sessionId}/validate`):**

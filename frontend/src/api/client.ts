@@ -764,7 +764,7 @@ export const apiClient = {
   },
 
   getCSVDistinctValues(token: string, sessionId: string, columnMapping: Record<string, string>) {
-    return request<{ fields: Record<string, string[]> }>(
+    return request<{ fields: Record<string, { value: string; count: number }[]> }>(
       `/api/v1/admin/imports/csv/${encodeURIComponent(sessionId)}/distinct-values`,
       {
         method: "POST",
