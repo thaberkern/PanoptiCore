@@ -118,4 +118,51 @@ func TestQualitySealAndUserSearchEndpoints(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &page))
 	require.Equal(t, 1, page.Total)
 	require.Equal(t, comp.ID, page.Items[0].ID)
+
+	// 6. Admin configures intervals per Asset Type & Capability Level (Capability L1 = 365d, SoftwareComponent = 60d)
+	lvl1 := 1
+	settingsBody, _ := json.Marshal(map[string]any{
+		"default_interval_days": 180,
+		"reminder_lead_days":    14,
+		"type_intervals": []map[string]any{
+			{"meta_type_key": "Capability", "capability_level_number": lvl1, "interval_days": 365},
+			{"meta_type_key": "SoftwareComponent", "interval_days": 60},
+		},
+	})
+	req = httptest.NewRequest(http.MethodPut, "/api/v1/admin/quality-seal/settings", bytes.NewReader(settingsBody))
+	req.Header.Set("Authorization", "Bearer "+adminPair.AccessToken)
+	rec = httptest.NewRecorder()
+	srv.Handler.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	// Create Capability L1 and verify effective interval = 365
+	capBody, _ := json.Marshal(map[string]any{
+		"type":            "Capability",
+		"element_type_id": "et-cap-core",
+		"name":            "Core Capability L1",
+		"attributes":      map[string]any{"level_number": 1},
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/components", bytes.NewReader(capBody))
+	req.Header.Set("Authorization", "Bearer "+adminPair.AccessToken)
+	rec = httptest.NewRecorder()
+	srv.Handler.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusCreated, rec.Code)
+	var capComp domain.Component
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &capComp))
+	require.Equal(t, 365, capComp.QualitySealEffectiveIntervalDays)
+
+	// Create SoftwareComponent and verify effective interval = 60
+	swBody, _ := json.Marshal(map[string]any{
+		"type":            "SoftwareComponent",
+		"element_type_id": "et-sw-backend",
+		"name":            "Payment Module",
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/components", bytes.NewReader(swBody))
+	req.Header.Set("Authorization", "Bearer "+adminPair.AccessToken)
+	rec = httptest.NewRecorder()
+	srv.Handler.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusCreated, rec.Code)
+	var swComp domain.Component
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &swComp))
+	require.Equal(t, 60, swComp.QualitySealEffectiveIntervalDays)
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/panopticore/panopticore/backend/internal/domain"
@@ -92,11 +93,7 @@ func (s *PostgresStore) enrichComponents(ctx context.Context, items []domain.Com
 		if c.QualitySealStatus == "" {
 			c.QualitySealStatus = domain.QualitySealUnverified
 		}
-		effective := settings.DefaultIntervalDays
-		if c.QualitySealIntervalDays != nil && *c.QualitySealIntervalDays > 0 {
-			effective = *c.QualitySealIntervalDays
-		}
-		c.QualitySealEffectiveIntervalDays = effective
+		c.QualitySealEffectiveIntervalDays = resolveEffectiveInterval(*c, settings)
 
 		if c.QualitySealStatus == domain.QualitySealValid && c.QualitySealExpiresAt != nil {
 			if !c.QualitySealExpiresAt.After(now) {
@@ -168,9 +165,25 @@ func (s *PostgresStore) GetQualitySealSettings(ctx context.Context) (domain.Qual
 	`).Scan(&cfg.DefaultIntervalDays, &cfg.ReminderLeadDays, &cfg.UpdatedBy, &cfg.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.QualitySealSettings{DefaultIntervalDays: 180, ReminderLeadDays: 14, UpdatedAt: time.Now().UTC()}, nil
+			cfg = domain.QualitySealSettings{DefaultIntervalDays: 180, ReminderLeadDays: 14, UpdatedAt: time.Now().UTC()}
+		} else {
+			return domain.QualitySealSettings{}, fmt.Errorf("loading quality seal settings: %w", err)
 		}
-		return domain.QualitySealSettings{}, fmt.Errorf("loading quality seal settings: %w", err)
+	}
+	cfg.TypeIntervals = []domain.QualitySealTypeInterval{}
+	rows, qErr := s.pool.Query(ctx, `
+		SELECT meta_type_key, capability_level_number, interval_days
+		FROM quality_seal_type_intervals
+		ORDER BY meta_type_key ASC, COALESCE(capability_level_number, 0) ASC
+	`)
+	if qErr == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var ti domain.QualitySealTypeInterval
+			if scanErr := rows.Scan(&ti.MetaTypeKey, &ti.CapabilityLevelNumber, &ti.IntervalDays); scanErr == nil {
+				cfg.TypeIntervals = append(cfg.TypeIntervals, ti)
+			}
+		}
 	}
 	return cfg, nil
 }
@@ -182,8 +195,19 @@ func (s *PostgresStore) UpdateQualitySealSettings(ctx context.Context, settings 
 	if settings.ReminderLeadDays < 0 {
 		return domain.QualitySealSettings{}, fmt.Errorf("%w: reminder_lead_days must be >= 0", domain.ErrValidation)
 	}
+	validated, valErr := validateTypeIntervals(settings.TypeIntervals)
+	if valErr != nil {
+		return domain.QualitySealSettings{}, valErr
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return domain.QualitySealSettings{}, fmt.Errorf("starting tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
 	var out domain.QualitySealSettings
-	err := s.pool.QueryRow(ctx, `
+	err = tx.QueryRow(ctx, `
 		INSERT INTO quality_seal_settings (id, default_interval_days, reminder_lead_days, updated_by, updated_at)
 		VALUES (1, $1, $2, $3, NOW())
 		ON CONFLICT (id) DO UPDATE SET
@@ -198,6 +222,23 @@ func (s *PostgresStore) UpdateQualitySealSettings(ctx context.Context, settings 
 	if err != nil {
 		return domain.QualitySealSettings{}, fmt.Errorf("updating quality seal settings: %w", err)
 	}
+
+	if _, err := tx.Exec(ctx, `DELETE FROM quality_seal_type_intervals`); err != nil {
+		return domain.QualitySealSettings{}, fmt.Errorf("clearing type intervals: %w", err)
+	}
+	for _, ti := range validated {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO quality_seal_type_intervals (id, meta_type_key, capability_level_number, interval_days, updated_by, updated_at)
+			VALUES ($1, $2, $3, $4, $5, NOW())
+		`, uuid.NewString(), ti.MetaTypeKey, ti.CapabilityLevelNumber, ti.IntervalDays, settings.UpdatedBy); err != nil {
+			return domain.QualitySealSettings{}, fmt.Errorf("inserting type interval: %w", err)
+		}
+	}
+	out.TypeIntervals = validated
+
+	if err := tx.Commit(ctx); err != nil {
+		return domain.QualitySealSettings{}, fmt.Errorf("committing quality seal settings: %w", err)
+	}
 	return out, nil
 }
 
@@ -205,7 +246,7 @@ func (s *PostgresStore) ListQualitySealAssets(ctx context.Context, filter domain
 	rows, err := s.pool.Query(ctx, `
 		SELECT `+componentSelectCols+`
 		FROM components
-		WHERE deleted_at IS NULL AND type IN ('Application', 'Product', 'Capability', 'Domain')
+		WHERE deleted_at IS NULL AND type IN ('Capability', 'Product', 'Application', 'SoftwareComponent', 'MicroComponent', 'Domain', 'Team', 'DataObject', 'Service', 'BusinessFunction')
 		ORDER BY LOWER(name) ASC
 	`)
 	if err != nil {
@@ -285,10 +326,7 @@ func (s *PostgresStore) ConfirmQualitySeal(ctx context.Context, id domain.Compon
 		return domain.Component{}, fmt.Errorf("%w: only the assigned owner or an admin can confirm the quality seal", domain.ErrForbidden)
 	}
 
-	interval := settings.DefaultIntervalDays
-	if existing.QualitySealIntervalDays != nil && *existing.QualitySealIntervalDays > 0 {
-		interval = *existing.QualitySealIntervalDays
-	}
+	interval := resolveEffectiveInterval(existing, settings)
 	now := time.Now().UTC()
 	expiresAt := now.Add(time.Duration(interval) * 24 * time.Hour)
 
@@ -353,10 +391,8 @@ func (s *PostgresStore) SetQualitySealInterval(ctx context.Context, id domain.Co
 		return domain.Component{}, fmt.Errorf("%w: quality seal is only supported on Application and higher asset types", domain.ErrValidation)
 	}
 
-	effective := settings.DefaultIntervalDays
-	if intervalDays != nil {
-		effective = *intervalDays
-	}
+	existing.QualitySealIntervalDays = intervalDays
+	effective := resolveEffectiveInterval(existing, settings)
 
 	now := time.Now().UTC()
 	newStatus := existing.QualitySealStatus
@@ -414,7 +450,7 @@ func (s *PostgresStore) ProcessQualitySealExpirations(ctx context.Context, now t
 		    version = version + 1,
 		    updated_at = $1
 		WHERE deleted_at IS NULL
-		  AND type IN ('Application', 'Product', 'Capability', 'Domain')
+		  AND type IN ('Capability', 'Product', 'Application', 'SoftwareComponent', 'MicroComponent', 'Domain', 'Team', 'DataObject', 'Service', 'BusinessFunction')
 		  AND quality_seal_status = 'valid'
 		  AND quality_seal_expires_at IS NOT NULL
 		  AND quality_seal_expires_at <= $1
@@ -461,7 +497,7 @@ func (s *PostgresStore) ListQualitySealRemindersDue(ctx context.Context, now tim
 		SELECT `+componentSelectCols+`
 		FROM components
 		WHERE deleted_at IS NULL
-		  AND type IN ('Application', 'Product', 'Capability', 'Domain')
+		  AND type IN ('Capability', 'Product', 'Application', 'SoftwareComponent', 'MicroComponent', 'Domain', 'Team', 'DataObject', 'Service', 'BusinessFunction')
 		  AND quality_seal_status = 'valid'
 		  AND owner_user_id IS NOT NULL
 		  AND quality_seal_reminder_sent_at IS NULL

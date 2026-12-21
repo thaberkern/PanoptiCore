@@ -37,14 +37,7 @@ func (m *MemoryStore) enrichComponentLocked(c domain.Component, now time.Time) d
 	if c.QualitySealStatus == "" {
 		c.QualitySealStatus = domain.QualitySealUnverified
 	}
-	effectiveInterval := m.qualitySealSettings.DefaultIntervalDays
-	if effectiveInterval <= 0 {
-		effectiveInterval = 180
-	}
-	if c.QualitySealIntervalDays != nil && *c.QualitySealIntervalDays > 0 {
-		effectiveInterval = *c.QualitySealIntervalDays
-	}
-	c.QualitySealEffectiveIntervalDays = effectiveInterval
+	c.QualitySealEffectiveIntervalDays = resolveEffectiveInterval(c, m.qualitySealSettings)
 
 	if c.QualitySealStatus == domain.QualitySealValid && c.QualitySealExpiresAt != nil {
 		if !c.QualitySealExpiresAt.After(now) {
@@ -94,10 +87,72 @@ func (m *MemoryStore) SearchUsers(_ context.Context, query string, limit, offset
 	return matched[offset:end], total, nil
 }
 
+func resolveEffectiveInterval(c domain.Component, settings domain.QualitySealSettings) int {
+	if c.QualitySealIntervalDays != nil && *c.QualitySealIntervalDays > 0 {
+		return *c.QualitySealIntervalDays
+	}
+	lvl := ExtractLevelNumber(c)
+	var fallbackTypeInterval int
+	for _, ti := range settings.TypeIntervals {
+		if ti.MetaTypeKey != c.Type || ti.IntervalDays <= 0 {
+			continue
+		}
+		if c.Type == "Capability" && lvl > 0 {
+			if ti.CapabilityLevelNumber != nil && *ti.CapabilityLevelNumber == lvl {
+				return ti.IntervalDays
+			}
+			if ti.CapabilityLevelNumber == nil {
+				fallbackTypeInterval = ti.IntervalDays
+			}
+		} else if ti.CapabilityLevelNumber == nil {
+			return ti.IntervalDays
+		}
+	}
+	if fallbackTypeInterval > 0 {
+		return fallbackTypeInterval
+	}
+	if settings.DefaultIntervalDays > 0 {
+		return settings.DefaultIntervalDays
+	}
+	return 180
+}
+
+func validateTypeIntervals(intervals []domain.QualitySealTypeInterval) ([]domain.QualitySealTypeInterval, error) {
+	if len(intervals) == 0 {
+		return []domain.QualitySealTypeInterval{}, nil
+	}
+	out := make([]domain.QualitySealTypeInterval, 0, len(intervals))
+	for _, ti := range intervals {
+		if !domain.IsQualitySealEligible(ti.MetaTypeKey) {
+			return nil, fmt.Errorf("%w: type interval meta_type_key %q is not quality-seal eligible", domain.ErrValidation, ti.MetaTypeKey)
+		}
+		if ti.IntervalDays <= 0 {
+			return nil, fmt.Errorf("%w: type interval_days must be greater than 0", domain.ErrValidation)
+		}
+		var lvlCopy *int
+		if ti.CapabilityLevelNumber != nil && *ti.CapabilityLevelNumber > 0 {
+			v := *ti.CapabilityLevelNumber
+			lvlCopy = &v
+		}
+		out = append(out, domain.QualitySealTypeInterval{
+			MetaTypeKey:           ti.MetaTypeKey,
+			CapabilityLevelNumber: lvlCopy,
+			IntervalDays:          ti.IntervalDays,
+		})
+	}
+	return out, nil
+}
+
 func (m *MemoryStore) GetQualitySealSettings(_ context.Context) (domain.QualitySealSettings, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return m.qualitySealSettings, nil
+	out := m.qualitySealSettings
+	if out.TypeIntervals == nil {
+		out.TypeIntervals = []domain.QualitySealTypeInterval{}
+	} else {
+		out.TypeIntervals = append([]domain.QualitySealTypeInterval(nil), out.TypeIntervals...)
+	}
+	return out, nil
 }
 
 func (m *MemoryStore) UpdateQualitySealSettings(_ context.Context, settings domain.QualitySealSettings) (domain.QualitySealSettings, error) {
@@ -110,6 +165,11 @@ func (m *MemoryStore) UpdateQualitySealSettings(_ context.Context, settings doma
 	if settings.ReminderLeadDays < 0 {
 		return domain.QualitySealSettings{}, fmt.Errorf("%w: reminder_lead_days must be >= 0", domain.ErrValidation)
 	}
+	validated, err := validateTypeIntervals(settings.TypeIntervals)
+	if err != nil {
+		return domain.QualitySealSettings{}, err
+	}
+	settings.TypeIntervals = validated
 	settings.UpdatedAt = time.Now().UTC()
 	m.qualitySealSettings = settings
 	return m.qualitySealSettings, nil
@@ -178,13 +238,7 @@ func (m *MemoryStore) ConfirmQualitySeal(_ context.Context, id domain.ComponentI
 	}
 
 	now := time.Now().UTC()
-	interval := m.qualitySealSettings.DefaultIntervalDays
-	if interval <= 0 {
-		interval = 180
-	}
-	if existing.QualitySealIntervalDays != nil && *existing.QualitySealIntervalDays > 0 {
-		interval = *existing.QualitySealIntervalDays
-	}
+	interval := resolveEffectiveInterval(existing, m.qualitySealSettings)
 	expiresAt := now.Add(time.Duration(interval) * 24 * time.Hour)
 	confirmer := actorID
 	existing.QualitySealStatus = domain.QualitySealValid
@@ -231,13 +285,7 @@ func (m *MemoryStore) SetQualitySealInterval(_ context.Context, id domain.Compon
 		existing.QualitySealIntervalDays = nil
 	}
 
-	effective := m.qualitySealSettings.DefaultIntervalDays
-	if effective <= 0 {
-		effective = 180
-	}
-	if existing.QualitySealIntervalDays != nil {
-		effective = *existing.QualitySealIntervalDays
-	}
+	effective := resolveEffectiveInterval(existing, m.qualitySealSettings)
 
 	if existing.QualitySealConfirmedAt != nil {
 		exp := existing.QualitySealConfirmedAt.Add(time.Duration(effective) * 24 * time.Hour)

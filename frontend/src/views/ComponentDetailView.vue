@@ -67,7 +67,18 @@ const ownerSearchResults = ref<UserSummaryDTO[]>([]);
 const editAttributes = ref<Record<string, unknown>>({});
 const changeReason = ref("");
 
-const QUALITY_SEAL_TYPES = new Set(["Application", "Product", "Capability", "Domain"]);
+const QUALITY_SEAL_TYPES = new Set([
+  "Capability",
+  "Product",
+  "Application",
+  "SoftwareComponent",
+  "MicroComponent",
+  "Domain",
+  "Team",
+  "DataObject",
+  "Service",
+  "BusinessFunction",
+]);
 const isQualitySealEligible = computed(() =>
   component.value ? QUALITY_SEAL_TYPES.has(component.value.type) : false,
 );

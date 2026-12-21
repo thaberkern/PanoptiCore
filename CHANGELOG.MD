@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-21
+
 ### Added
+- **Quality Seal Asset-Type & Capability-Level Intervals (`spec/0018-quality-seal-and-asset-ownership.md`):**
+  - **Migration `0014_quality_seal_type_intervals`:** Added `quality_seal_type_intervals` table supporting 3-tier interval resolution (`Asset Override` → `Asset Type / Capability Level 1..x` → `Global Default`) across all 10 asset types (`Capability`, `Product`, `Application`, `SoftwareComponent`, `MicroComponent`, `Domain`, `Team`, `DataObject`, `Service`, `BusinessFunction`).
+  - **Admin UI (`AdminQualitySealManager.vue`):** Added per-Asset-Type & per-Capability-Level interval configuration table alongside individual asset overrides.
 - **Operator & User Documentation (`spec/0020-operator-and-user-documentation.md`):**
   - **VitePress Portal (`docs/`) in Harbor Mint Design:** Custom VitePress theme (`docs/.vitepress/theme/harbor-mint.css`) with self-hosted `Geist` / `Geist Mono` fonts, Light/Dark Harbor Mint tokens, local full-text search, and Mermaid diagram support.
   - **User, Admin & Integration Guides:** Comprehensive English documentation for Inventory & Advanced Filters, Capability Maps, ARM Diagrams, ADRs & SBOM, Quality Seal & Ownership, Admin Configuration, Public REST API (`OpenAPI 3.1`), and Native MCP Server.

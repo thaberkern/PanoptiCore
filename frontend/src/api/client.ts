@@ -154,9 +154,16 @@ export interface OwnerUserSummaryDTO {
   email: string;
 }
 
+export interface QualitySealTypeIntervalDTO {
+  meta_type_key: string;
+  capability_level_number?: number | null;
+  interval_days: number;
+}
+
 export interface QualitySealSettingsDTO {
   default_interval_days: number;
   reminder_lead_days: number;
+  type_intervals: QualitySealTypeIntervalDTO[];
   updated_by?: string;
   updated_at: string;
 }
@@ -1134,7 +1141,11 @@ export const apiClient = {
 
   updateQualitySealSettings(
     token: string,
-    payload: { default_interval_days: number; reminder_lead_days: number },
+    payload: {
+      default_interval_days: number;
+      reminder_lead_days: number;
+      type_intervals?: QualitySealTypeIntervalDTO[];
+    },
   ) {
     return request<QualitySealSettingsDTO>("/api/v1/admin/quality-seal/settings", {
       method: "PUT",

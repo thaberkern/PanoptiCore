@@ -15,8 +15,8 @@ Ensure continuous data accuracy and accountability for architecture assets by in
 The Quality Seal represents a periodic confirmation by the assigned Asset Owner that all Fact Sheet data is accurate and up to date. Confirmation intervals are configurable individually per asset in the Admin area (falling back to a global default interval). If the owner does not confirm within the configured interval, the seal **breaks** (`broken`). PanoptiCore automatically notifies owners via email **14 days (2 weeks) prior to seal expiration** and prompts them to review and confirm their asset data.
 
 ### 1.1 Eligible Asset Types (Scope)
-- **In Scope (Quality Seal & Owner):** `Application`, `Product`, `Capability`, `Domain` (i.e., `Application` and all layers above it).
-- **Out of Scope for Quality Seal:** `MicroComponent`, `DataObject`, `Team` (these do not carry a Quality Seal lifecycle, though `owner_user_id` may optionally be stored on `Component` without enforcing seal states below `Application`).
+- **In Scope (Quality Seal & Owner):** `Capability` (Level 1–x), `Product`, `Application`, `SoftwareComponent` (*Component*), `MicroComponent` (*Micro Component*), `Domain`, `Team`, `DataObject`, `Service`, and `BusinessFunction`.
+- **Out of Scope for Quality Seal:** `Diagram` (visual layout entities).
 
 ---
 
@@ -48,8 +48,10 @@ Each eligible asset (`Application`, `Product`, `Capability`, `Domain`) has a Qua
   - Every Quality Seal confirmation, expiration (`broken`), or Admin interval change records an immutable snapshot in `component_versions` with a descriptive `change_reason`.
 
 ### 2.3 Individual & Global Interval Configuration (Admin)
-- **Global Default Settings:** Administrators configure the global `default_interval_days` (default: `180` days) and `reminder_lead_days` (default: `14` days).
-- **Per-Asset Interval Override:** In the Admin area, administrators can set an individual `quality_seal_interval_days` (`INTEGER > 0`) for any asset from `Application` upwards, or reset it to `NULL` to inherit the global default.
+- **Three-Tier Interval Resolution:**
+  1. **Per-Asset Instance Override (`quality_seal_interval_days` on `components`):** Individual interval for a specific Fact Sheet (`NULL` = inherit).
+  2. **Per-Asset-Type / Capability-Level Interval (`quality_seal_type_intervals`):** Individual interval configured in `/admin` for `Capability` (per Level `1..x`), `Product`, `Application`, `SoftwareComponent`, and `MicroComponent`.
+  3. **Global Default (`quality_seal_settings.default_interval_days`):** Fallback default (default: `180` days) and `reminder_lead_days` (default: `14` days).
 - Changing an asset's interval immediately recalculates `quality_seal_expires_at` based on `quality_seal_confirmed_at` (if previously confirmed):
   - If the new `expires_at` is in the past and the seal was `valid`, the seal transitions to `broken`.
   - If the new `expires_at` is in the future and the seal was `broken` (because the interval was extended), it may transition back to `valid` (or remain `broken` until confirmed — default: recalculate `expires_at` and transition to `broken` if `expires_at <= now()`).
