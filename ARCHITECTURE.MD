@@ -59,6 +59,7 @@ PanotpiCore is an Enterprise Architecture Management (EAM) platform inspired by 
 | [SPEC-0014](./spec/0014-admin-csv-import-wizard.md) | 4-phase Admin CSV Import Wizard (Upload, Column Mapping, Value Mapping, Dry-Run & Import) with Capability Map Wide & Parent-Ref hierarchy support and reusable templates |
 | [SPEC-0015](./spec/0015-quality-security-and-testing-hardening.md) | Quality, Security & Test Coverage Hardening: production secret guards, `MaxBytesReader`, login rate limiting, security headers, modularization, and >75% test coverage |
 | [SPEC-0016](./spec/0016-admin-ui-ergonomics-and-level-reordering.md) | Admin UI Ergonomics: atomic drag-and-drop & up/down Capability Level reordering and consistent `OnyxIconButton` row actions across all Admin masks |
+| [SPEC-0017](./spec/0017-architecture-decision-records.md) | Architecture Decision Records (ADRs): immutable core fields (`context`, `decision`, metadata), admin-configurable ADR types, asset rollup, REST/MCP tools, and unified OpenCode/Claude Code skill |
 
 ## Integration & Developer Guides
 

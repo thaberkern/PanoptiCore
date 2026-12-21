@@ -29,6 +29,7 @@ import {
   type MetaType,
 } from "@/api/client";
 import AdminCsvImportWizard from "@/components/AdminCsvImportWizard.vue";
+import AdminAdrTypesManager from "@/components/AdminAdrTypesManager.vue";
 import AdminKpisManager from "@/components/AdminKpisManager.vue";
 import InventoryColumnsEditor from "@/components/InventoryColumnsEditor.vue";
 import { useAuthStore } from "@/stores/auth";
@@ -825,6 +826,12 @@ onMounted(loadAll);
         <OnyxTab value="kpis" label="KPIs & Targets">
           <div class="admin__section">
             <AdminKpisManager />
+          </div>
+        </OnyxTab>
+
+        <OnyxTab value="adr-types" label="ADR Types">
+          <div class="admin__section">
+            <AdminAdrTypesManager />
           </div>
         </OnyxTab>
 

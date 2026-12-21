@@ -36,6 +36,9 @@ func SeedDefaults(ctx context.Context, repo Repository, adminEmail, adminPasswor
 	if err := seedDefaultKPIs(ctx, repo); err != nil {
 		return fmt.Errorf("seeding default kpis: %w", err)
 	}
+	if err := seedDefaultADRTypes(ctx, repo); err != nil {
+		return fmt.Errorf("seeding default adr types: %w", err)
+	}
 
 	page, err := repo.ListComponents(ctx, domain.ComponentFilter{Limit: 1})
 	if err != nil || page.Total > 0 {
@@ -366,6 +369,22 @@ func seedDefaultKPIs(ctx context.Context, repo Repository) error {
 	}
 	for _, def := range DefaultKPIDefinitions() {
 		if _, err := repo.CreateKPI(ctx, def); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func seedDefaultADRTypes(ctx context.Context, repo Repository) error {
+	existing, err := repo.ListADRTypes(ctx)
+	if err != nil {
+		return err
+	}
+	if len(existing) > 0 {
+		return nil
+	}
+	for _, t := range DefaultADRTypes() {
+		if _, err := repo.CreateADRType(ctx, t); err != nil {
 			return err
 		}
 	}

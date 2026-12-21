@@ -31,6 +31,8 @@ tags:
     description: Saved inventory and capability filter presets
   - name: KPIs
     description: Data-driven EAM KPIs, scoped target values, live evaluation, and trend snapshots
+  - name: ADRs
+    description: Architecture Decision Records and admin-configurable ADR types (SPEC-0017)
   - name: Admin
     description: Administrative configuration for capability levels, attributes, element types, and attribute sets
 
@@ -954,6 +956,109 @@ paths:
           description: Landscape heatmap tiles and breadcrumbs for bidirectional drilldown/rollup
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /admin/adr-types:
+    get:
+      tags: [ADRs, Admin]
+      summary: List configurable ADR types
+      responses:
+        "200":
+          description: Paginated list of ADR types
+    post:
+      tags: [ADRs, Admin]
+      summary: Create an ADR type (Admin)
+      responses:
+        "201":
+          description: ADR type created
+
+  /admin/adr-types/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    put:
+      tags: [ADRs, Admin]
+      summary: Update an ADR type (Admin)
+      responses:
+        "200":
+          description: ADR type updated
+    delete:
+      tags: [ADRs, Admin]
+      summary: Delete an ADR type (Admin, 409 if in use)
+      responses:
+        "204":
+          description: ADR type deleted
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /adrs:
+    get:
+      tags: [ADRs]
+      summary: List Architecture Decision Records (supports asset filter & hierarchy rollup)
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: component_id
+          in: query
+          schema: { type: string }
+        - name: include_descendants
+          in: query
+          schema: { type: boolean, default: false }
+        - name: adr_type_id
+          in: query
+          schema: { type: string }
+        - name: adr_type_key
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string, enum: [Draft, Proposed, Accepted, Deprecated, Rejected] }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated list of ADRs
+    post:
+      tags: [ADRs]
+      summary: Create an Architecture Decision Record
+      responses:
+        "201":
+          description: ADR created
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /adrs/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      tags: [ADRs]
+      summary: Get ADR by UUID or human code (e.g. ADR-0001)
+      responses:
+        "200":
+          description: ADR detail
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [ADRs]
+      summary: Replace an ADR
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: ADR updated
+    patch:
+      tags: [ADRs]
+      summary: Partially update an ADR
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: ADR patched
+    delete:
+      tags: [ADRs]
+      summary: Delete an ADR (Architect/Admin)
+      responses:
+        "204":
+          description: ADR deleted
 
   /admin/capability-levels:
     get:

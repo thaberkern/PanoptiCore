@@ -31,6 +31,7 @@ import {
 } from "@/api/client";
 import ComponentBomManager from "@/components/ComponentBomManager.vue";
 import DynamicAttributesForm from "@/components/DynamicAttributesForm.vue";
+import AssetAdrsPanel from "@/components/AssetAdrsPanel.vue";
 import EntityRelationsManager from "@/components/EntityRelationsManager.vue";
 import { useAuthStore } from "@/stores/auth";
 
@@ -257,6 +258,10 @@ onMounted(loadAll);
             :element-types="elementTypes"
             @changed="loadAll"
           />
+        </OnyxTab>
+
+        <OnyxTab value="adrs" label="ADRs">
+          <AssetAdrsPanel :component-id="component.id" :component-type="component.type" />
         </OnyxTab>
 
         <OnyxTab value="versions" :label="t('detail.tabVersions', { count: versions.length })">

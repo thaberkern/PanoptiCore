@@ -154,6 +154,21 @@ onBeforeUnmount(() => {
             <span class="mokka-nav-icon" v-html="iconCapabilityMapDuotone" />
             <span>{{ t("nav.capabilities") }}</span>
           </RouterLink>
+
+          <RouterLink
+            to="/adrs"
+            class="mokka-nav-item"
+            :class="{ active: route.path.startsWith('/adrs') }"
+            @click="mobileMenuOpen = false"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linejoin="round" />
+              <polyline points="14 2 14 8 20 8" stroke-linejoin="round" />
+              <line x1="8" y1="13" x2="16" y2="13" stroke-linecap="round" />
+              <line x1="8" y1="17" x2="13" y2="17" stroke-linecap="round" />
+            </svg>
+            <span>ADRs</span>
+          </RouterLink>
         </nav>
 
         <template v-if="authStore.hasRole('Admin')">

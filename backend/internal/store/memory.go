@@ -37,6 +37,9 @@ type MemoryStore struct {
 	kpis              map[string]domain.KPIDefinition
 	kpiTargets        map[string][]domain.KPITarget
 	kpiSnapshots      map[string][]domain.KPISnapshot
+	adrTypes          map[string]domain.ADRType
+	adrs              map[string]domain.ArchitectureDecision
+	nextADRNumber     int
 	globalColumns     domain.InventoryColumnConfig
 	userColumns       map[domain.UserID]domain.InventoryColumnConfig
 	bomEntries        map[domain.ComponentID][]domain.BOMEntry
@@ -92,6 +95,9 @@ func NewMemoryStore() *MemoryStore {
 		kpis:              make(map[string]domain.KPIDefinition),
 		kpiTargets:        make(map[string][]domain.KPITarget),
 		kpiSnapshots:      make(map[string][]domain.KPISnapshot),
+		adrTypes:          make(map[string]domain.ADRType),
+		adrs:              make(map[string]domain.ArchitectureDecision),
+		nextADRNumber:     1,
 		globalColumns:     DefaultInventoryColumnConfig(),
 		userColumns:       make(map[domain.UserID]domain.InventoryColumnConfig),
 		bomEntries:        make(map[domain.ComponentID][]domain.BOMEntry),

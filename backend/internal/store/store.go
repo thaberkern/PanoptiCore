@@ -107,6 +107,20 @@ type Repository interface {
 	DeleteKPITarget(ctx context.Context, kpiID, targetID string) error
 	RecordKPISnapshot(ctx context.Context, snap domain.KPISnapshot) (domain.KPISnapshot, error)
 	ListKPISnapshots(ctx context.Context, kpiID string, scopeType domain.KPIScopeType, scopeID *domain.ComponentID) ([]domain.KPISnapshot, error)
+
+	// Architecture Decision Records & Configurable ADR Types (SPEC-0017)
+	ListADRTypes(ctx context.Context) ([]domain.ADRType, error)
+	GetADRType(ctx context.Context, id string) (domain.ADRType, error)
+	GetADRTypeByKey(ctx context.Context, key string) (domain.ADRType, error)
+	CreateADRType(ctx context.Context, t domain.ADRType) (domain.ADRType, error)
+	UpdateADRType(ctx context.Context, t domain.ADRType) (domain.ADRType, error)
+	DeleteADRType(ctx context.Context, id string) error
+
+	ListADRs(ctx context.Context, filter domain.ADRFilter) ([]domain.ArchitectureDecision, error)
+	GetADR(ctx context.Context, idOrCode string) (domain.ArchitectureDecision, error)
+	CreateADR(ctx context.Context, adr domain.ArchitectureDecision, actor string) (domain.ArchitectureDecision, error)
+	UpdateADR(ctx context.Context, adr domain.ArchitectureDecision, expectedVersion int64, actor string) (domain.ArchitectureDecision, error)
+	DeleteADR(ctx context.Context, id string) error
 }
 
 // DefaultCapabilityLevels returns the default global Level 1..3 hierarchy.

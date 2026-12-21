@@ -424,6 +424,74 @@ export interface KPILandscapeResponseDTO {
   total: number;
 }
 
+export type ADRStatus = "Draft" | "Proposed" | "Accepted" | "Deprecated" | "Rejected";
+
+export interface ADRSectionDefDTO {
+  key: string;
+  label: string;
+  description?: string;
+  placeholder?: string;
+  is_required: boolean;
+  sort_order: number;
+}
+
+export interface ADRFieldDefDTO {
+  key: string;
+  label: string;
+  field_type: AttributeFieldType;
+  options?: AttributeOptionDTO[];
+  is_required: boolean;
+  sort_order: number;
+}
+
+export interface ADRTypeDTO {
+  id: string;
+  key: string;
+  name: string;
+  description: string;
+  color_token: string;
+  allowed_meta_types: string[];
+  extra_sections: ADRSectionDefDTO[];
+  custom_fields: ADRFieldDefDTO[];
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ADRAssetRefDTO {
+  id: string;
+  name: string;
+  type: string;
+}
+
+export interface ArchitectureDecisionDTO {
+  id: string;
+  adr_number: number;
+  code: string;
+  adr_type_id: string;
+  adr_type_key?: string;
+  adr_type_name?: string;
+  adr_type_color?: string;
+  component_id: string;
+  component_name?: string;
+  component_type?: string;
+  related_component_ids: string[];
+  related_assets?: ADRAssetRefDTO[];
+  title: string;
+  status: ADRStatus;
+  decision_date?: string | null;
+  deciders: string;
+  context: string;
+  decision: string;
+  extra_sections_data: Record<string, string>;
+  custom_fields_data: Record<string, unknown>;
+  tags: string[];
+  created_by: string;
+  updated_by: string;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface InventoryColumnDefDTO {
   key: string;
   visible: boolean;
@@ -1240,5 +1308,83 @@ export const apiClient = {
       `/api/v1/kpis/${encodeURIComponent(kpiId)}/landscape${qs ? `?${qs}` : ""}`,
       { token },
     );
+  },
+
+  listADRTypes(token: string) {
+    return request<{ items: ADRTypeDTO[]; total: number }>("/api/v1/admin/adr-types?limit=200", { token });
+  },
+
+  createADRType(token: string, payload: Omit<ADRTypeDTO, "id">) {
+    return request<ADRTypeDTO>("/api/v1/admin/adr-types", {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateADRType(token: string, id: string, payload: Omit<ADRTypeDTO, "id">) {
+    return request<ADRTypeDTO>(`/api/v1/admin/adr-types/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      token,
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteADRType(token: string, id: string) {
+    return request<void>(`/api/v1/admin/adr-types/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      token,
+    });
+  },
+
+  listADRs(
+    token: string,
+    params?: {
+      q?: string;
+      component_id?: string;
+      include_descendants?: boolean;
+      adr_type_id?: string;
+      adr_type_key?: string;
+      status?: ADRStatus | "";
+      limit?: number;
+      offset?: number;
+    },
+  ) {
+    const sp = new URLSearchParams({ limit: String(params?.limit ?? 100), offset: String(params?.offset ?? 0) });
+    if (params?.q) sp.set("q", params.q);
+    if (params?.component_id) sp.set("component_id", params.component_id);
+    if (params?.include_descendants) sp.set("include_descendants", "true");
+    if (params?.adr_type_id) sp.set("adr_type_id", params.adr_type_id);
+    if (params?.adr_type_key) sp.set("adr_type_key", params.adr_type_key);
+    if (params?.status) sp.set("status", params.status);
+    return request<{ items: ArchitectureDecisionDTO[]; total: number }>(`/api/v1/adrs?${sp.toString()}`, { token });
+  },
+
+  getADR(token: string, idOrCode: string) {
+    return request<ArchitectureDecisionDTO>(`/api/v1/adrs/${encodeURIComponent(idOrCode)}`, { token });
+  },
+
+  createADR(token: string, payload: Partial<ArchitectureDecisionDTO>) {
+    return request<ArchitectureDecisionDTO>("/api/v1/adrs", {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateADR(token: string, id: string, payload: Partial<ArchitectureDecisionDTO>, version?: number) {
+    return request<ArchitectureDecisionDTO>(`/api/v1/adrs/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      token,
+      headers: version ? { "If-Match": String(version) } : undefined,
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteADR(token: string, id: string) {
+    return request<void>(`/api/v1/adrs/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      token,
+    });
   },
 };

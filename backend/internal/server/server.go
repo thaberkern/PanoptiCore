@@ -180,6 +180,19 @@ func NewHandlerWithMiddleware(
 	mux.Handle("GET /api/v1/kpis/{id}/snapshots", protect(readRoles, h.handleListKPISnapshots))
 	mux.Handle("GET /api/v1/kpis/{id}/landscape", protect(readRoles, h.handleKPILandscape))
 
+	// Architecture Decision Records & Configurable ADR Types (SPEC-0017)
+	mux.Handle("GET /api/v1/admin/adr-types", protect(readRoles, h.handleListADRTypes))
+	mux.Handle("POST /api/v1/admin/adr-types", protect(adminRoles, h.handleCreateADRType))
+	mux.Handle("PUT /api/v1/admin/adr-types/{id}", protect(adminRoles, h.handleUpdateADRType))
+	mux.Handle("DELETE /api/v1/admin/adr-types/{id}", protect(adminRoles, h.handleDeleteADRType))
+
+	mux.Handle("GET /api/v1/adrs", protect(readRoles, h.handleListADRs))
+	mux.Handle("POST /api/v1/adrs", protect(writeRoles, h.handleCreateADR))
+	mux.Handle("GET /api/v1/adrs/{id}", protect(readRoles, h.handleGetADR))
+	mux.Handle("PUT /api/v1/adrs/{id}", protect(writeRoles, h.handleUpdateADR))
+	mux.Handle("PATCH /api/v1/adrs/{id}", protect(writeRoles, h.handlePatchADR))
+	mux.Handle("DELETE /api/v1/adrs/{id}", protect(archRoles, h.handleDeleteADR))
+
 	// Admin: Capability Levels & Custom Attributes
 	mux.Handle("GET /api/v1/admin/capability-levels", protect(readRoles, h.handleListCapabilityLevels))
 	mux.Handle("PUT /api/v1/admin/capability-levels/reorder", protect(adminRoles, h.handleReorderCapabilityLevels))

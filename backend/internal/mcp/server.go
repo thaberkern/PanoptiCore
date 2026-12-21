@@ -128,6 +128,12 @@ func (s *Server) dispatch(ctx context.Context, method string, params json.RawMes
 					"description": "Full hierarchical Capability tree with rolled-up Applications and Cloud vs. OnPrem heatmap breakdown.",
 					"mimeType":    "application/json",
 				},
+				{
+					"uri":         "eam://adr-types",
+					"name":        "Architecture Decision Record Types",
+					"description": "Admin-configured ADR types with extra Markdown sections, custom fields, and allowed asset types.",
+					"mimeType":    "application/json",
+				},
 			},
 		}, nil
 
@@ -138,6 +144,12 @@ func (s *Server) dispatch(ctx context.Context, method string, params json.RawMes
 					"uriTemplate": "eam://components/{id}",
 					"name":        "Fact Sheet Component",
 					"description": "Component Fact Sheet details, custom attributes, version, relations, and owner subscriptions.",
+					"mimeType":    "application/json",
+				},
+				{
+					"uriTemplate": "eam://adrs/{id}",
+					"name":        "Architecture Decision Record",
+					"description": "Full ADR by UUID or code (e.g. ADR-0001) including core context/decision, extra sections, custom fields, and linked assets.",
 					"mimeType":    "application/json",
 				},
 				{
@@ -187,6 +199,11 @@ func (s *Server) handleReadResource(ctx context.Context, raw json.RawMessage) (a
 		payload, err = s.repo.GetMetaModel(ctx)
 	case p.URI == "eam://capabilities/map":
 		payload, err = arm.GetCapabilityAnalytics(ctx, s.repo, "", 0, "hosting_model", "", nil)
+	case p.URI == "eam://adr-types":
+		payload, err = s.repo.ListADRTypes(ctx)
+	case strings.HasPrefix(p.URI, "eam://adrs/"):
+		id := strings.TrimPrefix(p.URI, "eam://adrs/")
+		payload, err = s.repo.GetADR(ctx, id)
 	case strings.HasPrefix(p.URI, "eam://components/"):
 		id := domain.ComponentID(strings.TrimPrefix(p.URI, "eam://components/"))
 		comp, cErr := s.repo.GetComponent(ctx, id)
@@ -432,6 +449,95 @@ func (s *Server) handleCallTool(ctx context.Context, raw json.RawMessage) (any, 
 		_ = json.Unmarshal(p.Arguments, &args)
 		result, err = s.repo.ListComponentVersions(ctx, domain.ComponentID(args.ComponentID))
 
+	case "list_adr_types":
+		result, err = s.repo.ListADRTypes(ctx)
+
+	case "list_adrs":
+		var args struct {
+			ComponentID        string `json:"component_id"`
+			IncludeDescendants bool   `json:"include_descendants"`
+			Status             string `json:"status"`
+			ADRTypeKey         string `json:"adr_type_key"`
+			Query              string `json:"query"`
+			Limit              int    `json:"limit"`
+		}
+		_ = json.Unmarshal(p.Arguments, &args)
+		items, lErr := s.repo.ListADRs(ctx, domain.ADRFilter{
+			Query:              args.Query,
+			ComponentID:        domain.ComponentID(args.ComponentID),
+			IncludeDescendants: args.IncludeDescendants,
+			ADRTypeKey:         args.ADRTypeKey,
+			Status:             domain.ADRStatus(args.Status),
+			Limit:              args.Limit,
+		})
+		if lErr != nil {
+			err = lErr
+		} else {
+			if args.Limit > 0 && len(items) > args.Limit {
+				items = items[:args.Limit]
+			}
+			result = map[string]any{"items": items, "total": len(items)}
+		}
+
+	case "get_adr":
+		var args struct {
+			IDOrCode string `json:"id_or_code"`
+		}
+		_ = json.Unmarshal(p.Arguments, &args)
+		result, err = s.repo.GetADR(ctx, args.IDOrCode)
+
+	case "upsert_adr":
+		if !principal.HasAnyRole(domain.RoleContributor, domain.RoleArchitect, domain.RoleAdmin) {
+			return toolError("forbidden: Contributor, Architect, or Admin role required to write ADRs"), nil
+		}
+		var args struct {
+			ID                  string            `json:"id"`
+			ADRTypeID           string            `json:"adr_type_id"`
+			ADRTypeKey          string            `json:"adr_type_key"`
+			ComponentID         string            `json:"component_id"`
+			RelatedComponentIDs []string          `json:"related_component_ids"`
+			Title               string            `json:"title"`
+			Status              string            `json:"status"`
+			DecisionDate        *string           `json:"decision_date"`
+			Deciders            string            `json:"deciders"`
+			Context             string            `json:"context"`
+			Decision            string            `json:"decision"`
+			ExtraSectionsData   map[string]string `json:"extra_sections_data"`
+			CustomFieldsData    map[string]any    `json:"custom_fields_data"`
+			Tags                []string          `json:"tags"`
+			ExpectedVersion     int64             `json:"expected_version"`
+		}
+		_ = json.Unmarshal(p.Arguments, &args)
+		relIDs := make([]domain.ComponentID, len(args.RelatedComponentIDs))
+		for i, r := range args.RelatedComponentIDs {
+			relIDs[i] = domain.ComponentID(r)
+		}
+		deciders := args.Deciders
+		if strings.TrimSpace(deciders) == "" {
+			deciders = principal.DisplayName
+		}
+		adr := domain.ArchitectureDecision{
+			ID:                  args.ID,
+			ADRTypeID:           args.ADRTypeID,
+			ADRTypeKey:          args.ADRTypeKey,
+			ComponentID:         domain.ComponentID(args.ComponentID),
+			RelatedComponentIDs: relIDs,
+			Title:               args.Title,
+			Status:              domain.ADRStatus(args.Status),
+			DecisionDate:        args.DecisionDate,
+			Deciders:            deciders,
+			Context:             args.Context,
+			Decision:            args.Decision,
+			ExtraSectionsData:   args.ExtraSectionsData,
+			CustomFieldsData:    args.CustomFieldsData,
+			Tags:                args.Tags,
+		}
+		if args.ID == "" {
+			result, err = s.repo.CreateADR(ctx, adr, principal.Email)
+		} else {
+			result, err = s.repo.UpdateADR(ctx, adr, args.ExpectedVersion, principal.Email)
+		}
+
 	case "upsert_component":
 		if !principal.HasAnyRole(domain.RoleContributor, domain.RoleArchitect, domain.RoleAdmin) {
 			return toolError("insufficient permissions: requires Contributor, Architect, or Admin role"), nil
@@ -670,6 +776,65 @@ func (s *Server) toolDefinitions() []map[string]any {
 				"required": []string{"component_id"},
 				"properties": map[string]any{
 					"component_id": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			"name":        "list_adr_types",
+			"description": "List all admin-configured Architecture Decision Record (ADR) types including their required extra Markdown sections, custom fields, and allowed asset types.",
+			"inputSchema": map[string]any{
+				"type":       "object",
+				"properties": map[string]any{},
+			},
+		},
+		{
+			"name":        "list_adrs",
+			"description": "Search and list Architecture Decision Records (ADRs), optionally scoped to a Fact Sheet asset and its hierarchy descendants (e.g. Domain or Product rollup).",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"component_id":        map[string]any{"type": "string", "description": "Filter by primary or related asset UUID"},
+					"include_descendants": map[string]any{"type": "boolean", "default": false, "description": "Include ADRs of descendant assets in the hierarchy"},
+					"status":              map[string]any{"type": "string", "enum": []string{"Draft", "Proposed", "Accepted", "Deprecated", "Rejected"}},
+					"adr_type_key":        map[string]any{"type": "string", "description": "Filter by ADR type key (e.g. nygard_adr, madr, architecture_waiver)"},
+					"query":               map[string]any{"type": "string", "description": "Full-text search across title, context, decision, and extra sections"},
+					"limit":               map[string]any{"type": "integer", "minimum": 1, "maximum": 200},
+				},
+			},
+		},
+		{
+			"name":        "get_adr",
+			"description": "Retrieve a single Architecture Decision Record by UUID or human code (e.g. ADR-0001).",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"id_or_code"},
+				"properties": map[string]any{
+					"id_or_code": map[string]any{"type": "string", "description": "ADR UUID or code like ADR-0001"},
+				},
+			},
+		},
+		{
+			"name":        "upsert_adr",
+			"description": "Create (omit id) or update (provide id + expected_version) an Architecture Decision Record attached to an asset. Always call list_adr_types first to discover required extra_sections_data and custom_fields_data.",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"component_id", "title", "context", "decision"},
+				"properties": map[string]any{
+					"id":                    map[string]any{"type": "string", "description": "Existing ADR UUID when updating"},
+					"adr_type_key":          map[string]any{"type": "string", "description": "ADR type machine key (e.g. nygard_adr, madr, architecture_waiver)"},
+					"adr_type_id":           map[string]any{"type": "string", "description": "Optional ADR type UUID (alternative to adr_type_key)"},
+					"component_id":          map[string]any{"type": "string", "description": "Mandatory primary asset UUID (Application, Product, Capability, Domain, etc.)"},
+					"related_component_ids": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+					"title":                 map[string]any{"type": "string"},
+					"status":                map[string]any{"type": "string", "enum": []string{"Draft", "Proposed", "Accepted", "Deprecated", "Rejected"}, "default": "Proposed"},
+					"decision_date":         map[string]any{"type": "string", "description": "Optional YYYY-MM-DD"},
+					"deciders":              map[string]any{"type": "string"},
+					"context":               map[string]any{"type": "string", "description": "Mandatory core Markdown: Context & Problem Statement"},
+					"decision":              map[string]any{"type": "string", "description": "Mandatory core Markdown: Decision / Outcome"},
+					"extra_sections_data":   map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}},
+					"custom_fields_data":    map[string]any{"type": "object"},
+					"tags":                  map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+					"expected_version":      map[string]any{"type": "integer"},
 				},
 			},
 		},

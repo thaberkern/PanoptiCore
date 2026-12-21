@@ -83,6 +83,19 @@
 - [x] Systemlandschaft-KPI-Heatmap mit Hierarchie-Drilldown & -Rollup (Capability L1..Lx / Domain -> Product -> Application -> ...) @status("Erledigt") #backend #frontend #api #kpi !high <!-- id: t-kpi-07 -->
   Erweiterung von spec/0010-data-driven-eam-kpis.md, GET /api/v1/kpis/{id}/landscape (inkl. OpenAPI 3.1) und KpiScorecard.vue: Einfärbung der Systemlandschaft anhand gewählter KPI & Zielerreichung, tiefer tauchen (Drilldown) und höher steigen (Breadcrumbs / Level höher) entlang Capability L1..Lx / Domain -> Product -> Application -> SoftwareComponent -> MicroComponent inkl. Status-Pill-Schnellfilter.
 
+## Architecture Decision Records (SPEC-0017)
+
+- [x] Migration 0012_adrs, ADR-Domänenmodell, Validierung, Hierarchie-Rollup & Seed-ADR-Typen @status("Erledigt") #backend #adr #metamodel !high <!-- id: t-adr-01 -->
+  Tabellen adr_types & architecture_decisions (Migration 0012), feste Kernfelder (title, status, component_id, related_component_ids, decision_date, deciders, context, decision) + konfigurierbare extra_sections & custom_fields, Validierung & 3 Standard-ADR-Typen in PostgresStore & MemoryStore gemäß spec/0017-architecture-decision-records.md.
+- [x] Generische ADR REST API (/api/v1/adrs & /api/v1/admin/adr-types), OpenAPI 3.1 & MCP-Tools @status("Erledigt") #backend #api #mcp #adr !high <!-- id: t-adr-02 -->
+  Contract-first CRUD + PATCH + ?include_descendants=true Rollup in openapi.v1.yml sowie MCP-Resources (eam://adr-types, eam://adrs/{id}) und MCP-Tools (list_adr_types, list_adrs, get_adr, upsert_adr).
+- [x] Admin-UI für ADR-Typen & ADR-Sektion im Asset-Fact-Sheet (ComponentDetailView) @status("Erledigt") #frontend #admin #adr !high <!-- id: t-adr-03 -->
+  AdminAdrTypesManager.vue (Tab ADR Types in AdminView.vue) sowie AssetAdrsPanel.vue in ComponentDetailView.vue inkl. Rollup-Toggle, Detail-Ansicht und dynamischem Sektions-/Feld-Editor.
+- [x] Globales ADR-Verzeichnis (/adrs) & Sidebar-Navigation @status("Erledigt") #frontend #ui #adr !medium <!-- id: t-adr-04 -->
+  AdrListView.vue mit Volltextsuche, Status-Filter-Pills, Typ-/Asset-Filter und neuem Sidebar-Menüpunkt in App.vue.
+- [x] Einheitlicher AI-Agent Skill (OpenCode & Claude Code) für PanoptiCore ADRs @status("Erledigt") #mcp #docs #adr !medium <!-- id: t-adr-05 -->
+  SKILL.md unter .claude/skills/panopticore-adr/SKILL.md und .opencode/skills/panopticore-adr/SKILL.md für schema-konforme ADR-Erstellung via MCP.
+
 ## Abgeschlossene Meilensteine
 
 - [x] Phase 1: Foundation, Governance, ADRs & Scaffolding (v0.1.0) @status("Erledigt") #phase1 !high <!-- id: t-p1-01 -->

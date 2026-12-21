@@ -79,7 +79,7 @@ func TestMCPResourcesToolsAndRBAC(t *testing.T) {
 	// 3. tools/list returns all 11 tools (including evaluate_kpis & get_kpi_trend)
 	toolsResp := callMCP(t, srv, adminPrincipal, "tools/list", map[string]any{})
 	tools := toolsResp["result"].(map[string]any)["tools"].([]any)
-	assert.Len(t, tools, 12)
+	assert.Len(t, tools, 16)
 
 	// 3b. tools/call evaluate_kpis
 	kpiResp := callMCP(t, srv, adminPrincipal, "tools/call", map[string]any{

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Architecture Decision Records (`spec/0017-architecture-decision-records.md`):**
+  - **Migration `0012_adrs` & Store (`adr_types`, `architecture_decisions`):** Immutable core ADR contract (`adr_number` / `ADR-0001`, `title`, `status`, `component_id`, `related_component_ids`, `decision_date`, `deciders`, `context`, `decision`, `tags`) + admin-configurable `extra_sections` & `custom_fields`, hierarchy rollup (`?include_descendants=true`), and 3 seeded ADR types (`nygard_adr`, `madr`, `architecture_waiver`) in `PostgresStore` & `MemoryStore`.
+  - **REST API, OpenAPI 3.1 & Native MCP (`/api/v1/adrs`, `/api/v1/admin/adr-types`, `/mcp`):** Full contract-first CRUD + `PATCH` (`ETag`/`If-Match`), MCP resources (`eam://adr-types`, `eam://adrs/{id}`), and 4 MCP tools (`list_adr_types`, `list_adrs`, `get_adr`, `upsert_adr`; 16 MCP tools total).
+  - **Unified AI-Agent Skill:** Added `.claude/skills/panopticore-adr/SKILL.md` & `.opencode/skills/panopticore-adr/SKILL.md` for Claude Code and OpenCode.
+  - **Frontend UI:** Added `AdminAdrTypesManager.vue` (`/admin` → *ADR Types*), `AssetAdrsPanel.vue` (`ComponentDetailView.vue` → *ADRs* tab with hierarchy rollup), and global `/adrs` directory (`AdrListView.vue` + Sidebar link).
+
 ### Changed
 - **SPEC-0014 Phase 3 Value Mapping Upgrade:** `POST /api/v1/admin/imports/csv/{sessionId}/distinct-values` now returns per-value occurrence counts (`{ value, count }`) including empty cells (`""`). `AdminCsvImportWizard.vue` Phase 3 displays per-field progress badges, 4-column mapping tables (CSV value, occurrences, PanotpiCore target dropdown, Mapped/Open status badge), `level_number` level mapping, and smart DE/EN auto-matching (`Aktiv -> Active`, `Ja -> true`, `L1 -> 1`).
 
