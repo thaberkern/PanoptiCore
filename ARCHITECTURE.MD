@@ -60,6 +60,7 @@ PanotpiCore is an Enterprise Architecture Management (EAM) platform inspired by 
 | [SPEC-0015](./spec/0015-quality-security-and-testing-hardening.md) | Quality, Security & Test Coverage Hardening: production secret guards, `MaxBytesReader`, login rate limiting, security headers, modularization, and >75% test coverage |
 | [SPEC-0016](./spec/0016-admin-ui-ergonomics-and-level-reordering.md) | Admin UI Ergonomics: atomic drag-and-drop & up/down Capability Level reordering and consistent `OnyxIconButton` row actions across all Admin masks |
 | [SPEC-0017](./spec/0017-architecture-decision-records.md) | Architecture Decision Records (ADRs): immutable core fields (`context`, `decision`, metadata), admin-configurable ADR types, asset rollup, REST/MCP tools, and unified OpenCode/Claude Code skill |
+| [SPEC-0018](./spec/0018-quality-seal-and-asset-ownership.md) | Quality Seal & Asset Ownership: first-class `owner_user_id` with user search, periodic Quality Seal confirmation for `Application` and above, per-asset Admin intervals, inventory filtering, and 14-day email reminders |
 
 ## Integration & Developer Guides
 

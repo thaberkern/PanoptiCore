@@ -31,6 +31,7 @@ import {
 import AdminCsvImportWizard from "@/components/AdminCsvImportWizard.vue";
 import AdminAdrTypesManager from "@/components/AdminAdrTypesManager.vue";
 import AdminKpisManager from "@/components/AdminKpisManager.vue";
+import AdminQualitySealManager from "@/components/AdminQualitySealManager.vue";
 import InventoryColumnsEditor from "@/components/InventoryColumnsEditor.vue";
 import { useAuthStore } from "@/stores/auth";
 
@@ -832,6 +833,12 @@ onMounted(loadAll);
         <OnyxTab value="adr-types" label="ADR Types">
           <div class="admin__section">
             <AdminAdrTypesManager />
+          </div>
+        </OnyxTab>
+
+        <OnyxTab value="quality-seal" :label="t('admin.tabQualitySeal')">
+          <div class="admin__section">
+            <AdminQualitySealManager />
           </div>
         </OnyxTab>
 

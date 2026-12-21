@@ -83,21 +83,32 @@ type MetaModel struct {
 
 // Component is a versioned EAM / ARM Fact Sheet node.
 type Component struct {
-	ID             ComponentID       `json:"id"`
-	Type           string            `json:"type"`
-	ElementTypeID  *string           `json:"element_type_id,omitempty"`
-	ParentID       *ComponentID      `json:"parent_id,omitempty"`
-	Name           string            `json:"name"`
-	Description    string            `json:"description"`
-	LifecyclePhase LifecyclePhase    `json:"lifecycle_phase"`
-	LifecycleDates map[string]string `json:"lifecycle_dates"`
-	OwnerTeamID    *ComponentID      `json:"owner_team_id,omitempty"`
-	Tags           []string          `json:"tags"`
-	Attributes     map[string]any    `json:"attributes"`
-	Version        int64             `json:"version"`
-	DeletedAt      *time.Time        `json:"deleted_at,omitempty"`
-	CreatedAt      time.Time         `json:"created_at"`
-	UpdatedAt      time.Time         `json:"updated_at"`
+	ID                               ComponentID       `json:"id"`
+	Type                             string            `json:"type"`
+	ElementTypeID                    *string           `json:"element_type_id,omitempty"`
+	ParentID                         *ComponentID      `json:"parent_id,omitempty"`
+	Name                             string            `json:"name"`
+	Description                      string            `json:"description"`
+	LifecyclePhase                   LifecyclePhase    `json:"lifecycle_phase"`
+	LifecycleDates                   map[string]string `json:"lifecycle_dates"`
+	OwnerTeamID                      *ComponentID      `json:"owner_team_id,omitempty"`
+	OwnerUserID                      *UserID           `json:"owner_user_id,omitempty"`
+	OwnerUser                        *UserSummary      `json:"owner_user,omitempty"`
+	QualitySealStatus                QualitySealStatus `json:"quality_seal_status,omitempty"`
+	QualitySealIntervalDays          *int              `json:"quality_seal_interval_days,omitempty"`
+	QualitySealEffectiveIntervalDays int               `json:"quality_seal_effective_interval_days,omitempty"`
+	QualitySealConfirmedAt           *time.Time        `json:"quality_seal_confirmed_at,omitempty"`
+	QualitySealConfirmedBy           *UserID           `json:"quality_seal_confirmed_by,omitempty"`
+	QualitySealConfirmedByUser       *UserSummary      `json:"quality_seal_confirmed_by_user,omitempty"`
+	QualitySealExpiresAt             *time.Time        `json:"quality_seal_expires_at,omitempty"`
+	QualitySealReminderSentAt        *time.Time        `json:"quality_seal_reminder_sent_at,omitempty"`
+	QualitySealExpiringSoon          bool              `json:"quality_seal_expiring_soon,omitempty"`
+	Tags                             []string          `json:"tags"`
+	Attributes                       map[string]any    `json:"attributes"`
+	Version                          int64             `json:"version"`
+	DeletedAt                        *time.Time        `json:"deleted_at,omitempty"`
+	CreatedAt                        time.Time         `json:"created_at"`
+	UpdatedAt                        time.Time         `json:"updated_at"`
 }
 
 // ComponentVersion is an immutable snapshot in component_versions.

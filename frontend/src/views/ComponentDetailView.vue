@@ -61,8 +61,33 @@ const editName = ref("");
 const editElementTypeId = ref("");
 const editDescription = ref("");
 const editLifecycle = ref<LifecyclePhase>("Active");
+const editOwnerUserId = ref<string | null>(null);
+const ownerSearchQuery = ref("");
+const ownerSearchResults = ref<UserSummaryDTO[]>([]);
 const editAttributes = ref<Record<string, unknown>>({});
 const changeReason = ref("");
+
+const QUALITY_SEAL_TYPES = new Set(["Application", "Product", "Capability", "Domain"]);
+const isQualitySealEligible = computed(() =>
+  component.value ? QUALITY_SEAL_TYPES.has(component.value.type) : false,
+);
+const canConfirmQualitySeal = computed(() => {
+  if (!component.value || !isQualitySealEligible.value || !component.value.owner_user_id) return false;
+  const uid = authStore.principal?.user_id;
+  const isAdmin = authStore.principal?.roles.includes("Admin") ?? false;
+  return isAdmin || component.value.owner_user_id === uid;
+});
+const selectedOwnerLabel = computed(() => {
+  if (!editOwnerUserId.value) return "";
+  const found =
+    users.value.find((u) => u.id === editOwnerUserId.value) ??
+    ownerSearchResults.value.find((u) => u.id === editOwnerUserId.value);
+  if (found) return `${found.display_name} (${found.email})`;
+  if (component.value?.owner_user && component.value.owner_user.id === editOwnerUserId.value) {
+    return `${component.value.owner_user.display_name} (${component.value.owner_user.email})`;
+  }
+  return editOwnerUserId.value;
+});
 
 const availableElementTypes = computed(() =>
   component.value ? elementTypes.value.filter((et) => et.meta_type_key === component.value?.type) : [],
@@ -115,6 +140,8 @@ async function loadAll() {
     editElementTypeId.value = detail.component.element_type_id ?? "";
     editDescription.value = detail.component.description;
     editLifecycle.value = detail.component.lifecycle_phase;
+    editOwnerUserId.value = detail.component.owner_user_id ?? null;
+    ownerSearchResults.value = userRes.items;
     editAttributes.value = { ...(detail.component.attributes ?? {}) };
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : "Failed to load Fact Sheet";
@@ -135,6 +162,7 @@ async function handleSave() {
         name: editName.value.trim(),
         description: editDescription.value.trim(),
         lifecycle_phase: editLifecycle.value,
+        owner_user_id: editOwnerUserId.value,
         tags: component.value.tags,
         attributes: editAttributes.value,
         change_reason: changeReason.value.trim() || "updated via UI",
@@ -147,6 +175,57 @@ async function handleSave() {
     versions.value = history.items;
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : "Failed to update Fact Sheet";
+  }
+}
+
+async function searchOwners() {
+  if (!authStore.accessToken) return;
+  try {
+    const res = await apiClient.listUsers(authStore.accessToken, ownerSearchQuery.value, 25);
+    ownerSearchResults.value = res.items;
+  } catch {
+    // ignore
+  }
+}
+
+async function handleConfirmQualitySeal() {
+  if (!authStore.accessToken || !component.value) return;
+  statusMessage.value = "";
+  errorMessage.value = "";
+  try {
+    const updated = await apiClient.confirmQualitySeal(authStore.accessToken, component.value.id);
+    component.value = updated;
+    statusMessage.value = t("detail.qualitySealConfirmedMsg");
+    const history = await apiClient.listComponentVersions(authStore.accessToken, updated.id);
+    versions.value = history.items;
+  } catch (err) {
+    errorMessage.value = err instanceof Error ? err.message : "Failed to confirm Quality Seal";
+  }
+}
+
+function qualitySealTagColor(): "success" | "warning" | "danger" | "neutral" {
+  if (!component.value?.quality_seal_status) return "neutral";
+  if (component.value.quality_seal_expiring_soon) return "warning";
+  switch (component.value.quality_seal_status) {
+    case "valid":
+      return "success";
+    case "broken":
+      return "danger";
+    default:
+      return "neutral";
+  }
+}
+
+function qualitySealTagLabel(): string {
+  if (!component.value?.quality_seal_status) return t("detail.qualitySealUnverified");
+  if (component.value.quality_seal_expiring_soon) return t("detail.qualitySealExpiringSoon");
+  switch (component.value.quality_seal_status) {
+    case "valid":
+      return t("detail.qualitySealValid");
+    case "broken":
+      return t("detail.qualitySealBroken");
+    default:
+      return t("detail.qualitySealUnverified");
   }
 }
 
@@ -209,6 +288,43 @@ onMounted(loadAll);
 
       <OnyxTabs v-model="activeTab" :label="t('detail.tabsLabel')">
         <OnyxTab value="overview" :label="t('detail.tabOverview')">
+          <OnyxCard v-if="isQualitySealEligible" class="detail__seal-card">
+            <div class="detail__seal-header">
+              <div class="detail__seal-title-row">
+                <strong>{{ t("detail.qualitySealTitle") }}</strong>
+                <OnyxTag :label="qualitySealTagLabel()" :color="qualitySealTagColor()" />
+              </div>
+              <OnyxButton
+                :label="t('detail.qualitySealConfirmAction')"
+                :disabled="!canConfirmQualitySeal"
+                @click="handleConfirmQualitySeal"
+              />
+            </div>
+            <div class="detail__seal-meta">
+              <span v-if="component.quality_seal_effective_interval_days">
+                {{ t("detail.qualitySealIntervalLabel") }}:
+                {{ t("detail.qualitySealIntervalDays", { days: component.quality_seal_effective_interval_days }) }}
+              </span>
+              <span v-if="component.quality_seal_confirmed_at">
+                {{ t("detail.qualitySealLastConfirmed") }}:
+                {{ new Date(component.quality_seal_confirmed_at).toLocaleDateString(locale) }}
+                <template v-if="component.quality_seal_confirmed_by_user">
+                  ({{ component.quality_seal_confirmed_by_user.display_name }})
+                </template>
+              </span>
+              <span v-if="component.quality_seal_expires_at">
+                {{ t("detail.qualitySealExpiresAt") }}:
+                {{ new Date(component.quality_seal_expires_at).toLocaleDateString(locale) }}
+              </span>
+            </div>
+            <p v-if="!component.owner_user_id" class="detail__seal-hint">
+              {{ t("detail.qualitySealAssignOwnerHint") }}
+            </p>
+            <p v-else-if="!canConfirmQualitySeal" class="detail__seal-hint">
+              {{ t("detail.qualitySealOwnerOnlyHint") }}
+            </p>
+          </OnyxCard>
+
           <OnyxCard>
             <form class="detail__form" @submit.prevent="handleSave">
               <OnyxInput v-model="editName" :label="t('detail.nameLabel')" required />
@@ -221,6 +337,32 @@ onMounted(loadAll);
                 </select>
               </label>
               <OnyxInput v-model="editDescription" :label="t('detail.descriptionLabel')" />
+              <div class="detail__select-wrap">
+                <span>{{ t("detail.ownerLabel") }}</span>
+                <div class="detail__owner-row">
+                  <OnyxInput
+                    v-model="ownerSearchQuery"
+                    :label="t('detail.ownerLabel')"
+                    hide-label
+                    :placeholder="t('detail.ownerSearchPlaceholder')"
+                    @update:model-value="searchOwners"
+                  />
+                  <select v-model="editOwnerUserId" class="detail__select">
+                    <option :value="null">{{ t("detail.ownerNone") }}</option>
+                    <option v-for="u in ownerSearchResults" :key="u.id" :value="u.id">
+                      {{ u.display_name }} ({{ u.email }})
+                    </option>
+                  </select>
+                  <OnyxButton
+                    v-if="editOwnerUserId"
+                    :label="t('detail.ownerClear')"
+                    mode="plain"
+                    density="compact"
+                    @click="editOwnerUserId = null"
+                  />
+                </div>
+                <small v-if="selectedOwnerLabel" class="detail__owner-selected">{{ selectedOwnerLabel }}</small>
+              </div>
               <label class="detail__select-wrap">
                 <span>{{ t("detail.lifecycleLabel") }}</span>
                 <select v-model="editLifecycle" class="detail__select">
@@ -480,5 +622,48 @@ onMounted(loadAll);
     color: var(--onyx-color-text-icons-danger-intense);
     margin: 0;
   }
+}
+.detail__seal-card {
+  margin-bottom: var(--onyx-spacing-md);
+}
+
+.detail__seal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--onyx-spacing-md);
+  flex-wrap: wrap;
+}
+
+.detail__seal-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--onyx-spacing-sm);
+}
+
+.detail__seal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--onyx-spacing-md);
+  margin-top: var(--onyx-spacing-sm);
+  font-size: 0.875rem;
+  color: var(--onyx-color-text-icons-neutral-medium);
+}
+
+.detail__seal-hint {
+  margin-top: var(--onyx-spacing-xs);
+  font-size: 0.85rem;
+  color: var(--onyx-color-text-icons-warning-intense);
+}
+
+.detail__owner-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: var(--onyx-spacing-sm);
+  align-items: center;
+}
+
+.detail__owner-selected {
+  color: var(--onyx-color-text-icons-neutral-medium);
 }
 </style>

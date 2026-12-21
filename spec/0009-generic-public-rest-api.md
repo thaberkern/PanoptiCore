@@ -1,6 +1,6 @@
 # SPEC-0009: Generic Public REST API Standard (`v1`)
 
-- **Status:** Proposed
+- **Status:** Approved
 - **Related ADRs:** [ADR-0002](../adr/0002-eam-arm-metamodel-and-versioning.md), [ADR-0003](../adr/0003-auth-abstraction-local-to-idp.md), [ADR-0004](../adr/0004-native-mcp-server.md)
 - **Related Specs:** [Advanced Inventory Filters](./0007-advanced-inventory-filters.md), [Custom Attributes](./0003-custom-attributes.md), [Element Types & Attribute Sets](./0004-element-types-and-attribute-sets.md)
 

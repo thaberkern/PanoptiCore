@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-21
+
 ### Added
+- **Quality Seal & Asset Ownership (`spec/0018-quality-seal-and-asset-ownership.md`):**
+  - **Migration `0013_quality_seal_and_owner` & Store:** Added first-class `owner_user_id` and `quality_seal_*` lifecycle fields (`unverified`, `valid`, `broken`) on `components` for assets from `Application` upwards (`Application`, `Product`, `Capability`, `Domain`), plus `quality_seal_settings` (global default interval `180d`, reminder lead `14d`) in `PostgresStore` & `MemoryStore`.
+  - **REST API, Filter Engine & MCP:** Added `GET /api/v1/users?q=...` user search, `POST /api/v1/components/{id}/quality-seal/confirm`, `/api/v1/admin/quality-seal/settings` & `/assets`, filter/sort pushdown (`quality_seal_status`, `quality_seal_expires_at`, `owner_user_id`), KPI predicates (`meta:has_owner`, `meta:quality_seal_valid`), and MCP tool `confirm_quality_seal` (17 MCP tools total).
+  - **Email Notification Service (`internal/mail`) & Scheduler (`internal/qualityseal`):** Added `Mailer` (`SMTPMailer` + `LogMailer` fallback) and `StartScheduler` to automatically break expired seals and send one-time 14-day advance reminder emails to assigned owners.
+  - **Frontend UI:** Added searchable Owner Picker and Quality Seal status/confirm panel in `ComponentDetailView.vue`, Quality Seal & Owner filters/columns in `AdvancedFilterBar.vue` & `InventoryView.vue`, and `AdminQualitySealManager.vue` (`/admin` → *Quality Seal*).
 - **Architecture Decision Records (`spec/0017-architecture-decision-records.md`):**
   - **Migration `0012_adrs` & Store (`adr_types`, `architecture_decisions`):** Immutable core ADR contract (`adr_number` / `ADR-0001`, `title`, `status`, `component_id`, `related_component_ids`, `decision_date`, `deciders`, `context`, `decision`, `tags`) + admin-configurable `extra_sections` & `custom_fields`, hierarchy rollup (`?include_descendants=true`), and 3 seeded ADR types (`nygard_adr`, `madr`, `architecture_waiver`) in `PostgresStore` & `MemoryStore`.
   - **REST API, OpenAPI 3.1 & Native MCP (`/api/v1/adrs`, `/api/v1/admin/adr-types`, `/mcp`):** Full contract-first CRUD + `PATCH` (`ETag`/`If-Match`), MCP resources (`eam://adr-types`, `eam://adrs/{id}`), and 4 MCP tools (`list_adr_types`, `list_adrs`, `get_adr`, `upsert_adr`; 16 MCP tools total).

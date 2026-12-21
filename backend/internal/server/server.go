@@ -145,6 +145,12 @@ func NewHandlerWithMiddleware(
 	mux.Handle("PUT /api/v1/components/{id}", protect(writeRoles, h.handleUpdateComponent))
 	mux.Handle("PATCH /api/v1/components/{id}", protect(writeRoles, h.handlePatchComponent))
 	mux.Handle("DELETE /api/v1/components/{id}", protect(archRoles, h.handleDeleteComponent))
+	mux.Handle("POST /api/v1/components/{id}/quality-seal/confirm", protect(writeRoles, h.handleConfirmQualitySeal))
+	mux.Handle("GET /api/v1/admin/quality-seal/settings", protect(readRoles, h.handleGetQualitySealSettings))
+	mux.Handle("PUT /api/v1/admin/quality-seal/settings", protect(adminRoles, h.handleUpdateQualitySealSettings))
+	mux.Handle("GET /api/v1/admin/quality-seal/assets", protect(adminRoles, h.handleListQualitySealAssets))
+	mux.Handle("PUT /api/v1/admin/quality-seal/assets/{id}", protect(adminRoles, h.handleSetQualitySealAssetInterval))
+
 	mux.Handle("GET /api/v1/components/{id}/versions", protect(readRoles, h.handleListComponentVersions))
 	mux.Handle("GET /api/v1/components/{id}/bom", protect(readRoles, h.handleListBOMEntries))
 	mux.Handle("POST /api/v1/components/{id}/bom", protect(writeRoles, h.handleAddBOMEntry))
@@ -395,6 +401,7 @@ func (h *apiHandler) handleCreateComponent(w http.ResponseWriter, r *http.Reques
 		LifecyclePhase domain.LifecyclePhase `json:"lifecycle_phase"`
 		LifecycleDates map[string]string     `json:"lifecycle_dates"`
 		OwnerTeamID    *domain.ComponentID   `json:"owner_team_id"`
+		OwnerUserID    *domain.UserID        `json:"owner_user_id"`
 		Tags           []string              `json:"tags"`
 		Attributes     map[string]any        `json:"attributes"`
 		ChangeReason   string                `json:"change_reason"`
@@ -414,6 +421,7 @@ func (h *apiHandler) handleCreateComponent(w http.ResponseWriter, r *http.Reques
 		LifecyclePhase: req.LifecyclePhase,
 		LifecycleDates: req.LifecycleDates,
 		OwnerTeamID:    req.OwnerTeamID,
+		OwnerUserID:    req.OwnerUserID,
 		Tags:           req.Tags,
 		Attributes:     req.Attributes,
 	}, principal.Email, req.ChangeReason)
@@ -507,6 +515,7 @@ func (h *apiHandler) handleUpdateComponent(w http.ResponseWriter, r *http.Reques
 		LifecyclePhase domain.LifecyclePhase `json:"lifecycle_phase"`
 		LifecycleDates map[string]string     `json:"lifecycle_dates"`
 		OwnerTeamID    *domain.ComponentID   `json:"owner_team_id"`
+		OwnerUserID    *domain.UserID        `json:"owner_user_id"`
 		Tags           []string              `json:"tags"`
 		Attributes     map[string]any        `json:"attributes"`
 		Version        int64                 `json:"version"`
@@ -530,6 +539,7 @@ func (h *apiHandler) handleUpdateComponent(w http.ResponseWriter, r *http.Reques
 		LifecyclePhase: req.LifecyclePhase,
 		LifecycleDates: req.LifecycleDates,
 		OwnerTeamID:    req.OwnerTeamID,
+		OwnerUserID:    req.OwnerUserID,
 		Tags:           req.Tags,
 		Attributes:     req.Attributes,
 	}, expectedVersion, principal.Email, req.ChangeReason)
@@ -1093,13 +1103,19 @@ func (h *apiHandler) handleDeleteSavedFilter(w http.ResponseWriter, r *http.Requ
 }
 
 func (h *apiHandler) handleListUsers(w http.ResponseWriter, r *http.Request) {
-	users, err := h.repo.ListUsers(r.Context())
+	limit, offset := parsePagination(r)
+	q := r.URL.Query().Get("q")
+	users, total, err := h.repo.SearchUsers(r.Context(), q, limit, offset)
 	if err != nil {
 		h.handleDomainError(r.Context(), w, err)
 		return
 	}
-	limit, offset := parsePagination(r)
-	writeJSON(r.Context(), h.logger, w, http.StatusOK, paginateSlice(users, limit, offset))
+	writeJSON(r.Context(), h.logger, w, http.StatusOK, map[string]any{
+		"items":  users,
+		"total":  total,
+		"limit":  limit,
+		"offset": offset,
+	})
 }
 
 func (h *apiHandler) handleListSubscriptions(w http.ResponseWriter, r *http.Request) {

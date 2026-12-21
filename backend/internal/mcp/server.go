@@ -547,6 +547,7 @@ func (s *Server) handleCallTool(ctx context.Context, raw json.RawMessage) (any, 
 			Type            string                `json:"type"`
 			ElementTypeID   *string               `json:"element_type_id"`
 			ParentID        *domain.ComponentID   `json:"parent_id"`
+			OwnerUserID     *domain.UserID        `json:"owner_user_id"`
 			Name            string                `json:"name"`
 			Description     string                `json:"description"`
 			LifecyclePhase  domain.LifecyclePhase `json:"lifecycle_phase"`
@@ -563,6 +564,7 @@ func (s *Server) handleCallTool(ctx context.Context, raw json.RawMessage) (any, 
 			Type:           args.Type,
 			ElementTypeID:  args.ElementTypeID,
 			ParentID:       args.ParentID,
+			OwnerUserID:    args.OwnerUserID,
 			Name:           args.Name,
 			Description:    args.Description,
 			LifecyclePhase: args.LifecyclePhase,
@@ -578,6 +580,18 @@ func (s *Server) handleCallTool(ctx context.Context, raw json.RawMessage) (any, 
 		} else {
 			result, err = s.repo.UpdateComponent(ctx, comp, args.ExpectedVersion, principal.Email, reason)
 		}
+
+	case "confirm_quality_seal":
+		if !principal.HasAnyRole(domain.RoleContributor, domain.RoleArchitect, domain.RoleAdmin) {
+			return toolError("insufficient permissions: requires Contributor, Architect, or Admin role"), nil
+		}
+		var args struct {
+			ComponentID string `json:"component_id"`
+		}
+		if uErr := json.Unmarshal(p.Arguments, &args); uErr != nil || strings.TrimSpace(args.ComponentID) == "" {
+			return toolError("component_id is required"), nil
+		}
+		result, err = s.repo.ConfirmQualitySeal(ctx, domain.ComponentID(args.ComponentID), principal.UserID, principal.HasAnyRole(domain.RoleAdmin), principal.Email)
 
 	case "create_relation":
 		if !principal.HasAnyRole(domain.RoleContributor, domain.RoleArchitect, domain.RoleAdmin) {
@@ -849,6 +863,7 @@ func (s *Server) toolDefinitions() []map[string]any {
 					"type":             map[string]any{"type": "string"},
 					"element_type_id":  map[string]any{"type": "string"},
 					"parent_id":        map[string]any{"type": "string"},
+					"owner_user_id":    map[string]any{"type": "string"},
 					"name":             map[string]any{"type": "string"},
 					"description":      map[string]any{"type": "string"},
 					"lifecycle_phase":  map[string]any{"type": "string", "enum": []string{"Plan", "PhaseIn", "Active", "PhaseOut", "EndOfLife"}},
@@ -856,6 +871,17 @@ func (s *Server) toolDefinitions() []map[string]any {
 					"attributes":       map[string]any{"type": "object"},
 					"expected_version": map[string]any{"type": "integer"},
 					"change_reason":    map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			"name":        "confirm_quality_seal",
+			"description": "Confirm the Quality Seal for an Application or higher Fact Sheet on behalf of the assigned Owner (or Admin). Requires Contributor, Architect, or Admin role.",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"component_id"},
+				"properties": map[string]any{
+					"component_id": map[string]any{"type": "string"},
 				},
 			},
 		},

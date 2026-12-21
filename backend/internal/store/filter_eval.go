@@ -104,6 +104,25 @@ func extractFieldValue(c domain.Component, field string) (any, bool) {
 		return c.Description, c.Description != ""
 	case "lifecycle_phase":
 		return string(c.LifecyclePhase), c.LifecyclePhase != ""
+	case "owner_user_id":
+		if c.OwnerUserID == nil {
+			return nil, false
+		}
+		return string(*c.OwnerUserID), *c.OwnerUserID != ""
+	case "quality_seal_status":
+		if !domain.IsQualitySealEligible(c.Type) {
+			return nil, false
+		}
+		status := c.QualitySealStatus
+		if status == "" {
+			status = domain.QualitySealUnverified
+		}
+		return string(status), true
+	case "quality_seal_expires_at":
+		if c.QualitySealExpiresAt == nil {
+			return nil, false
+		}
+		return c.QualitySealExpiresAt.UTC().Format("2006-01-02"), true
 	case "tags":
 		return c.Tags, len(c.Tags) > 0
 	case "version":

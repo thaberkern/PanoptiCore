@@ -11,6 +11,7 @@ import {
   type FilterRuleDTO,
   type MetaType,
   type SavedFilterDTO,
+  type UserSummaryDTO,
 } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 
@@ -39,6 +40,7 @@ const showSaveForm = ref(false);
 const saveName = ref("");
 const saveShared = ref(false);
 const statusMessage = ref("");
+const filterUsers = ref<UserSummaryDTO[]>([]);
 
 interface FieldDescriptor {
   id: string;
@@ -79,6 +81,33 @@ const allFields = computed<FieldDescriptor[]>(() => {
     },
     { id: "name", label: t("inventory.colName"), group: "fixed", kind: "text" },
     { id: "description", label: t("inventory.colDescription"), group: "fixed", kind: "text" },
+    {
+      id: "owner_user_id",
+      label: t("inventory.colOwner"),
+      group: "fixed",
+      kind: "select",
+      options: filterUsers.value.map((u) => ({
+        value: u.id,
+        label: `${u.display_name} (${u.email})`,
+      })),
+    },
+    {
+      id: "quality_seal_status",
+      label: t("inventory.colQualitySeal"),
+      group: "fixed",
+      kind: "select",
+      options: [
+        { value: "valid", label: t("detail.qualitySealValid") },
+        { value: "broken", label: t("detail.qualitySealBroken") },
+        { value: "unverified", label: t("detail.qualitySealUnverified") },
+      ],
+    },
+    {
+      id: "quality_seal_expires_at",
+      label: `${t("inventory.colQualitySeal")} (${t("detail.qualitySealExpiresAt")})`,
+      group: "fixed",
+      kind: "date",
+    },
     { id: "tags", label: "Tags", group: "fixed", kind: "tags" },
   ];
 
@@ -320,6 +349,11 @@ onMounted(() => {
     }
   }
   void loadSavedFilters();
+  if (authStore.accessToken) {
+    void apiClient.listUsers(authStore.accessToken, undefined, 200).then((res) => {
+      filterUsers.value = res.items ?? [];
+    }).catch(() => {});
+  }
 });
 </script>
 

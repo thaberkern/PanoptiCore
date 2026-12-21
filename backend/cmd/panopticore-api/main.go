@@ -18,12 +18,14 @@ import (
 	"github.com/panopticore/panopticore/backend/internal/auth"
 	"github.com/panopticore/panopticore/backend/internal/kpi"
 	"github.com/panopticore/panopticore/backend/internal/log"
+	"github.com/panopticore/panopticore/backend/internal/mail"
+	"github.com/panopticore/panopticore/backend/internal/qualityseal"
 	"github.com/panopticore/panopticore/backend/internal/server"
 	"github.com/panopticore/panopticore/backend/internal/store"
 )
 
 const (
-	appVersion      = "0.13.0"
+	appVersion      = "0.14.0"
 	shutdownTimeout = 10 * time.Second
 )
 
@@ -81,6 +83,17 @@ func run(logger *slog.Logger) error {
 		}
 	}
 	kpi.StartSnapshotScheduler(ctx, logger, repo, snapshotInterval)
+
+	sealCheckInterval := 1 * time.Hour
+	if rawSealInterval := os.Getenv("QUALITY_SEAL_CHECK_INTERVAL"); rawSealInterval != "" {
+		if rawSealInterval == "0" {
+			sealCheckInterval = 0
+		} else if parsed, parseErr := time.ParseDuration(rawSealInterval); parseErr == nil {
+			sealCheckInterval = parsed
+		}
+	}
+	mailer := mail.NewFromEnv(logger)
+	qualityseal.StartScheduler(ctx, logger, repo, mailer, os.Getenv("APP_BASE_URL"), sealCheckInterval)
 
 	authenticator := auth.NewLocalAuthenticator(repo, os.Getenv("JWT_SECRET"))
 

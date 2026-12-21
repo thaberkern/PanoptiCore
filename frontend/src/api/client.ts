@@ -146,6 +146,21 @@ export interface CapabilityAnalyticsDTO {
   items: CapabilityAnalyticsNodeDTO[];
 }
 
+export type QualitySealStatus = "unverified" | "valid" | "broken";
+
+export interface OwnerUserSummaryDTO {
+  id: string;
+  display_name: string;
+  email: string;
+}
+
+export interface QualitySealSettingsDTO {
+  default_interval_days: number;
+  reminder_lead_days: number;
+  updated_by?: string;
+  updated_at: string;
+}
+
 export interface ComponentDTO {
   id: string;
   type: string;
@@ -156,6 +171,16 @@ export interface ComponentDTO {
   lifecycle_phase: LifecyclePhase;
   lifecycle_dates: Record<string, string>;
   owner_team_id?: string;
+  owner_user_id?: string | null;
+  owner_user?: OwnerUserSummaryDTO;
+  quality_seal_status?: QualitySealStatus;
+  quality_seal_interval_days?: number | null;
+  quality_seal_effective_interval_days?: number;
+  quality_seal_confirmed_at?: string;
+  quality_seal_confirmed_by?: string;
+  quality_seal_confirmed_by_user?: OwnerUserSummaryDTO;
+  quality_seal_expires_at?: string;
+  quality_seal_expiring_soon?: boolean;
   tags: string[];
   attributes: Record<string, unknown>;
   version: number;
@@ -928,6 +953,7 @@ export const apiClient = {
       name: string;
       description: string;
       lifecycle_phase: LifecyclePhase;
+      owner_user_id?: string | null;
       tags?: string[];
       attributes?: Record<string, unknown>;
       change_reason?: string;
@@ -949,6 +975,7 @@ export const apiClient = {
       name: string;
       description: string;
       lifecycle_phase: LifecyclePhase;
+      owner_user_id?: string | null;
       tags: string[];
       attributes?: Record<string, unknown>;
       change_reason?: string;
@@ -1086,8 +1113,56 @@ export const apiClient = {
     });
   },
 
-  listUsers(token: string) {
-    return request<{ items: UserSummaryDTO[] }>("/api/v1/users", { token });
+  listUsers(token: string, query?: string, limit = 50) {
+    const params = new URLSearchParams();
+    if (query?.trim()) params.set("q", query.trim());
+    params.set("limit", String(limit));
+    const qs = params.toString();
+    return request<{ items: UserSummaryDTO[]; total?: number }>(`/api/v1/users${qs ? `?${qs}` : ""}`, { token });
+  },
+
+  confirmQualitySeal(token: string, id: string) {
+    return request<ComponentDTO>(`/api/v1/components/${encodeURIComponent(id)}/quality-seal/confirm`, {
+      method: "POST",
+      token,
+    });
+  },
+
+  getQualitySealSettings(token: string) {
+    return request<QualitySealSettingsDTO>("/api/v1/admin/quality-seal/settings", { token });
+  },
+
+  updateQualitySealSettings(
+    token: string,
+    payload: { default_interval_days: number; reminder_lead_days: number },
+  ) {
+    return request<QualitySealSettingsDTO>("/api/v1/admin/quality-seal/settings", {
+      method: "PUT",
+      token,
+      body: JSON.stringify(payload),
+    });
+  },
+
+  listQualitySealAssets(
+    token: string,
+    params: { q?: string; type?: string; status?: string; limit?: number; offset?: number } = {},
+  ) {
+    const query = new URLSearchParams();
+    if (params.q) query.set("q", params.q);
+    if (params.type) query.set("type", params.type);
+    if (params.status) query.set("status", params.status);
+    if (params.limit != null) query.set("limit", String(params.limit));
+    if (params.offset != null) query.set("offset", String(params.offset));
+    const qs = query.toString();
+    return request<ComponentPageDTO>(`/api/v1/admin/quality-seal/assets${qs ? `?${qs}` : ""}`, { token });
+  },
+
+  setQualitySealAssetInterval(token: string, id: string, intervalDays: number | null) {
+    return request<ComponentDTO>(`/api/v1/admin/quality-seal/assets/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      token,
+      body: JSON.stringify({ interval_days: intervalDays }),
+    });
   },
 
   listSubscriptions(token: string, params: { component_id?: string; mine?: boolean } = {}) {

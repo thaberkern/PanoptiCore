@@ -934,12 +934,12 @@ func (s *PostgresStore) ListComponents(ctx context.Context, filter domain.Compon
 
 	orderSQL := postgresOrderBy(filter.SortBy, filter.SortDir)
 	query := fmt.Sprintf(`
-		SELECT id, type, element_type_id, parent_id, name, description, lifecycle_phase, lifecycle_dates, owner_team_id, tags, attributes, version, deleted_at, created_at, updated_at
+		SELECT %s
 		FROM components
 		WHERE %s
 		ORDER BY %s
 		LIMIT $%d OFFSET $%d
-	`, whereSQL, orderSQL, argIdx, argIdx+1)
+	`, componentSelectCols, whereSQL, orderSQL, argIdx, argIdx+1)
 	args = append(args, limit, offset)
 
 	rows, err := s.pool.Query(ctx, query, args...)
@@ -956,6 +956,7 @@ func (s *PostgresStore) ListComponents(ctx context.Context, filter domain.Compon
 		}
 		items = append(items, comp)
 	}
+	s.enrichComponents(ctx, items)
 	hasMore := offset+len(items) < total
 	nextCursor := ""
 	if hasMore && len(items) > 0 {
@@ -979,14 +980,14 @@ func (s *PostgresStore) QueryComponents(ctx context.Context, req domain.Componen
 	)
 	if q := strings.TrimSpace(req.Query); q != "" {
 		rows, err = s.pool.Query(ctx, `
-			SELECT id, type, element_type_id, parent_id, name, description, lifecycle_phase, lifecycle_dates, owner_team_id, tags, attributes, version, deleted_at, created_at, updated_at
+			SELECT `+componentSelectCols+`
 			FROM components
 			WHERE deleted_at IS NULL AND (search_vector @@ plainto_tsquery('simple', $1) OR name ILIKE $2)
 			ORDER BY updated_at DESC, name ASC
 		`, q, "%"+q+"%")
 	} else {
 		rows, err = s.pool.Query(ctx, `
-			SELECT id, type, element_type_id, parent_id, name, description, lifecycle_phase, lifecycle_dates, owner_team_id, tags, attributes, version, deleted_at, created_at, updated_at
+			SELECT `+componentSelectCols+`
 			FROM components
 			WHERE deleted_at IS NULL
 			ORDER BY updated_at DESC, name ASC
@@ -1002,12 +1003,18 @@ func (s *PostgresStore) QueryComponents(ctx context.Context, req domain.Componen
 		rolledBOMs = s.loadRolledUpBOMs(ctx)
 	}
 
-	matched := make([]domain.Component, 0)
+	rawComps := make([]domain.Component, 0)
 	for rows.Next() {
 		comp, scanErr := scanComponent(rows)
 		if scanErr != nil {
 			return domain.ComponentPage{}, scanErr
 		}
+		rawComps = append(rawComps, comp)
+	}
+	s.enrichComponents(ctx, rawComps)
+
+	matched := make([]domain.Component, 0, len(rawComps))
+	for _, comp := range rawComps {
 		if HasBOMRules(req.Filter) {
 			if MatchesFilterWithBOM(comp, req.Filter, rolledBOMs[comp.ID]) {
 				matched = append(matched, comp)
@@ -1107,6 +1114,10 @@ func postgresOrderBy(sortBy, sortDir string) string {
 		return fmt.Sprintf("type %s, LOWER(name) ASC", dir)
 	case "lifecycle_phase":
 		return fmt.Sprintf("lifecycle_phase %s, LOWER(name) ASC", dir)
+	case "quality_seal", "quality_seal_status":
+		return fmt.Sprintf("quality_seal_status %s, LOWER(name) ASC", dir)
+	case "quality_seal_expires_at":
+		return fmt.Sprintf("quality_seal_expires_at %s NULLS LAST, LOWER(name) ASC", dir)
 	case "version":
 		return fmt.Sprintf("version %s, LOWER(name) ASC", dir)
 	case "description":
@@ -1140,7 +1151,7 @@ func isSafeAttrKey(key string) bool {
 
 func (s *PostgresStore) QueryComponentTree(ctx context.Context, req domain.ComponentTreeRequest) (domain.ComponentTreePage, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, type, element_type_id, parent_id, name, description, lifecycle_phase, lifecycle_dates, owner_team_id, tags, attributes, version, deleted_at, created_at, updated_at
+		SELECT `+componentSelectCols+`
 		FROM components WHERE deleted_at IS NULL
 	`)
 	if err != nil {
@@ -1512,10 +1523,16 @@ func scanSavedFilter(row scannable) (domain.SavedFilter, error) {
 
 func (s *PostgresStore) GetComponent(ctx context.Context, id domain.ComponentID) (domain.Component, error) {
 	row := s.pool.QueryRow(ctx, `
-		SELECT id, type, element_type_id, parent_id, name, description, lifecycle_phase, lifecycle_dates, owner_team_id, tags, attributes, version, deleted_at, created_at, updated_at
+		SELECT `+componentSelectCols+`
 		FROM components WHERE id = $1 AND deleted_at IS NULL
 	`, string(id))
-	return scanComponent(row)
+	comp, err := scanComponent(row)
+	if err != nil {
+		return domain.Component{}, err
+	}
+	items := []domain.Component{comp}
+	s.enrichComponents(ctx, items)
+	return items[0], nil
 }
 
 func (s *PostgresStore) CreateComponent(ctx context.Context, comp domain.Component, changedBy, reason string) (domain.Component, error) {
@@ -1559,10 +1576,10 @@ func (s *PostgresStore) CreateComponent(ctx context.Context, comp domain.Compone
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	row := tx.QueryRow(ctx, `
-		INSERT INTO components (id, type, element_type_id, parent_id, name, description, lifecycle_phase, lifecycle_dates, owner_team_id, tags, attributes, version)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 1)
-		RETURNING id, type, element_type_id, parent_id, name, description, lifecycle_phase, lifecycle_dates, owner_team_id, tags, attributes, version, deleted_at, created_at, updated_at
-	`, string(comp.ID), comp.Type, comp.ElementTypeID, nullableComponentID(comp.ParentID), comp.Name, comp.Description, string(comp.LifecyclePhase), datesJSON, nullableComponentID(comp.OwnerTeamID), comp.Tags, attrsJSON)
+		INSERT INTO components (id, type, element_type_id, parent_id, name, description, lifecycle_phase, lifecycle_dates, owner_team_id, owner_user_id, quality_seal_status, tags, attributes, version)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'unverified', $11, $12, 1)
+		RETURNING `+componentSelectCols+`
+	`, string(comp.ID), comp.Type, comp.ElementTypeID, nullableComponentID(comp.ParentID), comp.Name, comp.Description, string(comp.LifecyclePhase), datesJSON, nullableComponentID(comp.OwnerTeamID), nullableUserID(comp.OwnerUserID), comp.Tags, attrsJSON)
 
 	created, err := scanComponent(row)
 	if err != nil {
@@ -1580,7 +1597,9 @@ func (s *PostgresStore) CreateComponent(ctx context.Context, comp domain.Compone
 	if err := tx.Commit(ctx); err != nil {
 		return domain.Component{}, fmt.Errorf("committing component create: %w", err)
 	}
-	return created, nil
+	items := []domain.Component{created}
+	s.enrichComponents(ctx, items)
+	return items[0], nil
 }
 
 func (s *PostgresStore) UpdateComponent(ctx context.Context, comp domain.Component, expectedVersion int64, changedBy, reason string) (domain.Component, error) {
@@ -1603,13 +1622,19 @@ func (s *PostgresStore) UpdateComponent(ctx context.Context, comp domain.Compone
 		    lifecycle_phase = COALESCE(NULLIF($7, ''), lifecycle_phase),
 		    lifecycle_dates = COALESCE($8::jsonb, lifecycle_dates),
 		    owner_team_id = $9,
-		    tags = COALESCE($10, tags),
-		    attributes = COALESCE($11::jsonb, attributes),
+		    owner_user_id = $10,
+		    quality_seal_status = CASE WHEN $10::uuid IS NULL THEN 'unverified' ELSE quality_seal_status END,
+		    quality_seal_confirmed_at = CASE WHEN $10::uuid IS NULL THEN NULL ELSE quality_seal_confirmed_at END,
+		    quality_seal_confirmed_by = CASE WHEN $10::uuid IS NULL THEN NULL ELSE quality_seal_confirmed_by END,
+		    quality_seal_expires_at = CASE WHEN $10::uuid IS NULL THEN NULL ELSE quality_seal_expires_at END,
+		    quality_seal_reminder_sent_at = CASE WHEN $10::uuid IS NULL THEN NULL ELSE quality_seal_reminder_sent_at END,
+		    tags = COALESCE($11, tags),
+		    attributes = COALESCE($12::jsonb, attributes),
 		    version = version + 1,
 		    updated_at = NOW()
-		WHERE id = $1 AND deleted_at IS NULL AND ($12::bigint = 0 OR version = $12)
-		RETURNING id, type, element_type_id, parent_id, name, description, lifecycle_phase, lifecycle_dates, owner_team_id, tags, attributes, version, deleted_at, created_at, updated_at
-	`, string(comp.ID), comp.Type, comp.ElementTypeID, nullableComponentID(comp.ParentID), comp.Name, comp.Description, string(comp.LifecyclePhase), datesJSON, nullableComponentID(comp.OwnerTeamID), comp.Tags, attrsJSON, expectedVersion)
+		WHERE id = $1 AND deleted_at IS NULL AND ($13::bigint = 0 OR version = $13)
+		RETURNING `+componentSelectCols+`
+	`, string(comp.ID), comp.Type, comp.ElementTypeID, nullableComponentID(comp.ParentID), comp.Name, comp.Description, string(comp.LifecyclePhase), datesJSON, nullableComponentID(comp.OwnerTeamID), nullableUserID(comp.OwnerUserID), comp.Tags, attrsJSON, expectedVersion)
 
 	updated, err := scanComponent(row)
 	if err != nil {
@@ -1634,7 +1659,9 @@ func (s *PostgresStore) UpdateComponent(ctx context.Context, comp domain.Compone
 	if err := tx.Commit(ctx); err != nil {
 		return domain.Component{}, fmt.Errorf("committing component update: %w", err)
 	}
-	return updated, nil
+	items := []domain.Component{updated}
+	s.enrichComponents(ctx, items)
+	return items[0], nil
 }
 
 func (s *PostgresStore) DeleteComponent(ctx context.Context, id domain.ComponentID, expectedVersion int64, changedBy, reason string) error {
@@ -1648,7 +1675,7 @@ func (s *PostgresStore) DeleteComponent(ctx context.Context, id domain.Component
 		UPDATE components
 		SET deleted_at = NOW(), version = version + 1, updated_at = NOW()
 		WHERE id = $1 AND deleted_at IS NULL AND ($2::bigint = 0 OR version = $2)
-		RETURNING id, type, element_type_id, parent_id, name, description, lifecycle_phase, lifecycle_dates, owner_team_id, tags, attributes, version, deleted_at, created_at, updated_at
+		RETURNING `+componentSelectCols+`
 	`, string(id), expectedVersion)
 
 	deleted, err := scanComponent(row)
@@ -1945,17 +1972,26 @@ type scannable interface {
 
 func scanComponent(row scannable) (domain.Component, error) {
 	var (
-		c          domain.Component
-		id         string
-		parentID   *string
-		ownerID    *string
-		phase      string
-		datesRaw   []byte
-		attrsRaw   []byte
-		deletedAt  *time.Time
+		c               domain.Component
+		id              string
+		parentID        *string
+		ownerID         *string
+		ownerUserID     *string
+		sealStatus      string
+		sealInterval    *int
+		sealConfirmedAt *time.Time
+		sealConfirmedBy *string
+		sealExpiresAt   *time.Time
+		sealReminderAt  *time.Time
+		phase           string
+		datesRaw        []byte
+		attrsRaw        []byte
+		deletedAt       *time.Time
 	)
 	if err := row.Scan(
-		&id, &c.Type, &c.ElementTypeID, &parentID, &c.Name, &c.Description, &phase, &datesRaw, &ownerID, &c.Tags, &attrsRaw, &c.Version, &deletedAt, &c.CreatedAt, &c.UpdatedAt,
+		&id, &c.Type, &c.ElementTypeID, &parentID, &c.Name, &c.Description, &phase, &datesRaw, &ownerID,
+		&ownerUserID, &sealStatus, &sealInterval, &sealConfirmedAt, &sealConfirmedBy, &sealExpiresAt, &sealReminderAt,
+		&c.Tags, &attrsRaw, &c.Version, &deletedAt, &c.CreatedAt, &c.UpdatedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Component{}, domain.ErrNotFound
@@ -1971,6 +2007,24 @@ func scanComponent(row scannable) (domain.Component, error) {
 		o := domain.ComponentID(*ownerID)
 		c.OwnerTeamID = &o
 	}
+	if ownerUserID != nil && *ownerUserID != "" {
+		u := domain.UserID(*ownerUserID)
+		c.OwnerUserID = &u
+	}
+	if domain.IsQualitySealEligible(c.Type) {
+		if sealStatus == "" {
+			sealStatus = string(domain.QualitySealUnverified)
+		}
+		c.QualitySealStatus = domain.QualitySealStatus(sealStatus)
+	}
+	c.QualitySealIntervalDays = sealInterval
+	c.QualitySealConfirmedAt = sealConfirmedAt
+	if sealConfirmedBy != nil && *sealConfirmedBy != "" {
+		cb := domain.UserID(*sealConfirmedBy)
+		c.QualitySealConfirmedBy = &cb
+	}
+	c.QualitySealExpiresAt = sealExpiresAt
+	c.QualitySealReminderSentAt = sealReminderAt
 	c.LifecyclePhase = domain.LifecyclePhase(phase)
 	c.DeletedAt = deletedAt
 	c.LifecycleDates = map[string]string{}

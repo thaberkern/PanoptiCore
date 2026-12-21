@@ -344,6 +344,10 @@ function columnLabel(key: string): string {
       return t("admin.tabElementTypes");
     case "lifecycle_phase":
       return t("inventory.colLifecycle");
+    case "owner":
+      return t("inventory.colOwner");
+    case "quality_seal":
+      return t("inventory.colQualitySeal");
     case "version":
       return t("inventory.colVersion");
     case "description":
@@ -370,6 +374,10 @@ function cellValue(c: ComponentDTO, colKey: string): string {
   switch (colKey) {
     case "element_type":
       return (c.element_type_id && elementTypeLabelById.value.get(c.element_type_id)) || "—";
+    case "owner":
+      return c.owner_user?.display_name || c.owner_user?.email || "—";
+    case "quality_seal":
+      return qualitySealLabel(c);
     case "version":
       return `v${c.version}`;
     case "tags":
@@ -444,6 +452,34 @@ function lifecycleColor(phase: LifecyclePhase) {
   if (phase === "Plan" || phase === "PhaseIn") return "info";
   if (phase === "PhaseOut") return "warning";
   return "danger";
+}
+
+function qualitySealLabel(c: ComponentDTO): string {
+  if (!c.quality_seal_status) return "—";
+  if (c.quality_seal_expiring_soon) return t("detail.qualitySealExpiringSoon");
+  switch (c.quality_seal_status) {
+    case "valid":
+      return t("detail.qualitySealValid");
+    case "broken":
+      return t("detail.qualitySealBroken");
+    case "unverified":
+      return t("detail.qualitySealUnverified");
+    default:
+      return "—";
+  }
+}
+
+function qualitySealColor(c: ComponentDTO): "success" | "warning" | "danger" | "neutral" {
+  if (!c.quality_seal_status) return "neutral";
+  if (c.quality_seal_expiring_soon) return "warning";
+  switch (c.quality_seal_status) {
+    case "valid":
+      return "success";
+    case "broken":
+      return "danger";
+    default:
+      return "neutral";
+  }
 }
 
 onMounted(async () => {
@@ -657,6 +693,11 @@ onBeforeUnmount(() => {
                 :label="item.lifecycle_phase"
                 :color="lifecycleColor(item.lifecycle_phase)"
               />
+              <OnyxTag
+                v-else-if="col.key === 'quality_seal' && item.quality_seal_status"
+                :label="qualitySealLabel(item)"
+                :color="qualitySealColor(item)"
+              />
               <span v-else>{{ cellValue(item, col.key) }}</span>
             </td>
           </tr>
@@ -698,6 +739,11 @@ onBeforeUnmount(() => {
                   v-else-if="col.key === 'lifecycle_phase'"
                   :label="row.node.component.lifecycle_phase"
                   :color="lifecycleColor(row.node.component.lifecycle_phase)"
+                />
+                <OnyxTag
+                  v-else-if="col.key === 'quality_seal' && row.node.component.quality_seal_status"
+                  :label="qualitySealLabel(row.node.component)"
+                  :color="qualitySealColor(row.node.component)"
                 />
                 <span v-else>{{ cellValue(row.node.component, col.key) }}</span>
               </td>

@@ -40,10 +40,11 @@ type MemoryStore struct {
 	adrTypes          map[string]domain.ADRType
 	adrs              map[string]domain.ArchitectureDecision
 	nextADRNumber     int
-	globalColumns     domain.InventoryColumnConfig
-	userColumns       map[domain.UserID]domain.InventoryColumnConfig
-	bomEntries        map[domain.ComponentID][]domain.BOMEntry
-	csvTemplates      map[string]domain.CSVImportTemplate
+	globalColumns       domain.InventoryColumnConfig
+	userColumns         map[domain.UserID]domain.InventoryColumnConfig
+	bomEntries          map[domain.ComponentID][]domain.BOMEntry
+	csvTemplates        map[string]domain.CSVImportTemplate
+	qualitySealSettings domain.QualitySealSettings
 }
 
 // NewMemoryStore initializes a MemoryStore seeded with the Schwarz ARM meta-model.
@@ -98,10 +99,11 @@ func NewMemoryStore() *MemoryStore {
 		adrTypes:          make(map[string]domain.ADRType),
 		adrs:              make(map[string]domain.ArchitectureDecision),
 		nextADRNumber:     1,
-		globalColumns:     DefaultInventoryColumnConfig(),
-		userColumns:       make(map[domain.UserID]domain.InventoryColumnConfig),
-		bomEntries:        make(map[domain.ComponentID][]domain.BOMEntry),
-		csvTemplates:      make(map[string]domain.CSVImportTemplate),
+		globalColumns:       DefaultInventoryColumnConfig(),
+		userColumns:         make(map[domain.UserID]domain.InventoryColumnConfig),
+		bomEntries:          make(map[domain.ComponentID][]domain.BOMEntry),
+		csvTemplates:        make(map[string]domain.CSVImportTemplate),
+		qualitySealSettings: domain.QualitySealSettings{DefaultIntervalDays: 180, ReminderLeadDays: 14, UpdatedAt: time.Now().UTC()},
 	}
 }
 
@@ -613,7 +615,7 @@ func (m *MemoryStore) ListComponents(_ context.Context, filter domain.ComponentF
 				continue
 			}
 		}
-		matched = append(matched, cloneComponent(c))
+		matched = append(matched, m.enrichComponentLocked(cloneComponent(c), time.Now().UTC()))
 	}
 
 	etLabels := m.elementTypeLabelsLocked()
@@ -632,26 +634,28 @@ func (m *MemoryStore) QueryComponents(_ context.Context, req domain.ComponentQue
 		rolledBOMs = CollectRolledUpBOMs(allComps, activeRels, m.bomEntries)
 	}
 
+	now := time.Now().UTC()
 	q := strings.ToLower(strings.TrimSpace(req.Query))
 	matched := make([]domain.Component, 0, len(m.components))
 	for _, c := range m.components {
 		if c.DeletedAt != nil {
 			continue
 		}
+		enriched := m.enrichComponentLocked(cloneComponent(c), now)
 		if q != "" {
-			haystack := strings.ToLower(c.Name + " " + c.Description + " " + c.Type)
+			haystack := strings.ToLower(enriched.Name + " " + enriched.Description + " " + enriched.Type)
 			if !strings.Contains(haystack, q) {
 				continue
 			}
 		}
 		if HasBOMRules(req.Filter) {
-			if !MatchesFilterWithBOM(c, req.Filter, rolledBOMs[c.ID]) {
+			if !MatchesFilterWithBOM(enriched, req.Filter, rolledBOMs[enriched.ID]) {
 				continue
 			}
-		} else if !MatchesFilter(c, req.Filter) {
+		} else if !MatchesFilter(enriched, req.Filter) {
 			continue
 		}
-		matched = append(matched, cloneComponent(c))
+		matched = append(matched, enriched)
 	}
 
 	etLabels := m.elementTypeLabelsLocked()
@@ -974,7 +978,7 @@ func (m *MemoryStore) GetComponent(_ context.Context, id domain.ComponentID) (do
 	if !ok || c.DeletedAt != nil {
 		return domain.Component{}, domain.ErrNotFound
 	}
-	return cloneComponent(c), nil
+	return m.enrichComponentLocked(cloneComponent(c), time.Now().UTC()), nil
 }
 
 func (m *MemoryStore) CreateComponent(_ context.Context, comp domain.Component, changedBy, reason string) (domain.Component, error) {
@@ -1013,6 +1017,22 @@ func (m *MemoryStore) CreateComponent(_ context.Context, comp domain.Component, 
 	if comp.Attributes == nil {
 		comp.Attributes = map[string]any{}
 	}
+	if comp.OwnerUserID != nil && *comp.OwnerUserID != "" {
+		if _, exists := m.usersByID[*comp.OwnerUserID]; !exists {
+			return domain.Component{}, fmt.Errorf("%w: owner_user_id not found", domain.ErrValidation)
+		}
+	} else {
+		comp.OwnerUserID = nil
+	}
+	if domain.IsQualitySealEligible(comp.Type) {
+		comp.QualitySealStatus = domain.QualitySealUnverified
+	} else {
+		comp.QualitySealStatus = ""
+	}
+	comp.QualitySealConfirmedAt = nil
+	comp.QualitySealConfirmedBy = nil
+	comp.QualitySealExpiresAt = nil
+	comp.QualitySealReminderSentAt = nil
 	comp.Version = 1
 	comp.CreatedAt = now
 	comp.UpdatedAt = now
@@ -1029,7 +1049,7 @@ func (m *MemoryStore) CreateComponent(_ context.Context, comp domain.Component, 
 		ChangeReason: defaultReason(reason, "created"),
 	})
 
-	return cloneComponent(stored), nil
+	return m.enrichComponentLocked(cloneComponent(stored), now), nil
 }
 
 func (m *MemoryStore) UpdateComponent(_ context.Context, comp domain.Component, expectedVersion int64, changedBy, reason string) (domain.Component, error) {
@@ -1055,6 +1075,22 @@ func (m *MemoryStore) UpdateComponent(_ context.Context, comp domain.Component, 
 	existing.Description = comp.Description
 	existing.ParentID = comp.ParentID
 	existing.OwnerTeamID = comp.OwnerTeamID
+	if comp.OwnerUserID != nil && *comp.OwnerUserID != "" {
+		if _, exists := m.usersByID[*comp.OwnerUserID]; !exists {
+			return domain.Component{}, fmt.Errorf("%w: owner_user_id not found", domain.ErrValidation)
+		}
+		uid := *comp.OwnerUserID
+		existing.OwnerUserID = &uid
+	} else {
+		existing.OwnerUserID = nil
+		if domain.IsQualitySealEligible(existing.Type) {
+			existing.QualitySealStatus = domain.QualitySealUnverified
+			existing.QualitySealConfirmedAt = nil
+			existing.QualitySealConfirmedBy = nil
+			existing.QualitySealExpiresAt = nil
+			existing.QualitySealReminderSentAt = nil
+		}
+	}
 	if comp.LifecyclePhase != "" {
 		existing.LifecyclePhase = comp.LifecyclePhase
 	}
@@ -1095,7 +1131,7 @@ func (m *MemoryStore) UpdateComponent(_ context.Context, comp domain.Component, 
 		ChangeReason: defaultReason(reason, "updated"),
 	})
 
-	return cloneComponent(stored), nil
+	return m.enrichComponentLocked(cloneComponent(stored), now), nil
 }
 
 func (m *MemoryStore) DeleteComponent(_ context.Context, id domain.ComponentID, expectedVersion int64, changedBy, reason string) error {

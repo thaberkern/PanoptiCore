@@ -96,6 +96,19 @@
 - [x] Einheitlicher AI-Agent Skill (OpenCode & Claude Code) für PanoptiCore ADRs @status("Erledigt") #mcp #docs #adr !medium <!-- id: t-adr-05 -->
   SKILL.md unter .claude/skills/panopticore-adr/SKILL.md und .opencode/skills/panopticore-adr/SKILL.md für schema-konforme ADR-Erstellung via MCP.
 
+## Quality Seal & Asset Ownership (SPEC-0018)
+
+- [x] Migration 0013_quality_seal_and_owner, Domänenmodell & Store-Implementierung @status("Erledigt") #backend #quality-seal #metamodel !high <!-- id: t-qseal-01 -->
+  Erweiterung von components um owner_user_id und quality_seal_* Felder sowie Tabelle quality_seal_settings (Migration 0013), Zustandsautomat (unverified/valid/broken) für Assets ab Application aufwärts, Bestätigungs- & Intervall-Logik in PostgresStore & MemoryStore sowie KPI-Update (meta:has_owner, meta:quality_seal_valid) gemäß spec/0018-quality-seal-and-asset-ownership.md.
+- [x] Quality Seal REST API, User-Suche, Filter-Engine & MCP-Tools @status("Erledigt") #backend #api #mcp #filter #quality-seal !high <!-- id: t-qseal-02 -->
+  User-Suche (GET /api/v1/users?q=...), Bestätigungs-Endpunkt (POST /api/v1/components/{id}/quality-seal/confirm), Admin-Endpunkte (/api/v1/admin/quality-seal/settings & /assets), Filter-Pushdown (quality_seal_status, quality_seal_expires_at, owner_user_id) in filter_eval.go & postgres.go, Inventory-Spalten, OpenAPI 3.1 & MCP-Tool confirm_quality_seal.
+- [x] E-Mail-Benachrichtigungsdienst (internal/mail) & Quality Seal Scheduler @status("Erledigt") #backend #mail #quality-seal !high <!-- id: t-qseal-03 -->
+  Mailer-Abstraktion (SMTPMailer + LogMailer-Fallback), Hintergrund-Worker (StartQualitySealScheduler) für automatischen Siegelbruch nach Ablauf sowie einmalige 14-Tage-Vorab-Erinnerung per E-Mail an den zugewiesenen Owner inkl. Unit-Tests mit Mock-Mailer.
+- [x] Fact-Sheet Owner-Picker, Quality Seal Panel & Inventory-Filter im Frontend @status("Erledigt") #frontend #onyx #filter #quality-seal !high <!-- id: t-qseal-04 -->
+  Durchsuchbarer Owner-Picker und Quality-Seal-Status/Bestätigungs-Panel in ComponentDetailView.vue sowie Filter-Regeln (quality_seal_status, quality_seal_expires_at, owner_user_id) in AdvancedFilterBar.vue und Spalten/Badges in InventoryView.vue inkl. DE/EN i18n.
+- [x] Admin-UI für globales & individuelles Quality-Seal-Intervall (/admin) @status("Erledigt") #frontend #admin #onyx #quality-seal !medium <!-- id: t-qseal-05 -->
+  Neuer Admin-Tab "Qualitätssiegel" (AdminQualitySealManager.vue) in AdminView.vue zur Konfiguration des globalen Standard-Intervalls und der individuellen Bestätigungsintervalle je Asset ab Application aufwärts.
+
 ## Abgeschlossene Meilensteine
 
 - [x] Phase 1: Foundation, Governance, ADRs & Scaffolding (v0.1.0) @status("Erledigt") #phase1 !high <!-- id: t-p1-01 -->

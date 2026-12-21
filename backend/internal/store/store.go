@@ -121,6 +121,17 @@ type Repository interface {
 	CreateADR(ctx context.Context, adr domain.ArchitectureDecision, actor string) (domain.ArchitectureDecision, error)
 	UpdateADR(ctx context.Context, adr domain.ArchitectureDecision, expectedVersion int64, actor string) (domain.ArchitectureDecision, error)
 	DeleteADR(ctx context.Context, id string) error
+
+	// Quality Seal & Asset Ownership (SPEC-0018)
+	SearchUsers(ctx context.Context, query string, limit, offset int) ([]domain.User, int, error)
+	GetQualitySealSettings(ctx context.Context) (domain.QualitySealSettings, error)
+	UpdateQualitySealSettings(ctx context.Context, settings domain.QualitySealSettings) (domain.QualitySealSettings, error)
+	ListQualitySealAssets(ctx context.Context, filter domain.QualitySealAssetFilter) (domain.ComponentPage, error)
+	ConfirmQualitySeal(ctx context.Context, id domain.ComponentID, actorID domain.UserID, isAdmin bool, changedBy string) (domain.Component, error)
+	SetQualitySealInterval(ctx context.Context, id domain.ComponentID, intervalDays *int, changedBy string) (domain.Component, error)
+	ProcessQualitySealExpirations(ctx context.Context, now time.Time) ([]domain.Component, error)
+	ListQualitySealRemindersDue(ctx context.Context, now time.Time) ([]domain.Component, error)
+	MarkQualitySealReminderSent(ctx context.Context, id domain.ComponentID, sentAt time.Time) error
 }
 
 // DefaultCapabilityLevels returns the default global Level 1..3 hierarchy.

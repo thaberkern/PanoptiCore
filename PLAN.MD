@@ -58,3 +58,8 @@
 - [x] **Code Modularization & Bundle Splitting (`t-qa-02`):** Lazy route imports in `router/index.ts` and Vite `manualChunks` (`vendor-elk`, `vendor-vue-flow`, `vendor-onyx`, `vendor-vue`) reducing initial entry bundle from `2,306 KB` to **`57.9 KB`** (`18.0 KB` gzip).
 - [x] **Backend Test Coverage & Postgres Integration Suite (`t-qa-03`):** Direct unit tests for `internal/auth` (`81.5%`) and `internal/store` (`64.8%`), expanded `internal/mcp` tests (`50.3%`), and `//go:build integration` test suite (`postgres_integration_test.go`) verified against PostgreSQL 16 (`internal/...` total statement coverage raised from `45.1%` to **`65.2%`**).
 - [x] **Frontend Unit Tests (`t-qa-04`):** Vitest suites for `relationLabels.spec.ts`, `csvSanitize.spec.ts`, `auth.spec.ts`, and `preferences.spec.ts` (`11/11` tests across 4 files).
+
+---
+
+## Governance & Data Quality (`SPEC-0018`)
+- [x] **Quality Seal & Asset Ownership (`SPEC-0018`):** Migration `0013_quality_seal_and_owner`, first-class `owner_user_id` with user search (`GET /api/v1/users?q=...`), Quality Seal lifecycle (`unverified` / `valid` / `broken`) for `Application` and above, per-asset Admin intervals, inventory filtering & sorting, `internal/mail` + `internal/qualityseal` 14-day email reminder scheduler, MCP `confirm_quality_seal`, and Onyx UI.

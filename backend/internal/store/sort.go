@@ -82,6 +82,8 @@ func DefaultInventoryColumnConfig() domain.InventoryColumnConfig {
 			{Key: "type", Visible: true},
 			{Key: "element_type", Visible: true},
 			{Key: "lifecycle_phase", Visible: true},
+			{Key: "owner", Visible: true},
+			{Key: "quality_seal", Visible: true},
 			{Key: "version", Visible: true},
 			{Key: "attr:hosting_model", Visible: true},
 			{Key: "description", Visible: true},
@@ -161,6 +163,37 @@ func compareComponents(a, b domain.Component, etLabels map[string]string, sortBy
 		return strings.Compare(strings.ToLower(al), strings.ToLower(bl))
 	case "lifecycle_phase":
 		return strings.Compare(strings.ToLower(string(a.LifecyclePhase)), strings.ToLower(string(b.LifecyclePhase)))
+	case "owner", "owner_user_id":
+		ao, bo := "", ""
+		if a.OwnerUser != nil {
+			ao = a.OwnerUser.DisplayName
+		} else if a.OwnerUserID != nil {
+			ao = string(*a.OwnerUserID)
+		}
+		if b.OwnerUser != nil {
+			bo = b.OwnerUser.DisplayName
+		} else if b.OwnerUserID != nil {
+			bo = string(*b.OwnerUserID)
+		}
+		return strings.Compare(strings.ToLower(ao), strings.ToLower(bo))
+	case "quality_seal", "quality_seal_status":
+		return strings.Compare(strings.ToLower(string(a.QualitySealStatus)), strings.ToLower(string(b.QualitySealStatus)))
+	case "quality_seal_expires_at":
+		var at, bt time.Time
+		if a.QualitySealExpiresAt != nil {
+			at = *a.QualitySealExpiresAt
+		}
+		if b.QualitySealExpiresAt != nil {
+			bt = *b.QualitySealExpiresAt
+		}
+		switch {
+		case at.Before(bt):
+			return -1
+		case at.After(bt):
+			return 1
+		default:
+			return 0
+		}
 	case "version":
 		switch {
 		case a.Version < b.Version:

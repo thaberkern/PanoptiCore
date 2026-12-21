@@ -409,12 +409,20 @@ func (ec *evalContext) evalMetaRule(c domain.Component, rule domain.FilterRule) 
 	op := strings.ToLower(strings.TrimSpace(rule.Operator))
 	switch rule.Field {
 	case "meta:has_owner":
-		hasOwner := (c.OwnerTeamID != nil && *c.OwnerTeamID != "") || ec.ownerSubsByComp[c.ID]
+		hasOwner := (c.OwnerUserID != nil && *c.OwnerUserID != "") || (c.OwnerTeamID != nil && *c.OwnerTeamID != "") || ec.ownerSubsByComp[c.ID]
 		expected := toBool(rule.Value)
 		if op == "neq" {
 			return hasOwner != expected
 		}
 		return hasOwner == expected
+
+	case "meta:quality_seal_valid":
+		valid := domain.IsQualitySealEligible(c.Type) && c.QualitySealStatus == domain.QualitySealValid
+		expected := toBool(rule.Value)
+		if op == "neq" {
+			return valid != expected
+		}
+		return valid == expected
 
 	case "meta:attributes_complete":
 		complete := ec.areRequiredAttributesComplete(c)

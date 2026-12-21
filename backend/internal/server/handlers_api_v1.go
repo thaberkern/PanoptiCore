@@ -223,6 +223,18 @@ func (h *apiHandler) handlePatchComponent(w http.ResponseWriter, r *http.Request
 			existing.OwnerTeamID = &v
 		}
 	}
+	if raw, ok := patch["owner_user_id"]; ok {
+		if string(raw) == "null" {
+			existing.OwnerUserID = nil
+		} else {
+			var v domain.UserID
+			if err := json.Unmarshal(raw, &v); err != nil {
+				writeError(r.Context(), h.logger, w, http.StatusBadRequest, "invalid owner_user_id field")
+				return
+			}
+			existing.OwnerUserID = &v
+		}
+	}
 	if raw, ok := patch["tags"]; ok {
 		if string(raw) == "null" {
 			existing.Tags = []string{}
