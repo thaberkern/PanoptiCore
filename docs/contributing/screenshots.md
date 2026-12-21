@@ -22,4 +22,4 @@ Place all screenshots under `docs/public/images/` using lowercase kebab-case nam
    ```markdown
    ![Inventory Advanced Filters](/images/inventory-advanced-filters.png)
    ```
-   *(VitePress automatically prepends the configured `base` path `/panopticore/`.)*
+   *(VitePress automatically prepends the configured `base` path `/PanoptiCore/`.)*

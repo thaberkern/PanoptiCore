@@ -7,13 +7,13 @@ export default withMermaid(
     description:
       'Enterprise Architecture Management (EAM) & Schwarz ARM Platform — User, Admin, Operator & Integration Documentation',
     lang: 'en-US',
-    base: '/panopticore/',
+    base: '/PanoptiCore/',
     cleanUrls: true,
     lastUpdated: true,
     ignoreDeadLinks: false,
 
     head: [
-      ['link', { rel: 'icon', type: 'image/svg+xml', href: '/panopticore/favicon.svg' }],
+      ['link', { rel: 'icon', type: 'image/svg+xml', href: '/PanoptiCore/favicon.svg' }],
       ['meta', { name: 'theme-color', content: '#0B2545' }],
     ],
 
