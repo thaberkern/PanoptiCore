@@ -26,6 +26,7 @@ export function applyColorSchemeToDocument(scheme: ColorSchemeValue, prefersDark
   const isDark = scheme === "dark" || (scheme === "auto" && prefersDark);
   document.documentElement.classList.toggle("dark", isDark);
   document.documentElement.classList.toggle("light", !isDark);
+  document.documentElement.setAttribute("data-mode", isDark ? "dark" : "light");
 }
 
 export const usePreferencesStore = defineStore("preferences", () => {

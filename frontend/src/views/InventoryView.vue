@@ -78,7 +78,17 @@ const columnConfig = ref<InventoryColumnConfigDTO>({
 const showColumnEditor = ref(false);
 
 // Search & filters
-const searchQuery = ref("");
+const searchQuery = ref(typeof route.query.q === "string" ? route.query.q : "");
+
+watch(
+  () => route.query.q,
+  (nextQ) => {
+    const val = typeof nextQ === "string" ? nextQ : "";
+    if (val !== searchQuery.value) {
+      searchQuery.value = val;
+    }
+  },
+);
 const selectedType = ref("");
 const advancedFilter = ref<AdvancedFilterDTO>({ combinator: "AND", rules: [] });
 const loading = ref(false);

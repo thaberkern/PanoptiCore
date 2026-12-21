@@ -1,0 +1,729 @@
+/* ==========================================================================
+   Mokka Barista "Harbor Mint" Design System for PanoptiCore
+   Ported from github.com/thaberkern/Mokka-Barista (crates/crema/src/ui.rs)
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Geist';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/geist-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/geist-mono-latin.woff2') format('woff2');
+}
+
+:root,
+[data-mode="light"],
+html.light {
+  color-scheme: light;
+  --background: #F5F7FA;
+  --surface: #FFFFFF;
+  --surface-2: #F7F9FB;
+  --foreground: #0F1B2D;
+  --ink: #0F1B2D;
+  --muted: #5F6B7E;
+  --border: #E4E8EE;
+  --border-strong: #D3D9E2;
+  --border-subtle: #EEF1F5;
+  --hover: rgb(15 27 45 / 0.05);
+  --card-shadow: 0 1px 2px rgb(15 27 45 / 0.04), 0 1px 3px rgb(15 27 45 / 0.03);
+  --pop-shadow: 0 10px 30px -8px rgb(15 27 45 / 0.22), 0 2px 6px rgb(15 27 45 / 0.06);
+
+  --accent: #3EE6B0;
+  --accent-fg: #062A1F;
+  --accent-strong: #2CCB98;
+  --accent-soft: #DDFBF0;
+  --accent-text: #0A7A58;
+  --accent-shadow: 0 1px 2px rgb(10 122 88 / 0.18), 0 4px 12px -4px rgb(44 203 152 / 0.45);
+  --focus-ring: 0 0 0 3px rgb(62 230 176 / 0.35);
+
+  --neg: #D93036;
+  --neg-soft: #FDECEC;
+  --warn: #D97706;
+  --warn-soft: #FEF3C7;
+
+  --side: #0B2545;
+  --side-text: #FFFFFF;
+  --side-muted: #A9B8CC;
+  --side-border: #0B2545;
+  --side-hover: rgb(255 255 255 / 0.06);
+  --side-active: rgb(62 230 176 / 0.14);
+  --side-active-text: #5EF0C2;
+  --brand-wave: #8DA9C4;
+
+  --backdrop: rgb(11 37 69 / 0.45);
+
+  --font: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Onyx Design Token Bridge (Light) */
+  --onyx-font-family: var(--font);
+  --onyx-font-family-h1: var(--font);
+  --onyx-font-family-h2: var(--font);
+  --onyx-font-family-h3: var(--font);
+  --onyx-font-family-data: var(--font-mono);
+  --onyx-color-base-background-blank: var(--surface);
+  --onyx-color-base-background-tinted: var(--surface-2);
+  --onyx-color-base-neutral-100: var(--surface-2);
+  --onyx-color-base-neutral-200: var(--border-subtle);
+  --onyx-color-component-border-neutral: var(--border);
+  --onyx-color-text-icons-neutral-intense: var(--foreground);
+  --onyx-color-text-icons-neutral-medium: var(--muted);
+  --onyx-color-base-primary-500: var(--accent-strong);
+  --onyx-color-base-primary-600: var(--accent-text);
+  --onyx-color-text-icons-primary-intense: var(--accent-text);
+  --onyx-radius-sm: 8px;
+  --onyx-radius-md: 12px;
+  --onyx-radius-lg: 16px;
+}
+
+[data-mode="dark"],
+html.dark {
+  color-scheme: dark;
+  --background: #0A1322;
+  --surface: #0F1B2E;
+  --surface-2: #13223A;
+  --foreground: #E7EDF5;
+  --ink: #E7EDF5;
+  --muted: #8A9AB2;
+  --border: #1C2A40;
+  --border-strong: #2A3A54;
+  --border-subtle: #16233A;
+  --hover: rgb(255 255 255 / 0.06);
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  --pop-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.04);
+
+  --accent: #3EE6B0;
+  --accent-fg: #062A1F;
+  --accent-strong: #3EE6B0;
+  --accent-soft: rgb(62 230 176 / 0.14);
+  --accent-text: #5EF0C2;
+  --accent-shadow: 0 0 0 1px rgb(62 230 176 / 0.25), 0 6px 18px -8px rgb(62 230 176 / 0.6);
+
+  --neg: #FF6B6B;
+  --neg-soft: rgb(255 107 107 / 0.12);
+  --warn: #FBBF24;
+  --warn-soft: rgb(251 191 36 / 0.14);
+
+  --side: #071020;
+  --side-text: #FFFFFF;
+  --side-muted: #8A9AB2;
+  --side-border: #152238;
+  --side-hover: rgb(255 255 255 / 0.06);
+  --side-active: rgb(62 230 176 / 0.14);
+  --side-active-text: #5EF0C2;
+  --brand-wave: #8DA9C4;
+
+  --backdrop: rgb(0 0 0 / 0.6);
+
+  /* Onyx Design Token Bridge (Dark) */
+  --onyx-color-base-background-blank: var(--surface);
+  --onyx-color-base-background-tinted: var(--surface-2);
+  --onyx-color-base-neutral-100: var(--surface-2);
+  --onyx-color-base-neutral-200: var(--border);
+  --onyx-color-component-border-neutral: var(--border);
+  --onyx-color-text-icons-neutral-intense: var(--foreground);
+  --onyx-color-text-icons-neutral-medium: var(--muted);
+  --onyx-color-base-primary-500: var(--accent);
+  --onyx-color-base-primary-600: var(--accent-strong);
+  --onyx-color-text-icons-primary-intense: var(--accent-text);
+}
+
+/* ---------- Base Typography & Reset ---------- */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 15px;
+  background: var(--background);
+  color: var(--foreground);
+  min-height: 100vh;
+}
+
+a {
+  color: var(--accent-text);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+h1, h2, h3, .onyx-headline {
+  font-family: var(--font);
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+
+code, pre, kbd {
+  font-family: var(--font-mono);
+}
+
+/* ---------- App Shell: Navy Sidebar + Workspace Frame ---------- */
+.mokka-app {
+  min-height: 100vh;
+  display: flex;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.mokka-side {
+  width: 240px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--side);
+  color: var(--side-text);
+  border-right: 1px solid var(--side-border);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  z-index: 30;
+}
+
+.mokka-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.mokka-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.75rem;
+  color: var(--side-text);
+  font-size: 1.125rem;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+.mokka-brand:hover {
+  text-decoration: none;
+}
+.mokka-brand img {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.mokka-brand b {
+  font-weight: 700;
+}
+.mokka-brand .wave {
+  color: var(--brand-wave);
+  font-weight: 400;
+}
+
+.mokka-side-toggle {
+  display: none;
+  border: none;
+  background: transparent;
+  color: var(--side-text);
+  padding: 0.45rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.mokka-side-toggle:hover {
+  background: var(--side-hover);
+}
+
+.mokka-side-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 0.25rem;
+}
+
+.mokka-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.mokka-nav-label {
+  padding: 0.5rem 0.75rem 0.25rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--side-muted);
+  opacity: 0.8;
+}
+
+.mokka-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  color: var(--side-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  white-space: nowrap;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  transition: background-color 0.15s, color 0.15s;
+  text-decoration: none;
+}
+
+.mokka-nav-item :deep(svg),
+.mokka-nav-item svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.mokka-nav-item:hover {
+  background: var(--side-hover);
+  color: var(--side-text);
+  text-decoration: none;
+}
+
+.mokka-nav-item.active,
+.mokka-nav-item.router-link-exact-active {
+  background: var(--side-active);
+  color: var(--side-active-text);
+  font-weight: 500;
+}
+
+.mokka-nav-sep {
+  border: 0;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+  margin: 0.5rem 0.75rem;
+}
+
+.mokka-side-foot {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.mokka-side-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.mokka-side-chip {
+  flex: 1;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.04);
+  color: var(--side-muted);
+  border-radius: 7px;
+  padding: 0.3rem 0.45rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: center;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+.mokka-side-chip:hover {
+  background: var(--side-hover);
+  color: var(--side-text);
+  border-color: rgb(255 255 255 / 0.25);
+}
+
+.mokka-sidebar-footer {
+  font-size: 0.75rem;
+  color: var(--side-muted);
+  padding: 0.25rem 0.75rem;
+  opacity: 0.8;
+  font-family: var(--font-mono);
+}
+
+/* ---------- Main Content Area & Topbar ---------- */
+.mokka-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.mokka-top-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem 2rem 0;
+}
+
+.mokka-search-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  max-width: 520px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 0 0.35rem 0 0.75rem;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.mokka-search-pill:focus-within {
+  border-color: var(--accent-strong);
+  box-shadow: var(--focus-ring);
+}
+.mokka-search-pill svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.mokka-search-pill input {
+  border: none;
+  background: transparent;
+  color: var(--foreground);
+  outline: none;
+  flex: 1;
+  min-width: 100px;
+  font: inherit;
+  font-size: 0.875rem;
+  padding: 0.5rem 0;
+  box-shadow: none;
+}
+
+.mokka-search-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0.32rem 0.6rem;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 500;
+  font-size: 0.8rem;
+}
+.mokka-search-btn:hover {
+  background: var(--hover);
+  color: var(--foreground);
+}
+
+.mokka-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-left: auto;
+  position: relative;
+}
+
+.mokka-role-pill {
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.mokka-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.8rem;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: var(--accent-shadow);
+}
+
+.mokka-profile-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 220px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--pop-shadow);
+  padding: 0.45rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  z-index: 50;
+}
+
+.mokka-profile-header {
+  padding: 0.45rem 0.65rem 0.55rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0.2rem;
+}
+.mokka-profile-header strong {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--foreground);
+}
+.mokka-profile-header span {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.mokka-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.65rem;
+  border: none;
+  background: transparent;
+  color: var(--foreground);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+}
+.mokka-menu-item:hover {
+  background: var(--hover);
+}
+.mokka-menu-item--danger {
+  color: var(--neg);
+}
+.mokka-menu-item--danger:hover {
+  background: var(--neg-soft);
+}
+
+.mokka-workspace-frame {
+  flex: 1;
+  display: flex;
+  padding: 1.1rem 2rem 2rem;
+  min-width: 0;
+}
+
+.mokka-main-panel {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
+  padding: 1.5rem 1.75rem;
+}
+
+/* ---------- Buttons, Alerts & Auth (Mokka Barista) ---------- */
+.mokka-btn-primary,
+.mokka-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.52rem 1rem;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.mokka-btn-primary {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+  box-shadow: var(--accent-shadow);
+}
+.mokka-btn-primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+.mokka-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.mokka-btn-outline {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--foreground);
+}
+.mokka-btn-outline:hover {
+  background: var(--hover);
+}
+
+.mokka-auth-wrap {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  gap: 1.25rem;
+  background: var(--background);
+}
+
+.mokka-auth-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: var(--foreground);
+  font-size: 1.45rem;
+  letter-spacing: -0.02em;
+}
+.mokka-auth-brand img {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+.mokka-auth-brand b {
+  font-weight: 700;
+}
+.mokka-auth-brand .wave {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.mokka-login-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.75rem;
+  box-shadow: var(--card-shadow);
+}
+
+.mokka-alert {
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid;
+  font-size: 0.85rem;
+  font-weight: 500;
+  margin-bottom: 1rem;
+}
+.mokka-alert--warn {
+  background: var(--warn-soft);
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  color: var(--warn);
+}
+.mokka-alert--err {
+  background: var(--neg-soft);
+  border-color: color-mix(in srgb, var(--neg) 45%, transparent);
+  color: var(--neg);
+}
+
+/* ---------- Seamless Onyx Component Overrides (Harbor Mint Look) ---------- */
+.mokka-main-panel .onyx-page {
+  padding: 0 !important;
+  background: transparent !important;
+  min-height: 0 !important;
+}
+.mokka-main-panel .onyx-page__main {
+  padding: 0 !important;
+}
+
+.onyx-card {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+.onyx-button--primary.onyx-button--default {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: var(--accent-fg) !important;
+  box-shadow: var(--accent-shadow);
+  font-weight: 500;
+}
+.onyx-button--primary.onyx-button--default:hover:not(:disabled) {
+  background: var(--accent-strong) !important;
+  border-color: var(--accent-strong) !important;
+}
+
+.onyx-button {
+  border-radius: 8px !important;
+  font-family: var(--font) !important;
+}
+
+.onyx-table-wrapper {
+  border: 1px solid var(--border) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+}
+
+.onyx-table th {
+  font-size: 0.72rem !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+  color: var(--muted) !important;
+  background: var(--surface-2) !important;
+  border-bottom: 1px solid var(--border) !important;
+}
+
+.onyx-table td {
+  border-bottom: 1px solid var(--border-subtle) !important;
+  font-size: 0.875rem !important;
+}
+
+.onyx-table tbody tr:hover td {
+  background: var(--hover) !important;
+}
+
+/* ---------- Responsive (Mobile Sidebar) ---------- */
+@media (max-width: 860px) {
+  .mokka-app {
+    flex-direction: column;
+  }
+  .mokka-side {
+    width: 100%;
+    height: auto;
+    position: sticky;
+    top: 0;
+    padding: 0.65rem 1rem;
+  }
+  .mokka-brand {
+    margin-bottom: 0;
+    padding: 0.25rem 0;
+  }
+  .mokka-side-toggle {
+    display: inline-flex;
+  }
+  .mokka-side-body {
+    display: none;
+    padding-top: 0.5rem;
+  }
+  .mokka-side.open .mokka-side-body {
+    display: flex;
+  }
+  .mokka-top-bar {
+    padding: 0.9rem 1rem 0;
+  }
+  .mokka-workspace-frame {
+    padding: 0.9rem 1rem 1.5rem;
+  }
+  .mokka-main-panel {
+    padding: 1rem;
+    border-radius: 12px;
+  }
+}

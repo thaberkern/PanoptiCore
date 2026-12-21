@@ -1,19 +1,7 @@
 <script setup lang="ts">
-import { iconLogin, iconLogout } from "@sit-onyx/icons";
-import {
-  OnyxAppLayout,
-  OnyxColorSchemeMenuItem,
-  OnyxLanguageMenuItem,
-  OnyxMenuItem,
-  OnyxNavBar,
-  OnyxNavItem,
-  OnyxTag,
-  OnyxUserMenu,
-  type SelectDialogOption,
-} from "sit-onyx";
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
+import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 import {
   iconAdminDuotone,
   iconArmDiagramDuotone,
@@ -21,92 +9,269 @@ import {
   iconDashboardDuotone,
   iconInventoryDuotone,
 } from "@/assets/duotoneIcons";
-import type { SupportedLocale } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import { usePreferencesStore } from "@/stores/preferences";
 
 const { t } = useI18n();
 const authStore = useAuthStore();
 const preferences = usePreferencesStore();
+const route = useRoute();
 const router = useRouter();
 
-const sidebarExpanded = ref(true);
-const appVersion = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.7.0";
+const mobileMenuOpen = ref(false);
+const profileMenuOpen = ref(false);
+const globalSearch = ref("");
+const appVersion = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.8.1";
 
-const languageOptions: SelectDialogOption<SupportedLocale>[] = [
-  { value: "de-DE", label: "Deutsch" },
-  { value: "en-US", label: "English" },
-];
+const isLoginRoute = computed(() => route.name === "login");
 
-const userMenuName = computed(
+const userDisplayName = computed(
   () => authStore.principal?.displayName ?? t("nav.guestUser"),
 );
 
-const userMenuDescription = computed(() => {
-  if (!authStore.principal) return t("nav.settings");
-  return `${authStore.principal.email} (${authStore.principal.roles.join(", ")})`;
+const userInitials = computed(() => {
+  const name = userDisplayName.value.trim();
+  if (!name) return "PC";
+  const parts = name.split(/\s+/);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
 });
 
+const primaryRole = computed(() => authStore.principal?.roles?.[0] ?? "");
+
+const themeLabel = computed(() => {
+  if (preferences.colorScheme === "dark") return "Dark";
+  if (preferences.colorScheme === "light") return "Light";
+  return "Auto";
+});
+
+function cycleTheme() {
+  if (preferences.colorScheme === "light") {
+    preferences.colorScheme = "dark";
+  } else if (preferences.colorScheme === "dark") {
+    preferences.colorScheme = "auto";
+  } else {
+    preferences.colorScheme = "light";
+  }
+}
+
+function toggleLocale() {
+  preferences.locale = preferences.locale === "de-DE" ? "en-US" : "de-DE";
+}
+
+function submitGlobalSearch() {
+  const q = globalSearch.value.trim();
+  router.push({ path: "/inventory", query: q ? { q } : undefined });
+}
+
+function closeMenusOnOutsideClick(ev: MouseEvent) {
+  const target = ev.target as HTMLElement | null;
+  if (!target?.closest(".mokka-top-actions")) {
+    profileMenuOpen.value = false;
+  }
+}
+
 async function handleLogout() {
+  profileMenuOpen.value = false;
+  mobileMenuOpen.value = false;
   authStore.clearSession();
   await router.push("/login");
 }
+
+onMounted(() => {
+  document.addEventListener("click", closeMenusOnOutsideClick);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("click", closeMenusOnOutsideClick);
+});
 </script>
 
 <template>
-  <OnyxAppLayout nav-bar-alignment="left">
-    <template #navBar>
-      <OnyxNavBar
-        v-model:expanded="sidebarExpanded"
-        app-name="PanotpiCore"
-        logo-url="/favicon.svg"
-        orientation="vertical"
-      >
-        <OnyxNavItem :label="t('nav.dashboard')" link="/" :icon="iconDashboardDuotone" />
-        <OnyxNavItem :label="t('nav.inventory')" link="/inventory" :icon="iconInventoryDuotone" />
-        <OnyxNavItem :label="t('nav.armDiagrams')" link="/arm-diagrams" :icon="iconArmDiagramDuotone" />
-        <OnyxNavItem :label="t('nav.capabilities')" link="/capabilities" :icon="iconCapabilityMapDuotone" />
-        <OnyxNavItem
-          v-if="authStore.hasRole('Admin')"
-          :label="t('nav.admin')"
-          link="/admin"
-          :icon="iconAdminDuotone"
-        />
+  <RouterView v-if="isLoginRoute" />
 
-        <template #contextArea>
-          <div class="sidebar-version">
-            <OnyxTag :label="`v${appVersion}`" color="neutral" density="compact" />
+  <div v-else class="mokka-app">
+    <aside class="mokka-side" :class="{ open: mobileMenuOpen }">
+      <div class="mokka-side-head">
+        <RouterLink to="/" class="mokka-brand" @click="mobileMenuOpen = false">
+          <img src="/favicon.svg" alt="PanoptiCore" />
+          <span><b>Panopti</b><span class="wave">Core</span></span>
+        </RouterLink>
+
+        <button
+          type="button"
+          class="mokka-side-toggle"
+          aria-label="Toggle navigation"
+          @click="mobileMenuOpen = !mobileMenuOpen"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="mokka-side-body">
+        <div class="mokka-nav-label">Workspace</div>
+        <nav class="mokka-nav-list" aria-label="Main navigation">
+          <RouterLink
+            to="/"
+            class="mokka-nav-item"
+            :class="{ active: route.path === '/' }"
+            @click="mobileMenuOpen = false"
+          >
+            <span class="mokka-nav-icon" v-html="iconDashboardDuotone" />
+            <span>{{ t("nav.dashboard") }}</span>
+          </RouterLink>
+
+          <RouterLink
+            to="/inventory"
+            class="mokka-nav-item"
+            :class="{ active: route.path.startsWith('/inventory') || route.path.startsWith('/components') }"
+            @click="mobileMenuOpen = false"
+          >
+            <span class="mokka-nav-icon" v-html="iconInventoryDuotone" />
+            <span>{{ t("nav.inventory") }}</span>
+          </RouterLink>
+
+          <RouterLink
+            to="/arm-diagrams"
+            class="mokka-nav-item"
+            :class="{ active: route.path.startsWith('/arm-diagrams') }"
+            @click="mobileMenuOpen = false"
+          >
+            <span class="mokka-nav-icon" v-html="iconArmDiagramDuotone" />
+            <span>{{ t("nav.armDiagrams") }}</span>
+          </RouterLink>
+
+          <RouterLink
+            to="/capabilities"
+            class="mokka-nav-item"
+            :class="{ active: route.path.startsWith('/capabilities') }"
+            @click="mobileMenuOpen = false"
+          >
+            <span class="mokka-nav-icon" v-html="iconCapabilityMapDuotone" />
+            <span>{{ t("nav.capabilities") }}</span>
+          </RouterLink>
+        </nav>
+
+        <template v-if="authStore.hasRole('Admin')">
+          <hr class="mokka-nav-sep" />
+          <div class="mokka-nav-label">Governance</div>
+          <nav class="mokka-nav-list" aria-label="Admin navigation">
+            <RouterLink
+              to="/admin"
+              class="mokka-nav-item"
+              :class="{ active: route.path.startsWith('/admin') }"
+              @click="mobileMenuOpen = false"
+            >
+              <span class="mokka-nav-icon" v-html="iconAdminDuotone" />
+              <span>{{ t("nav.admin") }}</span>
+            </RouterLink>
+          </nav>
+        </template>
+
+        <div class="mokka-side-foot">
+          <hr class="mokka-nav-sep" />
+          <div class="mokka-side-controls">
+            <button type="button" class="mokka-side-chip" title="Switch theme" @click="cycleTheme">
+              Theme: {{ themeLabel }}
+            </button>
+            <button type="button" class="mokka-side-chip" title="Switch language" @click="toggleLocale">
+              {{ preferences.locale === "de-DE" ? "DE" : "EN" }}
+            </button>
           </div>
 
-          <OnyxUserMenu :full-name="userMenuName" :description="userMenuDescription">
-            <OnyxColorSchemeMenuItem v-model="preferences.colorScheme" />
-            <OnyxLanguageMenuItem v-model="preferences.locale" :options="languageOptions" />
-            <OnyxMenuItem
-              v-if="authStore.isAuthenticated"
-              :label="t('nav.signOut')"
-              :icon="iconLogout"
-              color="danger"
-              @click="handleLogout"
-            />
-            <OnyxMenuItem
-              v-else
-              :label="t('nav.signIn')"
-              :icon="iconLogin"
-              link="/login"
-            />
-          </OnyxUserMenu>
-        </template>
-      </OnyxNavBar>
-    </template>
+          <button
+            v-if="authStore.isAuthenticated"
+            type="button"
+            class="mokka-nav-item"
+            @click="handleLogout"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" stroke-linecap="round" />
+              <polyline points="16 17 21 12 16 7" stroke-linecap="round" stroke-linejoin="round" />
+              <line x1="21" y1="12" x2="9" y2="12" stroke-linecap="round" />
+            </svg>
+            <span>{{ t("nav.signOut") }}</span>
+          </button>
 
-    <RouterView />
-  </OnyxAppLayout>
+          <RouterLink v-else to="/login" class="mokka-nav-item" @click="mobileMenuOpen = false">
+            <span>{{ t("nav.signIn") }}</span>
+          </RouterLink>
+
+          <div class="mokka-sidebar-footer">PanoptiCore v{{ appVersion }}</div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="mokka-content">
+      <header class="mokka-top-bar">
+        <form class="mokka-search-pill" @submit.prevent="submitGlobalSearch">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" stroke-linecap="round" />
+          </svg>
+          <input
+            v-model="globalSearch"
+            type="search"
+            :placeholder="t('inventory.searchPlaceholder')"
+            aria-label="Global Fact Sheet search"
+          />
+          <button type="submit" class="mokka-search-btn">Search</button>
+        </form>
+
+        <div class="mokka-top-actions">
+          <span v-if="primaryRole" class="mokka-role-pill">{{ primaryRole }}</span>
+          <button
+            type="button"
+            class="mokka-avatar"
+            :title="userDisplayName"
+            @click.stop="profileMenuOpen = !profileMenuOpen"
+          >
+            {{ userInitials }}
+          </button>
+
+          <div v-if="profileMenuOpen" class="mokka-profile-menu">
+            <div class="mokka-profile-header">
+              <strong>{{ userDisplayName }}</strong>
+              <span v-if="authStore.principal">{{ authStore.principal.email }}</span>
+            </div>
+            <button type="button" class="mokka-menu-item" @click="cycleTheme">
+              Theme: {{ themeLabel }}
+            </button>
+            <button type="button" class="mokka-menu-item" @click="toggleLocale">
+              Language: {{ preferences.locale === "de-DE" ? "Deutsch" : "English" }}
+            </button>
+            <button
+              v-if="authStore.isAuthenticated"
+              type="button"
+              class="mokka-menu-item mokka-menu-item--danger"
+              @click="handleLogout"
+            >
+              {{ t("nav.signOut") }}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div class="mokka-workspace-frame">
+        <main class="mokka-main-panel">
+          <RouterView />
+        </main>
+      </div>
+    </div>
+  </div>
 </template>
 
 <style scoped lang="scss">
-.sidebar-version {
-  display: flex;
+.mokka-nav-icon {
+  display: inline-flex;
   align-items: center;
-  padding: var(--onyx-spacing-2xs) var(--onyx-spacing-xs);
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 </style>
