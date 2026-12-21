@@ -109,6 +109,26 @@
 - [x] Admin-UI für globales & individuelles Quality-Seal-Intervall (/admin) @status("Erledigt") #frontend #admin #onyx #quality-seal !medium <!-- id: t-qseal-05 -->
   Neuer Admin-Tab "Qualitätssiegel" (AdminQualitySealManager.vue) in AdminView.vue zur Konfiguration des globalen Standard-Intervalls und der individuellen Bestätigungsintervalle je Asset ab Application aufwärts.
 
+## Linux Server Operations Scripts (SPEC-0019)
+
+- [x] Produktions-Compose & Env-Template (deploy/docker-compose.yml & deploy/.env.example) @status("Erledigt") #deploy #ops #docker !high <!-- id: t-ops-01 -->
+  Erweiterung von deploy/docker-compose.yml um .env-Integration, restart: unless-stopped, Healthchecks und SMTP/Quality-Seal-Variablen sowie Erstellung von deploy/.env.example und deploy/scripts/lib/common.sh gemäß spec/0019-linux-server-ops-scripts.md.
+- [x] Installations- & Update-Skripte (deploy/scripts/install.sh & update.sh) @status("Erledigt") #deploy #ops #bash !high <!-- id: t-ops-02 -->
+  Implementierung von install.sh (Voraussetzungs-Checks, Secret-Generierung mit chmod 600, Git-Checkout, Compose Build/Start, Health-Polling) und update.sh (Pre-Update-Backup, Git Fetch/Pull, Rebuild/Restart, Rollback-Hinweise).
+- [x] Backup-, Restore-Skripte & Ops-Dokumentation (backup.sh, restore.sh, deploy/README.md) @status("Erledigt") #deploy #ops #bash !high <!-- id: t-ops-03 -->
+  Implementierung von backup.sh (pg_dump -Fc + .env + sha256sum metadata.txt + Retention), restore.sh (Checksummen-Validierung, Service-Stop, pg_restore, Restart & Healthcheck), ShellCheck-Prüfung und deploy/README.md.
+
+## Operator & User Documentation (SPEC-0020)
+
+- [x] VitePress-Setup & Harbor-Mint-Theme (`docs/.vitepress/`) @status("Erledigt") #docs #frontend #design !high <!-- id: t-doc-01 -->
+  Einrichtung von VitePress inkl. Mermaid-Plugin, lokaler Suche, Geist/Geist-Mono-Fonts und Harbor-Mint-Theme (Light/Dark-Parität zu mokka-theme.css) gemäß spec/0020-operator-and-user-documentation.md.
+- [x] Benutzer-, Admin- & Integrations-Dokumentation (`docs/user-guide/`, `docs/admin-guide/`, `docs/integrations/`) @status("Erledigt") #docs #api #mcp !high <!-- id: t-doc-02 -->
+  Englische Dokumentation aller Anwender- und Admin-Workflows (Inventory, Filter, Capability Maps, ARM, ADRs, SBOM, Quality Seal) sowie REST-API & MCP-Guide inkl. Screenshot-Leitfaden.
+- [x] Betreiber-Dokumentation (Docker Compose, Kubernetes & Cloud Foundry) + `deploy/cf/` @status("Erledigt") #docs #ops #k8s #cloudfoundry !high <!-- id: t-doc-03 -->
+  Betreiberhandbuch für Architektur, Env-Vars, Backup/Restore, Docker Compose, Kubernetes und Cloud Foundry inkl. deploy/cf/manifest.yml & Staticfile.
+- [x] GitHub Pages CI/CD-Workflow (`.github/workflows/docs.yml`) & Build-Verifikation @status("Erledigt") #docs #ci #github-pages !high <!-- id: t-doc-04 -->
+  GitHub Actions Workflow für automatischen VitePress-Build, Dead-Link-Check und Deployment auf GitHub Pages sowie erfolgreiche lokale Build-Prüfung.
+
 ## Abgeschlossene Meilensteine
 
 - [x] Phase 1: Foundation, Governance, ADRs & Scaffolding (v0.1.0) @status("Erledigt") #phase1 !high <!-- id: t-p1-01 -->

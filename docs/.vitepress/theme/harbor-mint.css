@@ -1,0 +1,170 @@
+/* ==========================================================================
+   PanoptiCore Documentation — Harbor Mint Design System for VitePress
+   Mirrors frontend/src/styles/mokka-theme.css
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Geist';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/geist-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/geist-mono-latin.woff2') format('woff2');
+}
+
+:root {
+  --vp-font-family-base: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --vp-font-family-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Harbor Mint Light Surfaces */
+  --vp-c-bg: #F5F7FA;
+  --vp-c-bg-alt: #FFFFFF;
+  --vp-c-bg-elv: #FFFFFF;
+  --vp-c-bg-soft: #F7F9FB;
+
+  /* Harbor Mint Light Typography & Borders */
+  --vp-c-text-1: #0F1B2D;
+  --vp-c-text-2: #5F6B7E;
+  --vp-c-text-3: #7A8699;
+  --vp-c-border: #E4E8EE;
+  --vp-c-divider: #E4E8EE;
+  --vp-c-gutter: #EEF1F5;
+
+  /* Mint Brand Accents */
+  --vp-c-brand-1: #0A7A58;
+  --vp-c-brand-2: #2CCB98;
+  --vp-c-brand-3: #3EE6B0;
+  --vp-c-brand-soft: #DDFBF0;
+
+  /* Deep Navy Sidebar & Hero */
+  --hm-navy: #0B2545;
+  --hm-navy-active: rgb(62 230 176 / 0.14);
+  --hm-mint-bright: #5EF0C2;
+
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #0B2545 15%, #0A7A58 75%, #2CCB98 100%);
+  --vp-home-hero-image-background-image: radial-gradient(circle, rgb(62 230 176 / 0.25) 0%, rgb(11 37 69 / 0.08) 70%);
+  --vp-home-hero-image-filter: blur(44px);
+
+  --vp-button-brand-bg: #0B2545;
+  --vp-button-brand-text: #FFFFFF;
+  --vp-button-brand-border: #0B2545;
+  --vp-button-brand-hover-bg: #13355F;
+  --vp-button-brand-hover-text: #5EF0C2;
+  --vp-button-brand-hover-border: #13355F;
+
+  --vp-custom-block-tip-border: #2CCB98;
+  --vp-custom-block-tip-text: #062A1F;
+  --vp-custom-block-tip-bg: #DDFBF0;
+}
+
+html.dark {
+  --vp-c-bg: #0A1322;
+  --vp-c-bg-alt: #0F1B2E;
+  --vp-c-bg-elv: #13223A;
+  --vp-c-bg-soft: #13223A;
+
+  --vp-c-text-1: #E7EDF5;
+  --vp-c-text-2: #8A9AB2;
+  --vp-c-text-3: #64748B;
+  --vp-c-border: #1C2A40;
+  --vp-c-divider: #1C2A40;
+  --vp-c-gutter: #16233A;
+
+  --vp-c-brand-1: #5EF0C2;
+  --vp-c-brand-2: #3EE6B0;
+  --vp-c-brand-3: #2CCB98;
+  --vp-c-brand-soft: rgb(62 230 176 / 0.14);
+
+  --vp-home-hero-name-background: linear-gradient(120deg, #E7EDF5 15%, #5EF0C2 75%, #3EE6B0 100%);
+  --vp-home-hero-image-background-image: radial-gradient(circle, rgb(62 230 176 / 0.22) 0%, rgb(7 16 32 / 0.1) 70%);
+
+  --vp-button-brand-bg: #3EE6B0;
+  --vp-button-brand-text: #062A1F;
+  --vp-button-brand-border: #3EE6B0;
+  --vp-button-brand-hover-bg: #5EF0C2;
+  --vp-button-brand-hover-text: #062A1F;
+  --vp-button-brand-hover-border: #5EF0C2;
+
+  --vp-custom-block-tip-border: #3EE6B0;
+  --vp-custom-block-tip-text: #E7EDF5;
+  --vp-custom-block-tip-bg: rgb(62 230 176 / 0.12);
+}
+
+/* Harbor Mint Navy Sidebar (Desktop) */
+@media (min-width: 960px) {
+  .VPSidebar {
+    background-color: #0B2545 !important;
+    border-right: 1px solid #0B2545 !important;
+  }
+
+  html.dark .VPSidebar {
+    background-color: #071020 !important;
+    border-right: 1px solid #152238 !important;
+  }
+
+  .VPSidebar .title,
+  .VPSidebar .text {
+    color: #A9B8CC !important;
+  }
+
+  .VPSidebar .group > .item > .text {
+    color: #FFFFFF !important;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .VPSidebar .VPSidebarItem.is-active > .item > .link > .text {
+    color: #5EF0C2 !important;
+    font-weight: 600;
+  }
+
+  .VPSidebar .VPSidebarItem.is-active > .item > .link {
+    background-color: rgb(62 230 176 / 0.14);
+    border-radius: 8px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .VPSidebar .link:hover .text {
+    color: #FFFFFF !important;
+  }
+}
+
+/* Harbor Mint Cards & Code Blocks */
+.VPFeature {
+  background-color: var(--vp-c-bg-alt) !important;
+  border: 1px solid var(--vp-c-border) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 2px rgb(15 27 45 / 0.04), 0 1px 3px rgb(15 27 45 / 0.03);
+  transition: border-color 0.2s ease, transform 0.15s ease;
+}
+
+.VPFeature:hover {
+  border-color: var(--vp-c-brand-2) !important;
+  transform: translateY(-1px);
+}
+
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3 {
+  letter-spacing: -0.015em;
+}
+
+.vp-doc table {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.vp-doc img {
+  border-radius: 10px;
+  border: 1px solid var(--vp-c-border);
+  box-shadow: 0 4px 16px -4px rgb(15 27 45 / 0.12);
+}

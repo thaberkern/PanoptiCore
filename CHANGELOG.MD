@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Operator & User Documentation (`spec/0020-operator-and-user-documentation.md`):**
+  - **VitePress Portal (`docs/`) in Harbor Mint Design:** Custom VitePress theme (`docs/.vitepress/theme/harbor-mint.css`) with self-hosted `Geist` / `Geist Mono` fonts, Light/Dark Harbor Mint tokens, local full-text search, and Mermaid diagram support.
+  - **User, Admin & Integration Guides:** Comprehensive English documentation for Inventory & Advanced Filters, Capability Maps, ARM Diagrams, ADRs & SBOM, Quality Seal & Ownership, Admin Configuration, Public REST API (`OpenAPI 3.1`), and Native MCP Server.
+  - **Operator Guides & Cloud Foundry Artifacts (`deploy/cf/`):** Detailed deployment & operations guides for **Docker Compose**, **Kubernetes** (`deploy/k8s/panopticore.yaml`), and **Cloud Foundry** (new `deploy/cf/manifest.yml` & `deploy/cf/Staticfile`).
+  - **GitHub Pages CI/CD (`.github/workflows/docs.yml`):** Automated VitePress build, strict dead-link check, and GitHub Pages deployment on `main`.
+- **Linux Server Operations Scripts (`spec/0019-linux-server-ops-scripts.md`):**
+  - **Production Compose & Env Template:** Updated `deploy/docker-compose.yml` (`restart: unless-stopped`, `.env` interpolation, backend healthcheck, SMTP & Quality Seal env vars) and added `deploy/.env.example` + `deploy/README.md`.
+  - **Operations Scripts (`deploy/scripts/`):** Added `lib/common.sh`, `install.sh` (prerequisite checks, `openssl` secret generation with `chmod 600`, Git checkout, Compose build/up, health polling), `update.sh` (automatic pre-update backup, Git update, rebuild/restart, rollback instructions), `backup.sh` (`pg_dump -Fc` + `.env` + `sha256sum` `metadata.txt` + retention pruning), and `restore.sh` (checksum verification, service stop, `pg_restore`, restart & healthcheck).
+
 ## [0.14.0] - 2026-12-21
 
 ### Added

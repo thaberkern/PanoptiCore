@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="pc-grad" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F766E" />
+      <stop offset="100%" stop-color="#2563EB" />
+    </linearGradient>
+    <linearGradient id="pc-core" x1="22" y1="22" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4" />
+      <stop offset="100%" stop-color="#93C5FD" />
+    </linearGradient>
+  </defs>
+  <!-- Rounded app badge -->
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#pc-grad)" />
+  <!-- Outer hexagonal architecture frame -->
+  <polygon
+    points="32,12 49,22 49,42 32,52 15,42 15,22"
+    stroke="#FFFFFF"
+    stroke-opacity="0.88"
+    stroke-width="2.5"
+    stroke-linejoin="round"
+    fill="none"
+  />
+  <!-- Spokes connecting core to ARM vertices -->
+  <line x1="32" y1="32" x2="32" y2="12" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="2" />
+  <line x1="32" y1="32" x2="49" y2="42" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="2" />
+  <line x1="32" y1="32" x2="15" y2="42" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="2" />
+  <!-- Vertex nodes -->
+  <circle cx="32" cy="12" r="3.5" fill="#FFFFFF" />
+  <circle cx="49" cy="42" r="3.5" fill="#FFFFFF" />
+  <circle cx="15" cy="42" r="3.5" fill="#FFFFFF" />
+  <!-- Central PanotpiCore nucleus -->
+  <circle cx="32" cy="32" r="8" fill="url(#pc-core)" stroke="#FFFFFF" stroke-width="2.5" />
+  <circle cx="32" cy="32" r="3" fill="#0F172A" />
+</svg>

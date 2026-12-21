@@ -1,0 +1,55 @@
+# PanoptiCore Cloud Foundry Deployment Manifest (SPEC-0020)
+# Prerequisites:
+#   1. Create PostgreSQL & optional Redis service instances:
+#        cf create-service postgresql-db small panopticore-postgres
+#        cf create-service redis-cache small panopticore-redis
+#   2. Build frontend static assets before pushing:
+#        cd frontend && npm ci && npm run build
+#   3. Push with manifest and map API/MCP paths:
+#        cf push -f deploy/cf/manifest.yml
+#        cf map-route panopticore-api <APP_DOMAIN> --hostname panopticore --path /api
+#        cf map-route panopticore-api <APP_DOMAIN> --hostname panopticore --path /mcp
+#        cf map-route panopticore-api <APP_DOMAIN> --hostname panopticore --path /ready
+#        cf map-route panopticore-api <APP_DOMAIN> --hostname panopticore --path /metrics
+---
+applications:
+  - name: panopticore-api
+    path: ../../backend
+    buildpacks:
+      - go_buildpack
+    instances: 2
+    memory: 512M
+    disk_quota: 512M
+    health-check-type: http
+    health-check-http-endpoint: /api/v1/health
+    env:
+      GOPACKAGENAME: github.com/thaberkern/panopticore/backend
+      GO_INSTALL_PACKAGE_SPEC: ./cmd/panopticore-api
+      APP_ENV: production
+      LOG_LEVEL: info
+      AUTH_PROVIDER: local
+      GOMEMLIMIT: 400MiB
+      DB_MAX_CONNS: "25"
+      RATE_LIMIT_RPS: "200"
+      RATE_LIMIT_BURST: "400"
+      AUTH_RATE_LIMIT_RPS: "1"
+      AUTH_RATE_LIMIT_BURST: "15"
+      KPI_SNAPSHOT_INTERVAL: 24h
+      QUALITY_SEAL_CHECK_INTERVAL: 1h
+      # Set sensitive secrets via `cf set-env panopticore-api ...` before `cf start`:
+      #   JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, DATABASE_URL, REDIS_URL, SMTP_*
+    services:
+      - panopticore-postgres
+      - panopticore-redis
+
+  - name: panopticore-web
+    path: ../../frontend/dist
+    buildpacks:
+      - staticfile_buildpack
+    instances: 2
+    memory: 128M
+    disk_quota: 256M
+    health-check-type: http
+    health-check-http-endpoint: /
+    routes:
+      - route: panopticore.((app_domain))

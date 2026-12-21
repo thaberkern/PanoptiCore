@@ -9,7 +9,8 @@
 - [ARCHITECTURE.MD](./ARCHITECTURE.MD) — System architecture overview linking to all ADRs and Specs.
 - [CHANGELOG.MD](./CHANGELOG.MD) — Versioned release history (Keep a Changelog + SemVer).
 - `/adr/` — Architecture Decision Records (`0001`–`0005`).
-- `/spec/` — Numbered functional & technical specifications (`0001`–`0016`, indexed in [ARCHITECTURE.MD](./ARCHITECTURE.MD)).
+- `/spec/` — Numbered functional & technical specifications (`0001`–`0020`, indexed in [ARCHITECTURE.MD](./ARCHITECTURE.MD)).
+- `/docs/` — VitePress Operator & User Documentation portal (`SPEC-0020`, Harbor Mint design, GitHub Pages).
 - [AGENTS.md](./AGENTS.md) — Exact build, lint, test, and migration commands.
 
 ---
@@ -63,3 +64,4 @@
 
 ## Governance & Data Quality (`SPEC-0018`)
 - [x] **Quality Seal & Asset Ownership (`SPEC-0018`):** Migration `0013_quality_seal_and_owner`, first-class `owner_user_id` with user search (`GET /api/v1/users?q=...`), Quality Seal lifecycle (`unverified` / `valid` / `broken`) for `Application` and above, per-asset Admin intervals, inventory filtering & sorting, `internal/mail` + `internal/qualityseal` 14-day email reminder scheduler, MCP `confirm_quality_seal`, and Onyx UI.
+- [x] **Linux Server Operations Scripts (`SPEC-0019`):** Production `deploy/docker-compose.yml` & `deploy/.env.example`, `deploy/scripts/{install,update,backup,restore}.sh`, `deploy/scripts/lib/common.sh`, and `deploy/README.md`.

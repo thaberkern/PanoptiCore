@@ -1,0 +1,38 @@
+# Public REST API (OpenAPI 3.1)
+
+PanoptiCore exposes a contract-first **OpenAPI 3.1** REST API under `/api/v1` (`SPEC-0009`).
+
+## OpenAPI Specification
+
+- **YAML Contract:** `GET /api/v1/openapi.yaml` (served directly from `backend/api/openapi.v1.yml`)
+- **Interactive Docs:** `GET /api/v1/docs` (when enabled)
+
+## Authentication: JWT & Personal Access Tokens (PATs)
+
+### Interactive / Session JWT
+Obtain a short-lived Bearer token via `POST /api/v1/auth/login` (Local) or pass your Company IdP OIDC token (`AUTH_PROVIDER=oidc`).
+
+### Machine-to-Machine Personal Access Tokens (`pc_pat_...`)
+For CI/CD pipelines, SBOM uploads, and external integrations:
+1. Create a token via `POST /api/v1/auth/tokens` with explicit role/scope and optional `expires_at`.
+2. Store the returned `pc_pat_...` secret securely (only the SHA-256 hash is stored in `api_tokens`).
+3. Pass it in requests:
+   ```bash
+   curl -H "Authorization: Bearer pc_pat_..." https://panopticore.example.com/api/v1/components
+   ```
+4. Revoke tokens anytime via `DELETE /api/v1/auth/tokens/{id}`.
+
+## Key API Patterns
+
+| Pattern | Endpoint / Header | Description |
+| :--- | :--- | :--- |
+| **Canonical Resource Expansion** | `GET /api/v1/components/{id}?include=relations` | Returns Fact Sheet with embedded relations in a single round-trip. |
+| **Partial Updates (RFC 7396)** | `PATCH /api/v1/components/{id}` | JSON Merge Patch with key-level merging on `attributes` and `If-Match` optimistic locking. |
+| **Bulk Upsert** | `POST /api/v1/components/bulk` | Atomic or partial batch upserts with `Idempotency-Key` support. |
+| **Pagination & Sorting** | `?limit=50&offset=0&sort=-updated_at` or `?cursor=...` | Unified `{ items, total, limit, offset }` or cursor-based infinite scroll. |
+| **RFC 9457 Problem Details** | `Content-Type: application/problem+json` | Structured errors with `type`, `title`, `status`, `detail`, `code`, `request_id`, and `errors[]`. |
+
+## Rate Limiting & CORS
+
+- Global rate limits return `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `429 Too Many Requests` with `Retry-After`.
+- Configure `CORS_ALLOWED_ORIGINS` for browser-based external clients.
