@@ -5,8 +5,13 @@
 [![Vue 3](https://img.shields.io/badge/Vue-3%20%2B%20TypeScript-4FC08D?logo=vuedotjs&logoColor=white)](./frontend)
 [![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white)](./backend/api/openapi.v1.yml)
 [![MCP](https://img.shields.io/badge/MCP-Native_Server-7C3AED)](./docs/mcp.md)
+[![Docs](https://img.shields.io/badge/Docs-GitHub_Pages-3EE8B0)](https://thaberkern.github.io/PanoptiCore/)
 
 **PanoptiCore** is an open-source, data-driven **Enterprise Architecture Management (EAM)** platform inspired by Ardoq and SAP LeanIX. It combines a canonical **EAM + Architecture Runtime Model (ARM)** meta-model, **Capability-Based Planning**, **target-driven Architecture KPIs**, a **contract-first Public REST API (`/api/v1`)**, and a **native Model Context Protocol (MCP) server (`/mcp`)** for AI agents.
+
+📖 **[Read the documentation](https://thaberkern.github.io/PanoptiCore/)** — [User Guide](https://thaberkern.github.io/PanoptiCore/user-guide/) · [Admin Guide](https://thaberkern.github.io/PanoptiCore/admin-guide/) · [Operator Guide](https://thaberkern.github.io/PanoptiCore/operator-guide/) · [REST API](https://thaberkern.github.io/PanoptiCore/integrations/rest-api) · [MCP](https://thaberkern.github.io/PanoptiCore/integrations/mcp)
+
+![PanoptiCore dashboard with the EAM KPI scorecard](./docs/public/images/dashboard-kpi-scorecard.png)
 
 ---
 
@@ -28,6 +33,16 @@
   - Native Streamable HTTP JSON-RPC 2.0 **MCP Server** exposing 4 URI resources and **12 tools** (Fact Sheet search/query, ARM diagrams, KPI evaluation & trends, BOM/SBOM search, impact analysis, and mutations) sharing the same RBAC & auth layer.
 - **Modern Harbor Mint UI:**
   - Vue 3 + TypeScript (`strict: true`) + Pinia + Harbor Mint theme (`Geist` / `Geist Mono`, light/dark/auto mode, DE & EN i18n), infinite-scroll & tree inventory views, boolean visual rule builder, and Admin CSV Import Wizard.
+
+---
+
+## Screenshots
+
+| Inventory & Filters | Capability Map |
+| :---: | :---: |
+| ![Inventory with the advanced filter builder](./docs/public/images/inventory-advanced-filters.png) | ![Capability map in box view](./docs/public/images/capability-map-nested.png) |
+| **Fact Sheet & Quality Seal** | **ARM Diagram** |
+| ![Fact Sheet overview with the Quality Seal panel](./docs/public/images/fact-sheet-overview.png) | ![Domain ARM diagram](./docs/public/images/arm-diagram-domain.png) |
 
 ---
 
@@ -135,8 +150,8 @@ npm run build   # Runs vue-tsc --noEmit + Vite production build
 ├── frontend/             # Vue 3 + TypeScript + Pinia + Harbor Mint UI + Vue Flow
 ├── deploy/               # Docker Compose stack (PostgreSQL 16 + backend + frontend)
 ├── adr/                  # Architecture Decision Records (ADR-0001..0005)
-├── spec/                 # Numbered Functional & Technical Specs (SPEC-0001..0016)
-├── docs/                 # Integration & developer guides (e.g. docs/mcp.md)
+├── spec/                 # Numbered Functional & Technical Specs (SPEC-0001..0021)
+├── docs/                 # VitePress documentation site (user, admin, operator & integration guides)
 ├── ARCHITECTURE.MD       # Architecture overview linking all ADRs & Specs
 ├── CHANGELOG.MD          # Semantic Versioning changelog
 └── PLAN.MD               # Phased roadmap
@@ -145,6 +160,25 @@ npm run build   # Runs vue-tsc --noEmit + Vite production build
 ---
 
 ## Documentation
+
+The full documentation is published at **[thaberkern.github.io/PanoptiCore](https://thaberkern.github.io/PanoptiCore/)**:
+
+| Guide | Contents |
+| :--- | :--- |
+| [User Guide](https://thaberkern.github.io/PanoptiCore/user-guide/) | [Inventory & filters](https://thaberkern.github.io/PanoptiCore/user-guide/inventory-and-filters), [capability maps](https://thaberkern.github.io/PanoptiCore/user-guide/capability-maps), [ARM diagrams & impact analysis](https://thaberkern.github.io/PanoptiCore/user-guide/arm-diagrams), [ADRs & SBOM](https://thaberkern.github.io/PanoptiCore/user-guide/adrs-and-sbom), [Quality Seal & ownership](https://thaberkern.github.io/PanoptiCore/user-guide/quality-seal-and-ownership) |
+| [Admin Guide](https://thaberkern.github.io/PanoptiCore/admin-guide/) | Capability levels, element types, attributes, KPIs & targets, ADR types, Quality Seal, CSV import |
+| [Operator Guide](https://thaberkern.github.io/PanoptiCore/operator-guide/) | Configuration and deployment with [Docker Compose](https://thaberkern.github.io/PanoptiCore/operator-guide/docker-compose), [Kubernetes](https://thaberkern.github.io/PanoptiCore/operator-guide/kubernetes) or [Cloud Foundry](https://thaberkern.github.io/PanoptiCore/operator-guide/cloud-foundry) |
+| [Integrations](https://thaberkern.github.io/PanoptiCore/integrations/rest-api) | [Public REST API](https://thaberkern.github.io/PanoptiCore/integrations/rest-api), [native MCP server](https://thaberkern.github.io/PanoptiCore/integrations/mcp) |
+
+The sources live in [`docs/`](./docs) and are deployed to GitHub Pages on every push to `master` that changes them. To preview them locally:
+
+```bash
+cd docs
+npm install
+npm run docs:dev
+```
+
+**Project & design documents:**
 
 - [Architecture Overview](./ARCHITECTURE.MD)
 - [Native MCP Server Guide](./docs/mcp.md)
