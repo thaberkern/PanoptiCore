@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { Background } from "@vue-flow/background";
 import { Controls } from "@vue-flow/controls";
-import { type Edge, type Node, VueFlow } from "@vue-flow/core";
+import { BaseEdge, type Edge, type Node, useVueFlow, VueFlow } from "@vue-flow/core";
 import { MiniMap } from "@vue-flow/minimap";
-import { OnyxButton, OnyxPageLayout, OnyxTag } from "sit-onyx";
-import { onMounted, ref, shallowRef, watch } from "vue";
+import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import { HButton, HTag } from "@/components/ui";
 import {
   apiClient,
   type AutoDiagramDTO,
@@ -14,7 +14,9 @@ import {
   type NodePositionDTO,
   type PinnedDiagramDTO,
 } from "@/api/client";
-import { layoutArmDiagram } from "@/arm/layout";
+import { buildArmSvg, resolveCssColor } from "@/arm/exportSvg";
+import { type Rect, routeEdges } from "@/arm/geometry";
+import { type ArmEdgeData, type ArmNodeData, layoutArmDiagram } from "@/arm/layout";
 import PageHeader from "@/components/PageHeader.vue";
 import { useAuthStore } from "@/stores/auth";
 
@@ -34,11 +36,66 @@ const selectedPinnedId = ref("");
 const activeDto = ref<AutoDiagramDTO | null>(null);
 
 // shallowRef: Vue Flow node/edge types are too deep for ref() unwrapping (TS2589) and are replaced wholesale.
-const nodes = shallowRef<Node[]>([]);
-const edges = shallowRef<Edge[]>([]);
+const nodes = shallowRef<Node<ArmNodeData>[]>([]);
+const edges = shallowRef<Edge<ArmEdgeData>[]>([]);
 const statusMessage = ref("");
 const newNodesCount = ref(0);
 const errorMessage = ref("");
+
+// The store holds the live positions, also while and after nodes are dragged.
+const { nodes: liveNodes, dimensions, viewport, setViewport } = useVueFlow();
+
+const nodeBoxes = computed(() =>
+  liveNodes.value.map((n) => ({
+    id: n.id,
+    parentId: n.parentNode,
+    x: n.computedPosition.x,
+    y: n.computedPosition.y,
+    width: n.dimensions.width,
+    height: n.dimensions.height,
+  })),
+);
+
+const edgeRoutes = computed(() =>
+  routeEdges(
+    nodeBoxes.value,
+    edges.value.map((e) => ({
+      id: e.id,
+      source: e.source,
+      target: e.target,
+      labelWidth: e.data?.labelWidth ?? 0,
+      planned: e.data?.planned,
+    })),
+  ),
+);
+
+/** The minimap would only cover nodes while the whole diagram is in view. */
+const showMiniMap = computed(() => {
+  const { x, y, zoom } = viewport.value;
+  return nodeBoxes.value.some(
+    (box) =>
+      box.x * zoom + x < 0 ||
+      box.y * zoom + y < 0 ||
+      (box.x + box.width) * zoom + x > dimensions.value.width ||
+      (box.y + box.height) * zoom + y > dimensions.value.height,
+  );
+});
+
+const MIN_ZOOM = 0.2;
+
+/** Centers the area with a margin; independent of when Vue Flow has measured the nodes. */
+function showArea(area: Rect) {
+  const { width, height } = dimensions.value;
+  if (!width || !height || !area.width || !area.height) return;
+  const margin = 24;
+  const fitting = Math.min((width - 2 * margin) / area.width, (height - 2 * margin) / area.height);
+  const zoom = Math.max(MIN_ZOOM, Math.min(1.25, fitting));
+  void setViewport({
+    x: width / 2 - (area.x + area.width / 2) * zoom,
+    y: height / 2 - (area.y + area.height / 2) * zoom,
+    zoom,
+  });
+}
 
 async function loadCandidates() {
   if (!authStore.accessToken) return;
@@ -84,6 +141,7 @@ async function generateLive(pinnedPositions?: Record<string, NodePositionDTO>) {
     nodes.value = laidOut.nodes;
     edges.value = laidOut.edges;
     newNodesCount.value = laidOut.newEntityIds.length;
+    showArea(laidOut.bounds);
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : "Failed to generate ARM diagram";
   }
@@ -92,7 +150,7 @@ async function generateLive(pinnedPositions?: Record<string, NodePositionDTO>) {
 async function handlePinLayout() {
   if (!authStore.accessToken || !activeDto.value) return;
   const positions: Record<string, NodePositionDTO> = {};
-  for (const n of nodes.value) {
+  for (const n of liveNodes.value) {
     const entityId = String(n.data?.entityId ?? n.id);
     positions[entityId] = { x: Math.round(n.position.x), y: Math.round(n.position.y) };
   }
@@ -131,30 +189,25 @@ async function handleSelectPinned() {
 }
 
 function handleExportSvg() {
-  if (!activeDto.value) return;
-  const padding = 40;
-  const maxX = Math.max(800, ...nodes.value.map((n) => n.position.x + 260));
-  const maxY = Math.max(500, ...nodes.value.map((n) => n.position.y + 120));
+  if (!activeDto.value || nodes.value.length === 0) return;
+  const dto = activeDto.value;
+  const boxes = new Map(nodeBoxes.value.map((box) => [box.id, box]));
 
-  const rects = nodes.value
-    .map(
-      (n) =>
-        `<g transform="translate(${n.position.x + padding},${n.position.y + padding})">` +
-        `<rect width="220" height="68" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="2" />` +
-        `<text x="12" y="28" font-family="sans-serif" font-size="13" font-weight="600" fill="#0f172a">${escapeXml(String(n.data?.label ?? n.id).split("\n")[0])}</text>` +
-        `<text x="12" y="48" font-family="sans-serif" font-size="11" fill="#475569">${escapeXml(String(n.data?.entityType ?? ""))} · ${escapeXml(String(n.data?.lifecyclePhase ?? ""))}</text>` +
-        `</g>`,
-    )
-    .join("");
-
-  const svg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${maxX + padding}" height="${maxY + padding + 32}" viewBox="0 0 ${maxX + padding} ${maxY + padding + 32}">
-  <rect width="100%" height="100%" fill="#f8fafc" />
-  ${rects}
-  <text x="16" y="${maxY + padding + 18}" font-family="sans-serif" font-size="11" fill="#64748b">
-    PanoptiCore ARM (${activeDto.value.scope}) · ${escapeXml(activeDto.value.root_name)} · Generated ${activeDto.value.generated_at} · ${escapeXml(window.location.href)}
-  </text>
-</svg>`;
+  const svg = buildArmSvg({
+    nodes: nodes.value.flatMap((n) => {
+      const box = boxes.get(n.id);
+      return box && n.data ? [{ ...box, lines: n.data.lines, shape: n.data.shape, isContainer: n.data.isContainer }] : [];
+    }),
+    edges: edges.value.flatMap((e) => {
+      const route = edgeRoutes.value.get(e.id);
+      return route && e.data ? [{ ...e.data, route, label: String(e.label ?? "") }] : [];
+    }),
+    footer: [
+      `PanoptiCore ARM (${dto.scope}) · ${dto.root_name} · Generated ${dto.generated_at}`,
+      window.location.href,
+    ],
+    resolveColor: resolveCssColor,
+  });
 
   const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -163,10 +216,6 @@ function handleExportSvg() {
   a.download = `arm-${activeDto.value.scope}-${activeDto.value.root_name.toLowerCase().replace(/\s+/g, "-")}.svg`;
   a.click();
   URL.revokeObjectURL(url);
-}
-
-function escapeXml(str: string): string {
-  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 function onNodeClick(event: { node: Node }) {
@@ -185,86 +234,98 @@ onMounted(loadCandidates);
 </script>
 
 <template>
-  <OnyxPageLayout>
-    <div class="pc-page">
-      <PageHeader :title="t('arm.title')" :subtitle="t('arm.hintClickNode')">
-        <template #title-extra>
-          <OnyxTag
-            :label="selectedPinnedId ? t('arm.pinnedMode') : t('arm.liveMode')"
-            :color="selectedPinnedId ? 'info' : 'success'"
-          />
-        </template>
-        <template #actions>
-          <OnyxButton :label="t('arm.exportSvgAction')" mode="outline" @click="handleExportSvg" />
-          <OnyxButton :label="t('arm.pinAction')" @click="handlePinLayout" />
-        </template>
-      </PageHeader>
+  <div class="pc-page">
+    <PageHeader :title="t('arm.title')">
+      <template #title-extra>
+        <HTag
+          :label="selectedPinnedId ? t('arm.pinnedMode') : t('arm.liveMode')"
+          :color="selectedPinnedId ? 'info' : 'success'"
+        />
+      </template>
+      <template #actions>
+        <HButton :label="t('arm.exportSvgAction')" variant="secondary" @click="handleExportSvg" />
+        <HButton :label="t('arm.pinAction')" @click="handlePinLayout" />
+      </template>
+    </PageHeader>
 
-      <div class="pc-toolbar">
-        <div class="pc-seg" role="group" :aria-label="t('arm.scopeLabel')">
-          <button type="button" class="pc-seg__btn" :aria-pressed="scope === 'product'" @click="scope = 'product'">
-            {{ t("arm.scopeProduct") }}
-          </button>
-          <button type="button" class="pc-seg__btn" :aria-pressed="scope === 'domain'" @click="scope = 'domain'">
-            {{ t("arm.scopeDomain") }}
-          </button>
-        </div>
-
-        <select v-model="rootId" :aria-label="t('arm.rootLabel')" :title="t('arm.rootLabel')" @change="generateLive()">
-          <option v-for="c in candidates" :key="c.id" :value="c.id">{{ c.name }}</option>
-        </select>
-
-        <select
-          v-if="savedDiagrams.length > 0"
-          v-model="selectedPinnedId"
-          :aria-label="t('arm.pinnedDiagrams')"
-          :title="t('arm.pinnedDiagrams')"
-          @change="handleSelectPinned"
-        >
-          <option value="">{{ t("arm.liveMode") }}</option>
-          <option v-for="d in savedDiagrams" :key="d.id" :value="d.id">{{ d.name }} (v{{ d.version }})</option>
-        </select>
-
-        <span class="pc-toolbar__spacer" />
-
-        <span class="pc-toolbar__label">{{ t("arm.layers") }}</span>
-        <label class="pc-chip" :class="{ 'is-active': showData }">
-          <input v-model="showData" type="checkbox" class="pc-sr-only" @change="generateLive()" />
-          {{ t("arm.showData") }}
-        </label>
-        <label class="pc-chip" :class="{ 'is-active': showCapabilities }">
-          <input v-model="showCapabilities" type="checkbox" class="pc-sr-only" @change="generateLive()" />
-          {{ t("arm.showCapabilities") }}
-        </label>
-        <label class="pc-chip" :class="{ 'is-active': showPlatforms }">
-          <input v-model="showPlatforms" type="checkbox" class="pc-sr-only" @change="generateLive()" />
-          {{ t("arm.showPlatforms") }}
-        </label>
-
-        <button
-          type="button"
-          class="pc-icon-btn"
-          :title="t('arm.generateAction')"
-          :aria-label="t('arm.generateAction')"
-          @click="generateLive()"
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg>
+    <div class="pc-toolbar">
+      <div class="pc-seg" role="group" :aria-label="t('arm.scopeLabel')">
+        <button type="button" class="pc-seg__btn" :aria-pressed="scope === 'product'" @click="scope = 'product'">
+          {{ t("arm.scopeProduct") }}
+        </button>
+        <button type="button" class="pc-seg__btn" :aria-pressed="scope === 'domain'" @click="scope = 'domain'">
+          {{ t("arm.scopeDomain") }}
         </button>
       </div>
 
-      <p v-if="statusMessage" class="pc-alert pc-alert--ok" role="status">{{ statusMessage }}</p>
-      <p v-if="newNodesCount > 0" class="pc-alert pc-alert--warn">{{ t("arm.newNodesNotice", { count: newNodesCount }) }}</p>
-      <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
+      <select v-model="rootId" :aria-label="t('arm.rootLabel')" :title="t('arm.rootLabel')" @change="generateLive()">
+        <option v-for="c in candidates" :key="c.id" :value="c.id">{{ c.name }}</option>
+      </select>
 
-      <div class="arm-canvas">
-        <VueFlow :nodes="nodes" :edges="edges" fit-view-on-init @node-click="onNodeClick">
-          <Background />
-          <Controls />
-          <MiniMap />
-        </VueFlow>
-      </div>
+      <select
+        v-if="savedDiagrams.length > 0"
+        v-model="selectedPinnedId"
+        :aria-label="t('arm.pinnedDiagrams')"
+        :title="t('arm.pinnedDiagrams')"
+        @change="handleSelectPinned"
+      >
+        <option value="">{{ t("arm.liveMode") }}</option>
+        <option v-for="d in savedDiagrams" :key="d.id" :value="d.id">{{ d.name }} (v{{ d.version }})</option>
+      </select>
+
+      <span class="pc-toolbar__spacer" />
+
+      <span class="pc-toolbar__label">{{ t("arm.layers") }}</span>
+      <label class="pc-chip" :class="{ 'is-active': showData }">
+        <input v-model="showData" type="checkbox" class="pc-sr-only" @change="generateLive()" />
+        {{ t("arm.showData") }}
+      </label>
+      <label class="pc-chip" :class="{ 'is-active': showCapabilities }">
+        <input v-model="showCapabilities" type="checkbox" class="pc-sr-only" @change="generateLive()" />
+        {{ t("arm.showCapabilities") }}
+      </label>
+      <label class="pc-chip" :class="{ 'is-active': showPlatforms }">
+        <input v-model="showPlatforms" type="checkbox" class="pc-sr-only" @change="generateLive()" />
+        {{ t("arm.showPlatforms") }}
+      </label>
+
+      <button
+        type="button"
+        class="pc-icon-btn"
+        :title="t('arm.generateAction')"
+        :aria-label="t('arm.generateAction')"
+        @click="generateLive()"
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg>
+      </button>
     </div>
-  </OnyxPageLayout>
+
+    <p v-if="statusMessage" class="pc-alert pc-alert--ok" role="status">{{ statusMessage }}</p>
+    <p v-if="newNodesCount > 0" class="pc-alert pc-alert--warn">{{ t("arm.newNodesNotice", { count: newNodesCount }) }}</p>
+    <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
+
+    <div class="arm-canvas">
+      <VueFlow :nodes="nodes" :edges="edges" :nodes-connectable="false" :min-zoom="MIN_ZOOM" @node-click="onNodeClick">
+        <template #edge-arm="{ id, label, data }">
+          <BaseEdge
+            v-if="edgeRoutes.get(id)"
+            :id="id"
+            :path="edgeRoutes.get(id)!.path"
+            :label="label"
+            :label-x="edgeRoutes.get(id)!.label.x"
+            :label-y="edgeRoutes.get(id)!.label.y"
+            label-show-bg
+            :label-bg-padding="[6, 3]"
+            :label-bg-border-radius="4"
+            :style="{ stroke: data.stroke, strokeWidth: data.strokeWidth, strokeDasharray: data.dash }"
+          />
+        </template>
+        <Background />
+        <Controls />
+        <MiniMap v-if="showMiniMap" pannable zoomable />
+      </VueFlow>
+    </div>
+  </div>
 </template>
 
 <style scoped lang="scss">
@@ -274,5 +335,11 @@ onMounted(loadCandidates);
   border-radius: var(--pc-radius-lg);
   background: var(--surface);
   overflow: hidden;
+
+  /* Edges end at the node border, the default connection dots have no function here. */
+  :deep(.vue-flow__handle) {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 </style>

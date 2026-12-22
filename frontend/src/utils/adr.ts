@@ -1,5 +1,5 @@
 import type { ADRStatus } from "@/api/client";
-import type { StatusColor } from "@/utils/lifecycle";
+import type { StatusColor } from "@/components/ui/types";
 
 export const ADR_STATUSES: ADRStatus[] = ["Draft", "Proposed", "Accepted", "Deprecated", "Rejected"];
 

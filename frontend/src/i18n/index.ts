@@ -83,7 +83,6 @@ export const i18n = createI18n({
       },
       dashboard: {
         title: "Overview",
-        subtitle: "Architecture health at a glance: KPI targets, risks and landscape hotspots.",
         metamodelTitle: "ARM Meta-Model",
         metamodelDesc:
           "Applications, Services (UI/API/Event), Dependencies, Data Objects, Capabilities, Domains & Teams.",
@@ -98,7 +97,6 @@ export const i18n = createI18n({
         sortDesc: "Descending (Z → A)",
         title: "Fact Sheet Inventory ({count})",
         pageTitle: "Inventory",
-        subtitle: "All fact sheets of your architecture landscape. Search, filter and open details.",
         viewList: "List",
         viewTree: "Tree",
         emptyTitle: "No fact sheets found",
@@ -210,11 +208,9 @@ export const i18n = createI18n({
         liveMode: "Live Mode",
         pinnedSaved: "Saved pinned layout v{version}",
         newNodesNotice: "{count} new entity(ies) auto-placed since last pin",
-        hintClickNode: "Click any node to open its Fact Sheet. Drag nodes and click Pin to save custom positions.",
       },
       capabilities: {
         title: "Business Capability Map",
-        subtitle: "Capability-based planning with an application heatmap across the hierarchy.",
         appsCount: "{count} App(s)",
         empty: "No Business Capabilities found yet.",
         allLevels: "All Levels",
@@ -396,7 +392,6 @@ export const i18n = createI18n({
         newImport: "Start New Import",
       },
       admin: {
-        subtitle: "Configure the metamodel, governance rules and data imports.",
         groupMetamodel: "Metamodel",
         groupGovernance: "Governance",
         groupData: "Data",
@@ -416,17 +411,6 @@ export const i18n = createI18n({
           load: "Failed to load the admin configuration",
           save: "Failed to save",
           delete: "Failed to delete",
-        },
-        desc: {
-          levels: "Hierarchy levels of the business capability map (L1 … Ln).",
-          "element-types": "Subtypes that refine the core metamodel types (e.g. Platform, Microservice).",
-          attributes: "Custom fields and on which element types they appear or are required.",
-          "attribute-sets": "Reusable groups of attributes bound to element types.",
-          kpis: "EAM KPIs, their thresholds and scoped targets.",
-          "adr-types": "ADR templates with extra sections and custom fields.",
-          "quality-seal": "Rules for confirming fact sheet quality and expiry.",
-          "inventory-columns": "Default columns and sort order of the inventory list.",
-          "csv-import": "Bulk import fact sheets and capability hierarchies from CSV files.",
         },
         title: "Administration",
         tabLevels: "Capability Levels",
@@ -520,7 +504,6 @@ export const i18n = createI18n({
       },
       adr: {
         pageTitle: "Architecture Decision Records",
-        subtitle: "Central directory of all asset-linked architecture decisions.",
         panelTitle: "Architecture decisions",
         newAction: "New ADR",
         searchPlaceholder: "Search code, title, asset or context…",
@@ -707,7 +690,6 @@ export const i18n = createI18n({
       },
       dashboard: {
         title: "Übersicht",
-        subtitle: "Architektur-Gesundheit auf einen Blick: KPI-Ziele, Risiken und Hotspots der Landschaft.",
         metamodelTitle: "ARM-Metamodell",
         metamodelDesc:
           "Applikationen, Services (UI/API/Event), Abhängigkeiten, Datenobjekte, Capabilities, Domänen & Teams.",
@@ -722,7 +704,6 @@ export const i18n = createI18n({
         sortDesc: "Absteigend (Z → A)",
         title: "Fact-Sheet-Inventar ({count})",
         pageTitle: "Inventar",
-        subtitle: "Alle Fact Sheets deiner Architekturlandschaft. Suchen, filtern und Details öffnen.",
         viewList: "Liste",
         viewTree: "Baum",
         emptyTitle: "Keine Fact Sheets gefunden",
@@ -834,11 +815,9 @@ export const i18n = createI18n({
         liveMode: "Live-Modus",
         pinnedSaved: "Layout v{version} gespeichert",
         newNodesNotice: "{count} neue(s) Element(e) seit dem letzten Speichern automatisch platziert",
-        hintClickNode: "Klicke auf einen Knoten, um das Fact Sheet zu öffnen. Verschiebe Knoten und speichere das Layout bei Bedarf.",
       },
       capabilities: {
         title: "Business Capability Map",
-        subtitle: "Capability-basierte Planung mit Applikations-Heatmap über die gesamte Hierarchie.",
         appsCount: "{count} App(s)",
         empty: "Noch keine Business Capabilities vorhanden.",
         allLevels: "Alle Ebenen",
@@ -1020,7 +999,6 @@ export const i18n = createI18n({
         newImport: "Neuen Import starten",
       },
       admin: {
-        subtitle: "Metamodell, Governance-Regeln und Datenimporte konfigurieren.",
         groupMetamodel: "Metamodell",
         groupGovernance: "Governance",
         groupData: "Daten",
@@ -1040,17 +1018,6 @@ export const i18n = createI18n({
           load: "Admin-Konfiguration konnte nicht geladen werden",
           save: "Speichern fehlgeschlagen",
           delete: "Löschen fehlgeschlagen",
-        },
-        desc: {
-          levels: "Hierarchieebenen der Business Capability Map (L1 … Ln).",
-          "element-types": "Untertypen, die die Kerntypen des Metamodells verfeinern (z. B. Plattform, Microservice).",
-          attributes: "Eigene Felder und auf welchen Elementtypen sie erscheinen oder Pflicht sind.",
-          "attribute-sets": "Wiederverwendbare Attributgruppen, die an Elementtypen gebunden werden.",
-          kpis: "EAM-KPIs, ihre Schwellwerte und Ziele je Geltungsbereich.",
-          "adr-types": "ADR-Vorlagen mit zusätzlichen Abschnitten und eigenen Feldern.",
-          "quality-seal": "Regeln für Bestätigung und Ablauf der Fact-Sheet-Qualität.",
-          "inventory-columns": "Standardspalten und Sortierung der Inventarliste.",
-          "csv-import": "Fact Sheets und Capability-Hierarchien per CSV-Datei importieren.",
         },
         title: "Administration",
         tabLevels: "Capability-Levels",
@@ -1144,7 +1111,6 @@ export const i18n = createI18n({
       },
       adr: {
         pageTitle: "Architekturentscheidungen (ADRs)",
-        subtitle: "Zentrales Verzeichnis aller Architekturentscheidungen mit Bezug zu Assets.",
         panelTitle: "Architekturentscheidungen",
         newAction: "Neue ADR",
         searchPlaceholder: "Code, Titel, Asset oder Kontext suchen…",

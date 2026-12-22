@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { iconLocationTarget as iconTarget, iconTrash } from "@sit-onyx/icons";
-import { OnyxButton, OnyxIconButton, OnyxTable, OnyxTag } from "sit-onyx";
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { iconTarget, iconTrash } from "@/assets/icons";
+import { HButton, HIconButton, HTable, HTag } from "@/components/ui";
 import {
   apiClient,
   type ComponentDTO,
@@ -205,14 +205,14 @@ onMounted(loadAll);
   <div class="pc-page">
     <div class="pc-toolbar">
       <span class="pc-toolbar__spacer" />
-      <OnyxButton :label="t('kpiAdmin.setTarget')" mode="outline" @click="openTargetDialog()" />
-      <OnyxButton :label="t('kpiAdmin.newKpi')" @click="openKpiDialog" />
+      <HButton :label="t('kpiAdmin.setTarget')" variant="secondary" @click="openTargetDialog()" />
+      <HButton :label="t('kpiAdmin.newKpi')" @click="openKpiDialog" />
     </div>
 
     <p v-if="statusMsg" class="pc-alert pc-alert--ok" role="status">{{ statusMsg }}</p>
     <p v-if="errorMsg && !dialog" class="pc-alert pc-alert--err" role="alert">{{ errorMsg }}</p>
 
-    <OnyxTable>
+    <HTable>
       <template #head>
         <tr>
           <th>{{ t("kpiAdmin.colKpi") }}</th>
@@ -227,7 +227,7 @@ onMounted(loadAll);
           <div class="kpi-admin__name">{{ k.name }}</div>
           <div class="pc-mono pc-muted kpi-admin__key">{{ k.key }}</div>
         </td>
-        <td><OnyxTag :label="k.category" color="info" /></td>
+        <td><HTag :label="k.category" color="info" /></td>
         <td class="pc-mono">{{ k.calculation_type }} {{ k.direction === "higher_is_better" ? "↑" : "↓" }}</td>
         <td>
           <div v-for="tgt in k.targets ?? []" :key="tgt.id" class="kpi-admin__target">
@@ -249,11 +249,11 @@ onMounted(loadAll);
           </div>
         </td>
         <td class="pc-row-actions">
-          <OnyxIconButton :icon="iconTarget" :label="t('kpiAdmin.setTarget')" color="neutral" @click="openTargetDialog(k.id)" />
-          <OnyxIconButton :icon="iconTrash" :label="t('common.delete')" color="danger" @click="removeKPI(k.id)" />
+          <HIconButton :icon="iconTarget" :label="t('kpiAdmin.setTarget')" @click="openTargetDialog(k.id)" />
+          <HIconButton :icon="iconTrash" :label="t('common.delete')" tone="danger" @click="removeKPI(k.id)" />
         </td>
       </tr>
-    </OnyxTable>
+    </HTable>
 
     <!-- Dialog: set / override target -->
     <div v-if="dialog === 'target'" class="pc-modal-backdrop" @click.self="dialog = ''">
@@ -304,8 +304,8 @@ onMounted(loadAll);
         </label>
         <p v-if="errorMsg" class="pc-alert pc-alert--err" role="alert">{{ errorMsg }}</p>
         <div class="pc-form-actions">
-          <OnyxButton :label="t('common.cancel')" mode="outline" @click="dialog = ''" />
-          <OnyxButton :label="t('kpiAdmin.saveTarget')" type="submit" />
+          <HButton :label="t('common.cancel')" variant="secondary" @click="dialog = ''" />
+          <HButton :label="t('kpiAdmin.saveTarget')" type="submit" />
         </div>
       </form>
     </div>
@@ -392,8 +392,8 @@ onMounted(loadAll);
         </div>
         <p v-if="errorMsg" class="pc-alert pc-alert--err" role="alert">{{ errorMsg }}</p>
         <div class="pc-form-actions">
-          <OnyxButton :label="t('common.cancel')" mode="outline" @click="dialog = ''" />
-          <OnyxButton :label="t('kpiAdmin.createKpi')" type="submit" />
+          <HButton :label="t('common.cancel')" variant="secondary" @click="dialog = ''" />
+          <HButton :label="t('kpiAdmin.createKpi')" type="submit" />
         </div>
       </form>
     </div>

@@ -104,6 +104,10 @@ Automatically generate up-to-date **Architecture Runtime Model (ARM)** diagrams 
 2. **Inner Containers:** Grouped by `Team` (or `Capability` via `group_by`), containing each `Application` node.
 3. **External Perimeter:** External `Applications` (tagged with their Domain) connected via highlighted cross-domain edges.
 
+### 3.3 Edges & Labels
+- ELK routes edges at right angles around nodes and reserves space for their labels. Relations between a container and its own content are shown by nesting only.
+- After a node is moved, its edges connect the facing sides directly (`frontend/src/arm/geometry.ts`). Display and SVG export share the same routes.
+
 ---
 
 ## 4. Live vs. Pinned ("Saved") Mode & Export

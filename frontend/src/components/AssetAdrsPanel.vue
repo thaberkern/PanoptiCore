@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { iconEdit, iconTrash } from "@sit-onyx/icons";
-import { OnyxButton, OnyxIconButton, OnyxTag } from "sit-onyx";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink } from "vue-router";
+import { iconEdit, iconTrash } from "@/assets/icons";
+import { HButton, HIconButton, HTag } from "@/components/ui";
 import { apiClient, type ADRTypeDTO, type ArchitectureDecisionDTO } from "@/api/client";
 import AdrForm from "@/components/AdrForm.vue";
 import { confirmDelete } from "@/composables/confirmDelete";
@@ -134,7 +134,7 @@ onMounted(loadData);
         <span>{{ t("adr.includeDescendants") }}</span>
       </label>
       <span class="pc-toolbar__spacer" />
-      <OnyxButton v-if="canWrite" :label="t('adr.newAction')" @click="openCreateForm" />
+      <HButton v-if="canWrite" :label="t('adr.newAction')" @click="openCreateForm" />
     </div>
 
     <p v-if="statusMsg" class="pc-alert pc-alert--ok" role="status">{{ statusMsg }}</p>
@@ -155,8 +155,8 @@ onMounted(loadData);
             <span class="pc-list__main">
               <span class="pc-list__code">{{ adr.code }}</span>
               <span class="pc-list__title">{{ adr.title }}</span>
-              <OnyxTag :label="t(`adr.statuses.${adr.status}`)" :color="adrStatusColor(adr.status)" />
-              <OnyxTag v-if="adr.adr_type_name" :label="adr.adr_type_name" color="neutral" />
+              <HTag :label="t(`adr.statuses.${adr.status}`)" :color="adrStatusColor(adr.status)" />
+              <HTag v-if="adr.adr_type_name" :label="adr.adr_type_name" color="neutral" />
               <span v-if="adr.component_id !== componentId && adr.component_name" class="pc-list__meta">
                 {{ t("adr.via") }}
                 <RouterLink :to="`/inventory/${adr.component_id}`" class="pc-name-link" @click.stop>{{ adr.component_name }}</RouterLink>
@@ -165,8 +165,8 @@ onMounted(loadData);
             <span v-if="adr.decision_date" class="pc-list__meta">{{ adr.decision_date }}</span>
           </button>
           <div v-if="canWrite || canDelete" class="pc-row-actions asset-adrs__actions">
-            <OnyxIconButton v-if="canWrite" :icon="iconEdit" :label="t('common.edit')" @click="openEditForm(adr)" />
-            <OnyxIconButton v-if="canDelete" :icon="iconTrash" :label="t('common.delete')" color="danger" @click="removeADR(adr)" />
+            <HIconButton v-if="canWrite" :icon="iconEdit" :label="t('common.edit')" @click="openEditForm(adr)" />
+            <HIconButton v-if="canDelete" :icon="iconTrash" :label="t('common.delete')" tone="danger" @click="removeADR(adr)" />
           </div>
         </div>
 

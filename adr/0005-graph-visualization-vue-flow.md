@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-16
+- **Amended by:** [ADR-0006](./0006-harbor-vue-components-replace-onyx.md) (item 3: Harbor tokens and components instead of Onyx)
 
 ## Context
 

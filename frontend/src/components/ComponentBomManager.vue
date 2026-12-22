@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { iconTrash } from "@sit-onyx/icons";
-import { OnyxButton, OnyxIconButton, OnyxTable, OnyxTag } from "sit-onyx";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink } from "vue-router";
+import { iconTrash } from "@/assets/icons";
+import { HButton, HIconButton, HTable, HTag } from "@/components/ui";
 import { apiClient, type BOMEntryDTO } from "@/api/client";
 import { confirmDelete } from "@/composables/confirmDelete";
 import { useAuthStore } from "@/stores/auth";
@@ -139,9 +139,9 @@ onMounted(loadBOM);
           <option value="replace">{{ t("bom.modeReplace") }}</option>
           <option value="merge">{{ t("bom.modeMerge") }}</option>
         </select>
-        <OnyxButton :label="t('bom.importAction')" mode="outline" @click="fileInput?.click()" />
+        <HButton :label="t('bom.importAction')" variant="secondary" @click="fileInput?.click()" />
         <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="handleFileUpload" />
-        <OnyxButton :label="t('bom.newEntry')" @click="showAddForm = !showAddForm" />
+        <HButton :label="t('bom.newEntry')" @click="showAddForm = !showAddForm" />
       </template>
     </div>
 
@@ -180,8 +180,8 @@ onMounted(loadBOM);
         </label>
       </div>
       <div class="pc-form-actions">
-        <OnyxButton :label="t('common.cancel')" mode="outline" @click="showAddForm = false" />
-        <OnyxButton :label="t('bom.addAction')" type="submit" />
+        <HButton :label="t('common.cancel')" variant="secondary" @click="showAddForm = false" />
+        <HButton :label="t('bom.addAction')" type="submit" />
       </div>
     </form>
 
@@ -193,7 +193,7 @@ onMounted(loadBOM);
       <p class="pc-empty__text">{{ t("bom.empty") }}</p>
     </div>
 
-    <OnyxTable v-else>
+    <HTable v-else>
       <template #head>
         <tr>
           <th>{{ t("bom.colName") }}</th>
@@ -211,9 +211,9 @@ onMounted(loadBOM);
         <td class="bom__name">{{ entry.name }}</td>
         <td class="pc-mono">{{ entry.version }}</td>
         <td>{{ entry.vendor || "—" }}</td>
-        <td><OnyxTag :label="entry.package_type" color="neutral" /></td>
+        <td><HTag :label="entry.package_type" color="neutral" /></td>
         <td>{{ entry.license || "—" }}</td>
-        <td><OnyxTag :label="entry.source" color="info" /></td>
+        <td><HTag :label="entry.source" color="info" /></td>
         <td v-if="includeChildren">
           <RouterLink
             v-if="entry.source_component_id && entry.source_component_id !== componentId"
@@ -225,16 +225,16 @@ onMounted(loadBOM);
           <span v-else class="pc-muted">{{ t("bom.directOrigin") }}</span>
         </td>
         <td v-if="canWrite" class="pc-row-actions">
-          <OnyxIconButton
+          <HIconButton
             v-if="entry.component_id === componentId"
             :icon="iconTrash"
             :label="t('common.delete')"
-            color="danger"
+            tone="danger"
             @click="handleDelete(entry)"
           />
         </td>
       </tr>
-    </OnyxTable>
+    </HTable>
   </div>
 </template>
 

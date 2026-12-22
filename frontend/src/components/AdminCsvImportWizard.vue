@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { OnyxButton, OnyxTable, OnyxTag } from "sit-onyx";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { HButton, HTable, HTag } from "@/components/ui";
 import {
   apiClient,
   type AttributeDefinitionDTO,
@@ -437,7 +437,7 @@ onMounted(loadTemplates);
       </div>
 
       <div class="pc-toolbar">
-        <OnyxButton :label="t('csvImport.selectFile')" mode="outline" @click="fileInput?.click()" />
+        <HButton :label="t('csvImport.selectFile')" variant="secondary" @click="fileInput?.click()" />
         <input ref="fileInput" type="file" accept=".csv,text/csv" hidden @change="handleFileSelect" />
         <span v-if="parsed" class="pc-muted">
           <strong class="csv-wiz__file">{{ parsed.filename }}</strong>
@@ -445,7 +445,7 @@ onMounted(loadTemplates);
         </span>
       </div>
 
-      <OnyxTable v-if="parsed" class="csv-wiz__preview">
+      <HTable v-if="parsed" class="csv-wiz__preview">
         <template #head>
           <tr>
             <th v-for="h in parsed.headers" :key="h">{{ h }}</th>
@@ -454,17 +454,17 @@ onMounted(loadTemplates);
         <tr v-for="(r, idx) in parsed.preview" :key="idx">
           <td v-for="(cell, cIdx) in r" :key="cIdx">{{ cell }}</td>
         </tr>
-      </OnyxTable>
+      </HTable>
 
       <div class="pc-form-actions">
-        <OnyxButton :label="t('csvImport.nextToColumns')" :disabled="!parsed" @click="step = 2" />
+        <HButton :label="t('csvImport.nextToColumns')" :disabled="!parsed" @click="step = 2" />
       </div>
     </section>
 
     <!-- PHASE 2: Column Mapping -->
     <section v-if="step === 2 && parsed" class="pc-section">
       <h3 class="pc-section__title">2. {{ t("csvImport.phase2") }}</h3>
-      <OnyxTable>
+      <HTable>
         <template #head>
           <tr>
             <th>{{ t("csvImport.csvColumn") }}</th>
@@ -484,7 +484,7 @@ onMounted(loadTemplates);
             </select>
           </td>
         </tr>
-      </OnyxTable>
+      </HTable>
 
       <!-- Default fallback values for mandatory fields -->
       <div class="pc-field-row">
@@ -508,8 +508,8 @@ onMounted(loadTemplates);
       </div>
 
       <div class="pc-form-actions">
-        <OnyxButton :label="t('csvImport.back')" mode="outline" @click="step = 1" />
-        <OnyxButton :label="t('csvImport.nextToValues')" :loading="busy" @click="goToPhase3" />
+        <HButton :label="t('csvImport.back')" variant="secondary" @click="step = 1" />
+        <HButton :label="t('csvImport.nextToValues')" :loading="busy" @click="goToPhase3" />
       </div>
     </section>
 
@@ -521,13 +521,13 @@ onMounted(loadTemplates);
       <div v-for="df in discreteFieldsForPhase3" :key="df.fieldKey" class="csv-wiz__val-group">
         <div class="csv-wiz__val-header">
           <h4 class="csv-wiz__val-title">{{ df.label }}</h4>
-          <OnyxTag
+          <HTag
             :label="t('csvImport.progressMapped', { mapped: mappedCountForField(df), total: df.rawValues.length })"
             :color="mappedCountForField(df) === df.rawValues.length ? 'success' : 'warning'"
            
           />
         </div>
-        <OnyxTable>
+        <HTable>
           <template #head>
             <tr>
               <th>{{ t("csvImport.csvRawValue") }}</th>
@@ -555,14 +555,14 @@ onMounted(loadTemplates);
               </select>
             </td>
             <td>
-              <OnyxTag
+              <HTag
                 :label="valueMapping[df.fieldKey]?.[rv.value] ? t('csvImport.mappedBadge') : t('csvImport.openBadge')"
                 :color="valueMapping[df.fieldKey]?.[rv.value] ? 'success' : 'warning'"
                
               />
             </td>
           </tr>
-        </OnyxTable>
+        </HTable>
       </div>
 
       <div class="csv-wiz__save-tpl">
@@ -570,12 +570,12 @@ onMounted(loadTemplates);
           <span>{{ t("csvImport.templateName") }}</span>
           <input v-model="templateName" type="text" placeholder="LeanIX Capability Export" />
         </label>
-        <OnyxButton :label="t('csvImport.saveTemplate')" mode="outline" @click="handleSaveTemplate" />
+        <HButton :label="t('csvImport.saveTemplate')" variant="secondary" @click="handleSaveTemplate" />
       </div>
 
       <div class="pc-form-actions">
-        <OnyxButton :label="t('csvImport.back')" mode="outline" @click="step = 2" />
-        <OnyxButton :label="t('csvImport.nextToValidate')" :loading="busy" @click="goToPhase4" />
+        <HButton :label="t('csvImport.back')" variant="secondary" @click="step = 2" />
+        <HButton :label="t('csvImport.nextToValidate')" :loading="busy" @click="goToPhase4" />
       </div>
     </section>
 
@@ -586,13 +586,13 @@ onMounted(loadTemplates);
       </h3>
 
       <div class="csv-wiz__kpis">
-        <OnyxTag :label="`${t('csvImport.created')}: ${report.created}`" color="success" />
-        <OnyxTag :label="`${t('csvImport.updated')}: ${report.updated}`" color="info" />
-        <OnyxTag :label="`${t('csvImport.skipped')}: ${report.skipped}`" color="neutral" />
-        <OnyxTag :label="`${t('csvImport.failed')}: ${report.failed}`" :color="report.failed > 0 ? 'danger' : 'neutral'" />
+        <HTag :label="`${t('csvImport.created')}: ${report.created}`" color="success" />
+        <HTag :label="`${t('csvImport.updated')}: ${report.updated}`" color="info" />
+        <HTag :label="`${t('csvImport.skipped')}: ${report.skipped}`" color="neutral" />
+        <HTag :label="`${t('csvImport.failed')}: ${report.failed}`" :color="report.failed > 0 ? 'danger' : 'neutral'" />
       </div>
 
-      <OnyxTable v-if="report.issues.length > 0" striped>
+      <HTable v-if="report.issues.length > 0" striped>
         <template #head>
           <tr>
             <th>{{ t("csvImport.row") }}</th>
@@ -603,26 +603,26 @@ onMounted(loadTemplates);
           <td><strong>#{{ iss.row }}</strong></td>
           <td>{{ iss.message }}</td>
         </tr>
-      </OnyxTable>
+      </HTable>
 
       <div class="pc-form-actions">
-        <OnyxButton :label="t('csvImport.back')" mode="outline" @click="step = 3" />
-        <OnyxButton
+        <HButton :label="t('csvImport.back')" variant="secondary" @click="step = 3" />
+        <HButton
           v-if="report.issues.length > 0"
           :label="t('csvImport.downloadErrors')"
-          mode="outline"
+          variant="secondary"
           @click="downloadErrorCsv"
         />
-        <OnyxButton
+        <HButton
           v-if="report.dry_run"
           :label="t('csvImport.executeAction')"
           :loading="busy"
           @click="handleExecuteImport"
         />
-        <OnyxButton
+        <HButton
           v-else
           :label="t('csvImport.newImport')"
-          mode="outline"
+          variant="secondary"
           @click="resetWizard"
         />
       </div>

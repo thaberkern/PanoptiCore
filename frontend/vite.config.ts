@@ -23,9 +23,6 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes("node_modules/elkjs")) return "vendor-elk";
           if (id.includes("node_modules/@vue-flow")) return "vendor-vue-flow";
-          if (id.includes("node_modules/sit-onyx") || id.includes("node_modules/@sit-onyx")) {
-            return "vendor-onyx";
-          }
           if (id.includes("node_modules/vue") || id.includes("node_modules/pinia")) {
             return "vendor-vue";
           }

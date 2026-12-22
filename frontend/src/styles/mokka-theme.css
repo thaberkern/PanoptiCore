@@ -48,6 +48,14 @@ html.light {
   --neg-soft: #FDECEC;
   --warn: #D97706;
   --warn-soft: #FEF3C7;
+  --warn-text: #92400E;
+  --neg-text: #B4232A;
+  --neg-fg: #FFFFFF;
+  --ok: var(--accent-strong);
+  --ok-soft: var(--accent-soft);
+  --info: #3B82F6;
+  --info-soft: rgb(59 130 246 / 0.13);
+  --info-text: #1D4ED8;
 
   --side: #0B2545;
   --side-text: #FFFFFF;
@@ -62,26 +70,6 @@ html.light {
 
   --font: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-
-  /* Onyx Design Token Bridge (Light) */
-  --onyx-font-family: var(--font);
-  --onyx-font-family-h1: var(--font);
-  --onyx-font-family-h2: var(--font);
-  --onyx-font-family-h3: var(--font);
-  --onyx-font-family-data: var(--font-mono);
-  --onyx-color-base-background-blank: var(--surface);
-  --onyx-color-base-background-tinted: var(--surface-2);
-  --onyx-color-base-neutral-100: var(--surface-2);
-  --onyx-color-base-neutral-200: var(--border-subtle);
-  --onyx-color-component-border-neutral: var(--border);
-  --onyx-color-text-icons-neutral-intense: var(--foreground);
-  --onyx-color-text-icons-neutral-medium: var(--muted);
-  --onyx-color-base-primary-500: var(--accent-strong);
-  --onyx-color-base-primary-600: var(--accent-text);
-  --onyx-color-text-icons-primary-intense: var(--accent-text);
-  --onyx-radius-sm: 8px;
-  --onyx-radius-md: 12px;
-  --onyx-radius-lg: 16px;
 }
 
 [data-mode="dark"],
@@ -111,6 +99,10 @@ html.dark {
   --neg-soft: rgb(255 107 107 / 0.12);
   --warn: #FBBF24;
   --warn-soft: rgb(251 191 36 / 0.14);
+  --warn-text: #FBBF24;
+  --neg-text: #FF6B6B;
+  --neg-fg: #2B0A0C;
+  --info-text: #7FB1FF;
 
   --side: #071020;
   --side-text: #FFFFFF;
@@ -122,18 +114,6 @@ html.dark {
   --brand-wave: #8DA9C4;
 
   --backdrop: rgb(0 0 0 / 0.6);
-
-  /* Onyx Design Token Bridge (Dark) */
-  --onyx-color-base-background-blank: var(--surface);
-  --onyx-color-base-background-tinted: var(--surface-2);
-  --onyx-color-base-neutral-100: var(--surface-2);
-  --onyx-color-base-neutral-200: var(--border);
-  --onyx-color-component-border-neutral: var(--border);
-  --onyx-color-text-icons-neutral-intense: var(--foreground);
-  --onyx-color-text-icons-neutral-medium: var(--muted);
-  --onyx-color-base-primary-500: var(--accent);
-  --onyx-color-base-primary-600: var(--accent-strong);
-  --onyx-color-text-icons-primary-intense: var(--accent-text);
 }
 
 /* ---------- Base Typography & Reset ---------- */
@@ -150,6 +130,8 @@ body {
   margin: 0;
   font-family: var(--font);
   font-size: 15px;
+  line-height: 1.5rem;
+  font-variant-ligatures: none;
   background: var(--background);
   color: var(--foreground);
   min-height: 100vh;
@@ -163,7 +145,7 @@ a:hover {
   text-decoration: underline;
 }
 
-h1, h2, h3, .onyx-headline {
+h1, h2, h3 {
   font-family: var(--font);
   letter-spacing: -0.015em;
   font-weight: 600;
@@ -509,7 +491,7 @@ code, pre, kbd {
   background: var(--hover);
 }
 .mokka-menu-item--danger {
-  color: var(--neg);
+  color: var(--neg-text);
 }
 .mokka-menu-item--danger:hover {
   background: var(--neg-soft);
@@ -623,71 +605,12 @@ code, pre, kbd {
 .mokka-alert--warn {
   background: var(--warn-soft);
   border-color: color-mix(in srgb, var(--warn) 45%, transparent);
-  color: var(--warn);
+  color: var(--warn-text);
 }
 .mokka-alert--err {
   background: var(--neg-soft);
   border-color: color-mix(in srgb, var(--neg) 45%, transparent);
-  color: var(--neg);
-}
-
-/* ---------- Seamless Onyx Component Overrides (Harbor Mint Look) ---------- */
-.mokka-main-panel .onyx-page {
-  padding: 0 !important;
-  background: transparent !important;
-  min-height: 0 !important;
-}
-.mokka-main-panel .onyx-page__main {
-  padding: 0 !important;
-}
-
-.onyx-card {
-  background: var(--surface) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 12px !important;
-  box-shadow: var(--card-shadow) !important;
-}
-
-.onyx-button--primary.onyx-button--default {
-  background: var(--accent) !important;
-  border-color: var(--accent) !important;
-  color: var(--accent-fg) !important;
-  box-shadow: var(--accent-shadow);
-  font-weight: 500;
-}
-.onyx-button--primary.onyx-button--default:hover:not(:disabled) {
-  background: var(--accent-strong) !important;
-  border-color: var(--accent-strong) !important;
-}
-
-.onyx-button {
-  border-radius: 8px !important;
-  font-family: var(--font) !important;
-}
-
-.onyx-table-wrapper {
-  border: 1px solid var(--border) !important;
-  border-radius: 12px !important;
-  overflow: hidden;
-}
-
-.onyx-table th {
-  font-size: 0.72rem !important;
-  font-weight: 500 !important;
-  letter-spacing: 0.05em !important;
-  text-transform: uppercase !important;
-  color: var(--muted) !important;
-  background: var(--surface-2) !important;
-  border-bottom: 1px solid var(--border) !important;
-}
-
-.onyx-table td {
-  border-bottom: 1px solid var(--border-subtle) !important;
-  font-size: 0.875rem !important;
-}
-
-.onyx-table tbody tr:hover td {
-  background: var(--hover) !important;
+  color: var(--neg-text);
 }
 
 /* ---------- Responsive (Mobile Sidebar) ---------- */

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { iconEdit, iconTrash } from "@sit-onyx/icons";
-import { OnyxButton, OnyxIconButton, OnyxTable, OnyxTag } from "sit-onyx";
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { iconEdit, iconTrash } from "@/assets/icons";
+import { HButton, HIconButton, HTable, HTag } from "@/components/ui";
 import {
   apiClient,
   type ADRFieldDefDTO,
@@ -196,13 +196,13 @@ onMounted(loadAll);
     <div class="pc-toolbar">
       <p class="pc-hint adr-admin__note">{{ t("adrTypeAdmin.coreNote") }}</p>
       <span class="pc-toolbar__spacer" />
-      <OnyxButton :label="t('adrTypeAdmin.new')" @click="openCreate" />
+      <HButton :label="t('adrTypeAdmin.new')" @click="openCreate" />
     </div>
 
     <p v-if="statusMsg" class="pc-alert pc-alert--ok" role="status">{{ statusMsg }}</p>
     <p v-if="errorMsg && !showForm" class="pc-alert pc-alert--err" role="alert">{{ errorMsg }}</p>
 
-    <OnyxTable>
+    <HTable>
       <template #head>
         <tr>
           <th>{{ t("admin.colName") }}</th>
@@ -220,17 +220,17 @@ onMounted(loadAll);
         <td>
           <span v-if="!tp.allowed_meta_types?.length" class="pc-muted">{{ t("adrTypeAdmin.allTypes") }}</span>
           <div v-else class="adr-admin__tags">
-            <OnyxTag v-for="mt in tp.allowed_meta_types" :key="mt" :label="mt" color="neutral" />
+            <HTag v-for="mt in tp.allowed_meta_types" :key="mt" :label="mt" color="neutral" />
           </div>
         </td>
         <td>
           <div class="adr-admin__tags">
-            <OnyxTag v-for="sec in tp.extra_sections ?? []" :key="sec.key" :label="sec.is_required ? `${sec.label} *` : sec.label" color="info" />
+            <HTag v-for="sec in tp.extra_sections ?? []" :key="sec.key" :label="sec.is_required ? `${sec.label} *` : sec.label" color="info" />
           </div>
         </td>
         <td>
           <div class="adr-admin__tags">
-            <OnyxTag
+            <HTag
               v-for="f in tp.custom_fields ?? []"
               :key="f.key"
               :label="`${f.label} · ${f.field_type}${f.is_required ? ' *' : ''}`"
@@ -239,11 +239,11 @@ onMounted(loadAll);
           </div>
         </td>
         <td class="pc-row-actions">
-          <OnyxIconButton :icon="iconEdit" :label="t('common.edit')" color="neutral" @click="openEdit(tp)" />
-          <OnyxIconButton :icon="iconTrash" :label="t('common.delete')" color="danger" @click="removeType(tp.id)" />
+          <HIconButton :icon="iconEdit" :label="t('common.edit')" @click="openEdit(tp)" />
+          <HIconButton :icon="iconTrash" :label="t('common.delete')" tone="danger" @click="removeType(tp.id)" />
         </td>
       </tr>
-    </OnyxTable>
+    </HTable>
 
     <div v-if="showForm" class="pc-modal-backdrop" @click.self="showForm = false">
       <form v-modal-escape="() => (showForm = false)" class="pc-modal pc-modal--wide" role="dialog" aria-modal="true" @submit.prevent="saveType">
@@ -327,8 +327,8 @@ onMounted(loadAll);
 
         <p v-if="errorMsg" class="pc-alert pc-alert--err" role="alert">{{ errorMsg }}</p>
         <div class="pc-form-actions">
-          <OnyxButton :label="t('common.cancel')" mode="outline" @click="showForm = false" />
-          <OnyxButton :label="t('admin.save')" type="submit" />
+          <HButton :label="t('common.cancel')" variant="secondary" @click="showForm = false" />
+          <HButton :label="t('admin.save')" type="submit" />
         </div>
       </form>
     </div>

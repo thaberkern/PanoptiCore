@@ -35,7 +35,7 @@ Loaded after `mokka-theme.css` from `main.scss`. It contains:
 | Primitive | Use |
 | --- | --- |
 | `pc-page` | Vertical page/section stack |
-| `PageHeader.vue` (`pc-page-head`) | Title, count, subtitle, breadcrumbs, meta badges, right-aligned actions |
+| `PageHeader.vue` (`pc-page-head`) | Title, count, optional subtitle (fact sheet description only), breadcrumbs, meta badges, right-aligned actions |
 | `pc-toolbar`, `pc-search`, `pc-seg`, `pc-chips`/`pc-chip` | Single-row filter bars, segmented view switches, toggle chips |
 | `pc-section`, `pc-field`, `pc-field-row`, `pc-check`, `pc-form-actions` | Forms and grouped content |
 | `pc-list` | Expandable record lists (ADRs) |

@@ -2,10 +2,10 @@
 import { Background } from "@vue-flow/background";
 import { Controls } from "@vue-flow/controls";
 import { type Edge, type Node, VueFlow } from "@vue-flow/core";
-import { OnyxPageLayout, OnyxTable, OnyxTag } from "sit-onyx";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRouter } from "vue-router";
+import { HTable, HTag } from "@/components/ui";
 import {
   apiClient,
   type AdvancedFilterDTO,
@@ -204,9 +204,9 @@ const flowGraph = computed(() => {
           entityId: cap.id,
         },
         style: {
-          border: "2px solid var(--onyx-color-base-primary-500)",
-          background: "var(--onyx-color-base-primary-100)",
-          color: "var(--onyx-color-text-icons-neutral-intense)",
+          border: "2px solid var(--accent-strong)",
+          background: "var(--accent-soft)",
+          color: "var(--foreground)",
           borderRadius: "8px",
           padding: "8px 12px",
           width: "220px",
@@ -226,9 +226,9 @@ const flowGraph = computed(() => {
           position: { x: (col + 1) * 280, y: yOffset * 110 },
           data: { label: `${prod.name}\n[Product]`, entityId: prod.id },
           style: {
-            border: "2px solid var(--onyx-color-base-info-500)",
-            background: "var(--onyx-color-base-info-100)",
-            color: "var(--onyx-color-text-icons-neutral-intense)",
+            border: "2px solid var(--info)",
+            background: "var(--info-soft)",
+            color: "var(--foreground)",
             borderRadius: "8px",
             padding: "8px 12px",
             width: "210px",
@@ -252,9 +252,9 @@ const flowGraph = computed(() => {
             entityId: app.id,
           },
           style: {
-            border: "2px solid var(--onyx-color-base-success-500)",
-            background: "var(--onyx-color-base-success-100)",
-            color: "var(--onyx-color-text-icons-neutral-intense)",
+            border: "2px solid var(--ok)",
+            background: "var(--ok-soft)",
+            color: "var(--foreground)",
             borderRadius: "8px",
             padding: "8px 12px",
             width: "210px",
@@ -288,227 +288,225 @@ onMounted(loadAnalytics);
 </script>
 
 <template>
-  <OnyxPageLayout>
-    <div class="pc-page">
-      <PageHeader :title="t('capabilities.title')" :subtitle="t('capabilities.subtitle')">
-        <template v-if="breadcrumb.length > 0" #crumbs>
-          <button type="button" class="cap-crumb" @click="jumpBreadcrumb(-1)">{{ t("capabilities.allLevels") }}</button>
-          <template v-for="(crumb, idx) in breadcrumb" :key="crumb.id">
-            <span aria-hidden="true">/</span>
-            <button type="button" class="cap-crumb" :disabled="idx === breadcrumb.length - 1" @click="jumpBreadcrumb(idx)">
-              {{ crumb.name }}
-            </button>
-          </template>
-        </template>
-        <template #actions>
-          <div class="pc-seg" role="group" :aria-label="t('capabilities.viewLabel')">
-            <button
-              v-for="mode in VIEW_MODES"
-              :key="mode"
-              type="button"
-              class="pc-seg__btn"
-              :aria-pressed="viewMode === mode"
-              @click="viewMode = mode"
-            >
-              {{ viewLabel(mode) }}
-            </button>
-          </div>
-        </template>
-      </PageHeader>
-
-      <AdvancedFilterBar
-        v-model="advancedFilter"
-        scope="capabilities"
-        :meta-types="metaTypes"
-        :element-types="elementTypes"
-        :attribute-defs="allAttributeDefs"
-        @apply="loadAnalytics"
-      >
-        <template #leading>
-          <div class="pc-search">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" stroke-linecap="round" />
-            </svg>
-            <input
-              v-model="searchQuery"
-              type="search"
-              :placeholder="t('capabilities.searchPlaceholder')"
-              :aria-label="t('capabilities.searchLabel')"
-            />
-          </div>
-          <select v-model="metric" :aria-label="t('capabilities.heatmapMetric')" :title="t('capabilities.heatmapMetric')" @change="loadAnalytics">
-            <option value="hosting_model">{{ t("capabilities.metricHosting") }}</option>
-            <option value="lifecycle">{{ t("capabilities.metricLifecycle") }}</option>
-            <option v-for="m in availableMetrics.filter((a) => a.key !== 'hosting_model')" :key="m.key" :value="m.key">
-              {{ m.label }}
-            </option>
-          </select>
-        </template>
-        <template #trailing>
-          <button type="button" class="pc-chip" :class="{ 'is-active': mineOnly }" :aria-pressed="mineOnly" @click="toggleMineOnly">
-            {{ t("capabilities.myCapabilities") }}
+  <div class="pc-page">
+    <PageHeader :title="t('capabilities.title')">
+      <template v-if="breadcrumb.length > 0" #crumbs>
+        <button type="button" class="cap-crumb" @click="jumpBreadcrumb(-1)">{{ t("capabilities.allLevels") }}</button>
+        <template v-for="(crumb, idx) in breadcrumb" :key="crumb.id">
+          <span aria-hidden="true">/</span>
+          <button type="button" class="cap-crumb" :disabled="idx === breadcrumb.length - 1" @click="jumpBreadcrumb(idx)">
+            {{ crumb.name }}
           </button>
         </template>
-      </AdvancedFilterBar>
-
-      <div class="pc-chips" role="group" :aria-label="t('capabilities.presetsLabel')">
-        <span class="pc-toolbar__label">{{ t("capabilities.presetsLabel") }}</span>
-        <button
-          v-for="preset in PRESETS"
-          :key="preset.key"
-          type="button"
-          class="pc-chip"
-          :class="{ 'is-active': viewMode === preset.view && metric === preset.metric }"
-          @click="applyPreset(preset.view, preset.metric)"
-        >
-          {{ t(`capabilities.${preset.key}`) }}
-        </button>
-      </div>
-
-      <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
-
-      <!-- View 1: Nested Box Map -->
-      <template v-if="viewMode === 'nested'">
-        <div v-if="visibleRoots.length > 0" class="nested-grid">
-          <section v-for="cap in visibleRoots" :key="cap.id" :class="['nested-box', heatmapClass(cap)]">
-            <div class="nested-box__top">
-              <div class="nested-box__title">
-                <span class="nested-box__level">{{ cap.level_name }}</span>
-                <RouterLink :to="`/inventory/${cap.id}`" class="nested-box__name">{{ cap.name }}</RouterLink>
-              </div>
-              <div class="nested-box__badges">
-                <span class="pc-badge">{{ t("capabilities.appsCount", { count: cap.rolled_up_app_count }) }}</span>
-                <button
-                  v-if="cap.children.length > 0"
-                  type="button"
-                  class="pc-icon-btn"
-                  :title="t('capabilities.drillDown')"
-                  :aria-label="t('capabilities.drillDown')"
-                  @click="drillDown(cap)"
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h6v6M10 14 21 3M21 14v7H3V3h7" /></svg>
-                </button>
-              </div>
-            </div>
-            <p class="nested-box__breakdown">{{ formatBreakdown(cap.metric_breakdown) }}</p>
-            <div v-if="cap.subscriptions?.length" class="nested-box__owners">
-              <OnyxTag
-                v-for="sub in cap.subscriptions"
-                :key="sub.id"
-                :label="`${sub.role}: ${sub.user_display_name || sub.user_email}`"
-                :color="sub.role === 'Accountable' ? 'warning' : 'info'"
-              />
-            </div>
-
-            <div v-if="cap.children.length > 0" class="nested-box__children">
-              <button
-                v-for="child in cap.children"
-                :key="child.id"
-                type="button"
-                :class="['nested-subbox', heatmapClass(child)]"
-                @click="drillDown(child)"
-              >
-                <span class="nested-subbox__head">
-                  <strong>{{ child.name }}</strong>
-                  <span class="pc-muted">{{ t("capabilities.appsCount", { count: child.rolled_up_app_count }) }}</span>
-                </span>
-                <small>{{ formatBreakdown(child.metric_breakdown) }}</small>
-                <span v-if="child.children.length > 0" class="nested-subbox__leafs">
-                  <span v-for="leaf in child.children" :key="leaf.id" class="cap-leaf">{{ leaf.name }} ({{ leaf.rolled_up_app_count }})</span>
-                </span>
-              </button>
-            </div>
-
-            <div v-if="cap.rolled_up_applications.length > 0" class="nested-box__apps">
-              <RouterLink v-for="app in cap.rolled_up_applications" :key="app.id" :to="`/inventory/${app.id}`" class="pc-name-link">
-                {{ app.name }}
-              </RouterLink>
-            </div>
-          </section>
-        </div>
-        <div v-else class="pc-empty">
-          <p class="pc-empty__title">{{ t("capabilities.empty") }}</p>
-        </div>
       </template>
-
-      <!-- View 2: Treemap Heatmap -->
-      <template v-else-if="viewMode === 'treemap'">
-        <div v-if="treemapTiles.length > 0" class="treemap">
+      <template #actions>
+        <div class="pc-seg" role="group" :aria-label="t('capabilities.viewLabel')">
           <button
-            v-for="tile in treemapTiles"
-            :key="tile.id"
+            v-for="mode in VIEW_MODES"
+            :key="mode"
             type="button"
-            :class="['treemap__tile', heatmapClass(tile)]"
-            :style="{ flexGrow: Math.max(1, tile.rolled_up_app_count), flexBasis: `${Math.max(16, tile.rolled_up_app_count * 12)}rem` }"
-            @click="tile.children.length > 0 ? drillDown(tile) : router.push(`/inventory/${tile.id}`)"
+            class="pc-seg__btn"
+            :aria-pressed="viewMode === mode"
+            @click="viewMode = mode"
           >
-            <span class="treemap__head">
-              <span class="nested-box__level">{{ tile.level_name }}</span>
-              <strong>{{ tile.name }}</strong>
-            </span>
-            <span class="treemap__kpi">
-              <span class="treemap__pct">{{ t("capabilities.cloudPct", { pct: tile.cloud_readiness_pct }) }}</span>
-              <span>{{ t("capabilities.appsCount", { count: tile.rolled_up_app_count }) }}</span>
-            </span>
-            <span class="treemap__breakdown">{{ formatBreakdown(tile.metric_breakdown) }}</span>
-            <span v-if="tile.rolled_up_applications.length > 0" class="treemap__apps">
-              <span v-for="app in tile.rolled_up_applications" :key="app.id" class="cap-leaf">{{ app.name }}</span>
-            </span>
+            {{ viewLabel(mode) }}
           </button>
         </div>
-        <div v-else class="pc-empty">
-          <p class="pc-empty__title">{{ t("capabilities.empty") }}</p>
-        </div>
       </template>
+    </PageHeader>
 
-      <!-- View 3: Hierarchical List -->
-      <template v-else-if="viewMode === 'list'">
-        <OnyxTable v-if="flatRows.length > 0">
-          <template #head>
-            <tr>
-              <th>{{ t("inventory.colName") }}</th>
-              <th>{{ t("capabilities.colLevel") }}</th>
-              <th>{{ t("capabilities.colApps") }}</th>
-              <th>{{ t("capabilities.colBreakdown") }}</th>
-              <th><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
-            </tr>
-          </template>
-          <tr v-for="row in flatRows" :key="row.node.id">
-            <td :style="{ paddingLeft: `${row.indent * 1.25 + 0.75}rem` }">
-              <RouterLink :to="`/inventory/${row.node.id}`" class="pc-name-link">{{ row.node.name }}</RouterLink>
-            </td>
-            <td><OnyxTag :label="row.node.level_name" color="info" /></td>
-            <td class="pc-mono">{{ row.node.rolled_up_app_count }}</td>
-            <td class="pc-muted">{{ formatBreakdown(row.node.metric_breakdown) }}</td>
-            <td class="pc-row-actions">
+    <AdvancedFilterBar
+      v-model="advancedFilter"
+      scope="capabilities"
+      :meta-types="metaTypes"
+      :element-types="elementTypes"
+      :attribute-defs="allAttributeDefs"
+      @apply="loadAnalytics"
+    >
+      <template #leading>
+        <div class="pc-search">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" stroke-linecap="round" />
+          </svg>
+          <input
+            v-model="searchQuery"
+            type="search"
+            :placeholder="t('capabilities.searchPlaceholder')"
+            :aria-label="t('capabilities.searchLabel')"
+          />
+        </div>
+        <select v-model="metric" :aria-label="t('capabilities.heatmapMetric')" :title="t('capabilities.heatmapMetric')" @change="loadAnalytics">
+          <option value="hosting_model">{{ t("capabilities.metricHosting") }}</option>
+          <option value="lifecycle">{{ t("capabilities.metricLifecycle") }}</option>
+          <option v-for="m in availableMetrics.filter((a) => a.key !== 'hosting_model')" :key="m.key" :value="m.key">
+            {{ m.label }}
+          </option>
+        </select>
+      </template>
+      <template #trailing>
+        <button type="button" class="pc-chip" :class="{ 'is-active': mineOnly }" :aria-pressed="mineOnly" @click="toggleMineOnly">
+          {{ t("capabilities.myCapabilities") }}
+        </button>
+      </template>
+    </AdvancedFilterBar>
+
+    <div class="pc-chips" role="group" :aria-label="t('capabilities.presetsLabel')">
+      <span class="pc-toolbar__label">{{ t("capabilities.presetsLabel") }}</span>
+      <button
+        v-for="preset in PRESETS"
+        :key="preset.key"
+        type="button"
+        class="pc-chip"
+        :class="{ 'is-active': viewMode === preset.view && metric === preset.metric }"
+        @click="applyPreset(preset.view, preset.metric)"
+      >
+        {{ t(`capabilities.${preset.key}`) }}
+      </button>
+    </div>
+
+    <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
+
+    <!-- View 1: Nested Box Map -->
+    <template v-if="viewMode === 'nested'">
+      <div v-if="visibleRoots.length > 0" class="nested-grid">
+        <section v-for="cap in visibleRoots" :key="cap.id" :class="['nested-box', heatmapClass(cap)]">
+          <div class="nested-box__top">
+            <div class="nested-box__title">
+              <span class="nested-box__level">{{ cap.level_name }}</span>
+              <RouterLink :to="`/inventory/${cap.id}`" class="nested-box__name">{{ cap.name }}</RouterLink>
+            </div>
+            <div class="nested-box__badges">
+              <span class="pc-badge">{{ t("capabilities.appsCount", { count: cap.rolled_up_app_count }) }}</span>
               <button
-                v-if="row.node.children.length > 0"
+                v-if="cap.children.length > 0"
                 type="button"
                 class="pc-icon-btn"
                 :title="t('capabilities.drillDown')"
                 :aria-label="t('capabilities.drillDown')"
-                @click="drillDown(row.node)"
+                @click="drillDown(cap)"
               >
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h6v6M10 14 21 3M21 14v7H3V3h7" /></svg>
               </button>
-            </td>
-          </tr>
-        </OnyxTable>
-        <div v-else class="pc-empty">
-          <p class="pc-empty__title">{{ t("capabilities.empty") }}</p>
-        </div>
-      </template>
+            </div>
+          </div>
+          <p class="nested-box__breakdown">{{ formatBreakdown(cap.metric_breakdown) }}</p>
+          <div v-if="cap.subscriptions?.length" class="nested-box__owners">
+            <HTag
+              v-for="sub in cap.subscriptions"
+              :key="sub.id"
+              :label="`${sub.role}: ${sub.user_display_name || sub.user_email}`"
+              :color="sub.role === 'Accountable' ? 'warning' : 'info'"
+            />
+          </div>
 
-      <!-- View 4: Vue Flow Hierarchy Graph -->
-      <div v-else class="cap-flow">
-        <VueFlow :nodes="flowGraph.nodes" :edges="flowGraph.edges" fit-view-on-init @node-click="onFlowNodeClick">
-          <Background />
-          <Controls />
-        </VueFlow>
+          <div v-if="cap.children.length > 0" class="nested-box__children">
+            <button
+              v-for="child in cap.children"
+              :key="child.id"
+              type="button"
+              :class="['nested-subbox', heatmapClass(child)]"
+              @click="drillDown(child)"
+            >
+              <span class="nested-subbox__head">
+                <strong>{{ child.name }}</strong>
+                <span class="pc-muted">{{ t("capabilities.appsCount", { count: child.rolled_up_app_count }) }}</span>
+              </span>
+              <small>{{ formatBreakdown(child.metric_breakdown) }}</small>
+              <span v-if="child.children.length > 0" class="nested-subbox__leafs">
+                <span v-for="leaf in child.children" :key="leaf.id" class="cap-leaf">{{ leaf.name }} ({{ leaf.rolled_up_app_count }})</span>
+              </span>
+            </button>
+          </div>
+
+          <div v-if="cap.rolled_up_applications.length > 0" class="nested-box__apps">
+            <RouterLink v-for="app in cap.rolled_up_applications" :key="app.id" :to="`/inventory/${app.id}`" class="pc-name-link">
+              {{ app.name }}
+            </RouterLink>
+          </div>
+        </section>
       </div>
+      <div v-else class="pc-empty">
+        <p class="pc-empty__title">{{ t("capabilities.empty") }}</p>
+      </div>
+    </template>
+
+    <!-- View 2: Treemap Heatmap -->
+    <template v-else-if="viewMode === 'treemap'">
+      <div v-if="treemapTiles.length > 0" class="treemap">
+        <button
+          v-for="tile in treemapTiles"
+          :key="tile.id"
+          type="button"
+          :class="['treemap__tile', heatmapClass(tile)]"
+          :style="{ flexGrow: Math.max(1, tile.rolled_up_app_count), flexBasis: `${Math.max(16, tile.rolled_up_app_count * 12)}rem` }"
+          @click="tile.children.length > 0 ? drillDown(tile) : router.push(`/inventory/${tile.id}`)"
+        >
+          <span class="treemap__head">
+            <span class="nested-box__level">{{ tile.level_name }}</span>
+            <strong>{{ tile.name }}</strong>
+          </span>
+          <span class="treemap__kpi">
+            <span class="treemap__pct">{{ t("capabilities.cloudPct", { pct: tile.cloud_readiness_pct }) }}</span>
+            <span>{{ t("capabilities.appsCount", { count: tile.rolled_up_app_count }) }}</span>
+          </span>
+          <span class="treemap__breakdown">{{ formatBreakdown(tile.metric_breakdown) }}</span>
+          <span v-if="tile.rolled_up_applications.length > 0" class="treemap__apps">
+            <span v-for="app in tile.rolled_up_applications" :key="app.id" class="cap-leaf">{{ app.name }}</span>
+          </span>
+        </button>
+      </div>
+      <div v-else class="pc-empty">
+        <p class="pc-empty__title">{{ t("capabilities.empty") }}</p>
+      </div>
+    </template>
+
+    <!-- View 3: Hierarchical List -->
+    <template v-else-if="viewMode === 'list'">
+      <HTable v-if="flatRows.length > 0">
+        <template #head>
+          <tr>
+            <th>{{ t("inventory.colName") }}</th>
+            <th>{{ t("capabilities.colLevel") }}</th>
+            <th>{{ t("capabilities.colApps") }}</th>
+            <th>{{ t("capabilities.colBreakdown") }}</th>
+            <th><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
+          </tr>
+        </template>
+        <tr v-for="row in flatRows" :key="row.node.id">
+          <td :style="{ paddingLeft: `${row.indent * 1.25 + 0.75}rem` }">
+            <RouterLink :to="`/inventory/${row.node.id}`" class="pc-name-link">{{ row.node.name }}</RouterLink>
+          </td>
+          <td><HTag :label="row.node.level_name" color="info" /></td>
+          <td class="pc-mono">{{ row.node.rolled_up_app_count }}</td>
+          <td class="pc-muted">{{ formatBreakdown(row.node.metric_breakdown) }}</td>
+          <td class="pc-row-actions">
+            <button
+              v-if="row.node.children.length > 0"
+              type="button"
+              class="pc-icon-btn"
+              :title="t('capabilities.drillDown')"
+              :aria-label="t('capabilities.drillDown')"
+              @click="drillDown(row.node)"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h6v6M10 14 21 3M21 14v7H3V3h7" /></svg>
+            </button>
+          </td>
+        </tr>
+      </HTable>
+      <div v-else class="pc-empty">
+        <p class="pc-empty__title">{{ t("capabilities.empty") }}</p>
+      </div>
+    </template>
+
+    <!-- View 4: Vue Flow Hierarchy Graph -->
+    <div v-else class="cap-flow">
+      <VueFlow :nodes="flowGraph.nodes" :edges="flowGraph.edges" fit-view-on-init @node-click="onFlowNodeClick">
+        <Background />
+        <Controls />
+      </VueFlow>
     </div>
-  </OnyxPageLayout>
+  </div>
 </template>
 
 <style scoped lang="scss">

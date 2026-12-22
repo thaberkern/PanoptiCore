@@ -1,7 +1,8 @@
 import { defineStore } from "pinia";
-import type { ColorSchemeValue } from "sit-onyx";
 import { ref, watch } from "vue";
 import { detectBrowserLocale, i18n, type SupportedLocale } from "@/i18n";
+
+export type ColorSchemeValue = "light" | "dark" | "auto";
 
 const COLOR_SCHEME_KEY = "panopticore_color_scheme";
 const LOCALE_KEY = "panopticore_locale";

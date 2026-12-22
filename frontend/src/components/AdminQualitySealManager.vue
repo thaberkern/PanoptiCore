@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { OnyxButton, OnyxTable } from "sit-onyx";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { HButton, HTable } from "@/components/ui";
 import {
   apiClient,
   type CapabilityLevelDTO,
@@ -163,7 +163,7 @@ onMounted(async () => {
           <p class="pc-section__desc">{{ t("qsealAdmin.perTypeHint", { days: defaultIntervalDays }) }}</p>
         </div>
       </div>
-      <OnyxTable>
+      <HTable>
         <template #head>
           <tr>
             <th>{{ t("qsealAdmin.colType") }}</th>
@@ -183,14 +183,14 @@ onMounted(async () => {
             />
           </td>
         </tr>
-      </OnyxTable>
+      </HTable>
     </section>
 
     <p v-if="statusMessage" class="pc-alert pc-alert--ok" role="status">{{ statusMessage }}</p>
     <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
 
     <div class="pc-form-actions">
-      <OnyxButton :label="t('admin.save')" type="submit" />
+      <HButton :label="t('admin.save')" type="submit" />
     </div>
   </form>
 </template>

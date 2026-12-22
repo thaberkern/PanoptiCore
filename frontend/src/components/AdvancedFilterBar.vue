@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { iconTrash } from "@sit-onyx/icons";
-import { OnyxButton, OnyxIconButton, OnyxInput } from "sit-onyx";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import { iconTrash } from "@/assets/icons";
+import { HButton, HIconButton, HInput } from "@/components/ui";
 import {
   apiClient,
   type AdvancedFilterDTO,
@@ -405,11 +405,11 @@ onMounted(() => {
         </option>
       </select>
 
-      <OnyxIconButton
+      <HIconButton
         v-if="selectedPresetId"
         :icon="iconTrash"
         :label="t('filters.deletePreset')"
-        color="danger"
+        tone="danger"
         @click="handleDeletePreset"
       />
 
@@ -441,12 +441,12 @@ onMounted(() => {
 
     <!-- Save Preset Inline Form -->
     <form v-if="showSaveForm" class="pc-section pc-section--tinted adv-filter__save-form" @submit.prevent="handleSavePreset">
-      <OnyxInput v-model="saveName" :label="t('filters.presetName')" required />
+      <HInput v-model="saveName" :label="t('filters.presetName')" required />
       <label class="pc-check">
         <input v-model="saveShared" type="checkbox" />
         <span>{{ t("filters.shareWithTeam") }}</span>
       </label>
-      <OnyxButton :label="t('admin.save')" type="submit" />
+      <HButton :label="t('admin.save')" type="submit" />
     </form>
 
     <p v-if="statusMessage" class="pc-alert pc-alert--ok">{{ statusMessage }}</p>
@@ -601,19 +601,19 @@ onMounted(() => {
           />
         </template>
 
-        <OnyxIconButton
+        <HIconButton
           :icon="iconTrash"
           :label="t('filters.removeRule')"
-          color="danger"
+          tone="danger"
           @click="removeRule(idx)"
         />
       </div>
 
       <div class="adv-filter__footer">
-        <OnyxButton :label="t('filters.addRule')" mode="outline" class="pc-btn-sm" @click="addRule" />
+        <HButton :label="t('filters.addRule')" variant="secondary" size="sm" @click="addRule" />
         <span class="pc-toolbar__spacer" />
-        <OnyxButton :label="t('filters.close')" mode="plain" class="pc-btn-sm" @click="expanded = false" />
-        <OnyxButton :label="t('filters.applyAction')" class="pc-btn-sm" @click="emit('apply')" />
+        <HButton :label="t('filters.close')" variant="ghost" size="sm" @click="expanded = false" />
+        <HButton :label="t('filters.applyAction')" size="sm" @click="emit('apply')" />
       </div>
     </div>
   </div>
@@ -700,7 +700,7 @@ onMounted(() => {
 
     &:hover {
       background: var(--neg-soft);
-      color: var(--neg);
+      color: var(--neg-text);
     }
   }
 
@@ -723,7 +723,7 @@ onMounted(() => {
       color: var(--muted);
 
       &:hover {
-        color: var(--neg);
+        color: var(--neg-text);
         background: var(--neg-soft);
       }
     }

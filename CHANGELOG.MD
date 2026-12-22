@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-22
+
+### Added
+- **Harbor component library (`SPEC-0022`, `ADR-0006`):** `HButton`, `HIconButton`, `HTag`, `HTable`, `HField`, `HInput`, `HTabs`/`HTab`, `HCard` and `HIcon` in `frontend/src/components/ui/`, modeled on StockHarbor, with unit tests (`@vue/test-utils`, `happy-dom`).
+- **Keyboard operation:** Inventory columns can be sorted by keyboard; tabs support arrow keys, `Home` and `End`.
+
+### Changed
+- All views, dialogs and admin masks use the Harbor components and Harbor tokens; icons are local (`frontend/src/assets/icons.ts`).
+- Warning, error and info texts use darker `*-text` tokens in light mode for better contrast.
+- **KPI scorecard:** Compact two-line rows with full KPI names; cards fill the columns without gaps and status filters share the toolbar row.
+- **ARM diagrams:** Right-angled connections routed around nodes, labels without overlaps, nesting instead of a line between a container and its content. The minimap only appears while part of the diagram is out of view.
+- **SVG export:** Contains connections, labels, nesting and moved positions, in the colors of the active light or dark mode.
+
+### Removed
+- Introductory texts below the page and admin section titles.
+- `sit-onyx` and `@sit-onyx/icons` including the token bridge, all style overrides and the `vendor-onyx` chunk. The built JavaScript and CSS is about 570 KB smaller (minified, uncompressed).
+
+### Fixed
+- KPI scorecard: Action buttons no longer overlap the neighboring card.
+- Zoom controls in ARM diagrams and the capability graph had no visible icons.
+- Horizontal page overflow at narrow widths in tables with action columns.
+
 ## [0.16.0] - 2026-12-21
 
 ### Added

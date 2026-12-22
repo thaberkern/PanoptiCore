@@ -1,61 +1,14 @@
 /* ==========================================================================
-   Harbor UI Layer for PanoptiCore (SPEC-0021)
-   - Bridges every sit-onyx component to the Harbor Mint look (Mokka Barista)
+   Harbor UI Layer for PanoptiCore (SPEC-0021, SPEC-0022)
+   - Styles native form controls
    - Provides shared page primitives (`pc-*`) so all masks share one grammar:
      page header → toolbar → sections → tables/forms → empty states
-   Load order: sit-onyx/style.css → mokka-theme.css → harbor-ui.css
+   Components (`HButton`, `HTable`, …) bring their own styles, see components/ui.
+   Load order: mokka-theme.css → harbor-ui.css
    ========================================================================== */
 
-/* ---------- Status & neutral palette bridge (beats Onyx light/dark themes) ---------- */
-:root:root,
-html.dark:root,
-html.light:root {
-  --ok: var(--accent-strong);
-  --ok-soft: var(--accent-soft);
-  --info: #3B82F6;
-  --info-soft: rgb(59 130 246 / 0.13);
-
-  --onyx-color-base-success-100: var(--accent-soft);
-  --onyx-color-base-success-200: var(--accent-soft);
-  --onyx-color-base-success-400: color-mix(in srgb, var(--accent-strong) 45%, transparent);
-  --onyx-color-base-success-500: var(--accent-strong);
-  --onyx-color-text-icons-success-intense: var(--accent-text);
-  --onyx-color-text-icons-success-bold: var(--accent-text);
-
-  --onyx-color-base-warning-100: var(--warn-soft);
-  --onyx-color-base-warning-200: var(--warn-soft);
-  --onyx-color-base-warning-400: color-mix(in srgb, var(--warn) 45%, transparent);
-  --onyx-color-base-warning-500: var(--warn);
-  --onyx-color-text-icons-warning-intense: var(--warn);
-  --onyx-color-text-icons-warning-bold: var(--warn);
-
-  --onyx-color-base-danger-100: var(--neg-soft);
-  --onyx-color-base-danger-200: var(--neg-soft);
-  --onyx-color-base-danger-400: color-mix(in srgb, var(--neg) 45%, transparent);
-  --onyx-color-base-danger-500: var(--neg);
-  --onyx-color-text-icons-danger-intense: var(--neg);
-  --onyx-color-text-icons-danger-bold: var(--neg);
-
-  --onyx-color-base-info-100: var(--info-soft);
-  --onyx-color-base-info-200: var(--info-soft);
-  --onyx-color-base-info-500: var(--info);
-
-  --onyx-color-base-primary-100: var(--accent-soft);
-  --onyx-color-base-primary-200: var(--accent-soft);
-
-  --onyx-color-base-neutral-300: var(--border-strong);
-  --onyx-color-base-neutral-400: var(--muted);
-  --onyx-color-text-icons-neutral-soft: var(--muted);
-  --onyx-color-text-icons-neutral-bold: var(--foreground);
-}
-
-/* ---------- Typography & density token bridge ---------- */
+/* ---------- Control sizes & radii ---------- */
 :root {
-  --onyx-font-family-paragraph: var(--font);
-  --onyx-font-family-h4: var(--font);
-  --onyx-font-family-data: var(--font);
-  --onyx-font-family-mono: var(--font-mono);
-
   --pc-radius: 8px;
   --pc-radius-lg: 12px;
   --pc-control-h: 2.25rem;
@@ -63,318 +16,9 @@ html.light:root {
   --pc-gap: 0.75rem;
 }
 
-.mokka-app,
-.mokka-auth-wrap {
-  --onyx-font-size-xl: 1.5rem;
-  --onyx-font-line-height-xl: 2rem;
-  --onyx-font-size-lg: 1.05rem;
-  --onyx-font-line-height-lg: 1.5rem;
-  --onyx-font-size-md: 0.875rem;
-  --onyx-font-line-height-md: 1.35rem;
-  --onyx-font-size-sm: 0.8rem;
-  --onyx-font-line-height-sm: 1.15rem;
-  --onyx-font-size-xs: 0.72rem;
-}
-
-/* ---------- Page container: remove Onyx grid paddings inside the panel ---------- */
-.mokka-main-panel .onyx-grid-layout {
-  padding: 0 !important;
-  margin: 0 !important;
-  max-width: none !important;
-}
-
-/* ---------- Headlines ---------- */
-.onyx-headline {
-  font-family: var(--font) !important;
-  color: var(--foreground);
-  letter-spacing: -0.015em;
-  font-weight: 600 !important;
-  margin: 0;
-}
-.onyx-headline--h1 {
-  font-size: 1.5rem !important;
-  line-height: 2rem !important;
-}
-.onyx-headline--h2 {
-  font-size: 1.05rem !important;
-  line-height: 1.5rem !important;
-}
-.onyx-headline--h3 {
-  font-size: 0.95rem !important;
-  line-height: 1.35rem !important;
-}
-.onyx-headline--h4,
-.onyx-headline--h5,
-.onyx-headline--h6 {
-  font-size: 0.85rem !important;
-}
-
-/* ---------- Buttons (Harbor btn-primary / btn-outline / ghost) ---------- */
-.onyx-button {
-  --onyx-button-border-radius: var(--pc-radius);
-  min-height: var(--pc-control-h);
-  padding: 0.45rem 0.95rem !important;
-  border-radius: var(--pc-radius) !important;
-  font-family: var(--font) !important;
-  font-size: 0.875rem !important;
-  font-weight: 500 !important;
-  line-height: 1.2 !important;
-  gap: 0.4rem;
-  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s, color 0.15s;
-}
-.onyx-button .onyx-button__label {
-  font-size: inherit !important;
-  font-weight: inherit !important;
-  line-height: inherit !important;
-}
-.onyx-button .onyx-ripple {
-  display: none;
-}
-
-/* primary filled */
-.onyx-button--primary.onyx-button--default {
-  background: var(--accent) !important;
-  border: 1px solid var(--accent) !important;
-  color: var(--accent-fg) !important;
-  box-shadow: var(--accent-shadow);
-}
-.onyx-button--primary.onyx-button--default:hover:not(:disabled) {
-  background: var(--accent-strong) !important;
-  border-color: var(--accent-strong) !important;
-}
-
-/* outline → neutral Harbor outline (accent only on hover/focus) */
-.onyx-button--outline {
-  background: var(--surface) !important;
-  border: 1px solid var(--border-strong) !important;
-  color: var(--foreground) !important;
-  box-shadow: none !important;
-}
-.onyx-button--outline:hover:not(:disabled) {
-  background: var(--hover) !important;
-}
-.onyx-button--danger.onyx-button--outline {
-  color: var(--neg) !important;
-}
-.onyx-button--danger.onyx-button--outline:hover:not(:disabled) {
-  background: var(--neg-soft) !important;
-  border-color: color-mix(in srgb, var(--neg) 45%, transparent) !important;
-}
-
-/* plain → ghost */
-.onyx-button--plain {
-  background: transparent !important;
-  border: 1px solid transparent !important;
-  color: var(--muted) !important;
-  box-shadow: none !important;
-}
-.onyx-button--plain:hover:not(:disabled) {
-  background: var(--hover) !important;
-  color: var(--foreground) !important;
-}
-
-/* danger filled */
-.onyx-button--danger.onyx-button--default {
-  background: var(--neg) !important;
-  border: 1px solid var(--neg) !important;
-  color: #fff !important;
-  box-shadow: none !important;
-}
-
-.onyx-button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.onyx-button:focus-visible {
-  outline: none !important;
-  box-shadow: var(--focus-ring) !important;
-}
-
-/* Small buttons: inside toolbars, tables, cards and section heads */
-.pc-btn-sm.onyx-button,
-.pc-toolbar--sm .onyx-button,
-.onyx-table .onyx-button,
-.pc-section__head .onyx-button {
-  min-height: var(--pc-control-h-sm);
-  padding: 0.3rem 0.7rem !important;
-  font-size: 0.8rem !important;
-}
-
-/* ---------- Icon buttons ---------- */
-.onyx-icon-button {
-  width: 30px !important;
-  height: 30px !important;
-  min-width: 30px;
-  padding: 0 !important;
-  border-radius: 7px !important;
-  border: 1px solid transparent !important;
-  background: transparent !important;
-  color: var(--muted) !important;
-  box-shadow: none !important;
-  display: inline-flex !important;
-  align-items: center;
-  justify-content: center;
-}
-.onyx-icon-button svg,
-.onyx-icon-button .onyx-icon {
-  --icon-size: 16px;
-  width: 16px !important;
-  height: 16px !important;
-}
-.onyx-icon-button:hover:not(:disabled) {
-  background: var(--hover) !important;
-  color: var(--foreground) !important;
-}
-.onyx-icon-button--danger:hover:not(:disabled) {
-  background: var(--neg-soft) !important;
-  color: var(--neg) !important;
-}
-.onyx-icon-button:disabled {
-  opacity: 0.35;
-}
-
-/* ---------- Tabs (Harbor underline tabs) ---------- */
-.onyx-tabs__header {
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 1.1rem;
-}
-.onyx-tabs__tablist {
-  display: flex;
-  gap: 0.25rem;
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-.onyx-tab {
-  font-family: var(--font) !important;
-  font-size: 0.875rem !important;
-  line-height: 1.25rem !important;
-  font-weight: 500 !important;
-  color: var(--muted) !important;
-  padding: 0.6rem 0.85rem !important;
-  margin-bottom: -1px;
-  border-radius: 0 !important;
-  border-bottom: 2px solid transparent !important;
-  background: transparent !important;
-  white-space: nowrap;
-}
-.onyx-tab:enabled:hover {
-  color: var(--foreground) !important;
-  background: transparent !important;
-}
-.onyx-tab--selected {
-  color: var(--foreground) !important;
-  border-bottom-color: var(--accent-strong) !important;
-}
-.onyx-tab--selected .onyx-tab__label::after {
-  display: none !important;
-}
-.onyx-tab:focus-visible {
-  outline: none !important;
-  box-shadow: inset var(--focus-ring) !important;
-}
-
-/* ---------- Tags → Harbor badges ---------- */
-.onyx-tag {
-  border-radius: 6px !important;
-  padding: 0.1rem 0.5rem !important;
-  font-family: var(--font) !important;
-  font-size: 0.72rem !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.02em;
-  line-height: 1.1rem !important;
-  border: 1px solid var(--border) !important;
-  background: var(--surface-2) !important;
-  color: var(--muted) !important;
-}
-.onyx-tag .onyx-text--small {
-  font-size: inherit !important;
-  line-height: inherit !important;
-}
-.onyx-tag--primary,
-.onyx-tag--success {
-  background: var(--accent-soft) !important;
-  color: var(--accent-text) !important;
-  border-color: transparent !important;
-}
-.onyx-tag--warning {
-  background: var(--warn-soft) !important;
-  color: var(--warn) !important;
-  border-color: transparent !important;
-}
-.onyx-tag--danger {
-  background: var(--neg-soft) !important;
-  color: var(--neg) !important;
-  border-color: transparent !important;
-}
-.onyx-tag--info {
-  background: color-mix(in srgb, #3B82F6 14%, transparent) !important;
-  color: #3B82F6 !important;
-  border-color: transparent !important;
-}
-html.dark .onyx-tag--info,
-[data-mode="dark"] .onyx-tag--info {
-  color: #7FB1FF !important;
-}
-.onyx-tag--interactive {
-  cursor: pointer;
-}
-.onyx-tag--interactive:hover {
-  filter: brightness(1.05);
-  border-color: var(--border-strong) !important;
-}
-
-/* ---------- Onyx inputs (form-element-v2) ---------- */
-.onyx-form-element-v2 {
-  gap: 0.35rem;
-}
-.onyx-form-element-v2__label {
-  color: var(--foreground) !important;
-  font-size: 0.8rem !important;
-  font-weight: 500 !important;
-  line-height: 1.1rem !important;
-}
-.onyx-form-element-v2__label label {
-  font-size: inherit !important;
-}
-.onyx-required-marker {
-  color: var(--neg);
-}
-.onyx-form-element-v2__content {
-  height: var(--pc-control-h) !important;
-  min-height: var(--pc-control-h);
-  border-radius: var(--pc-radius) !important;
-  background: var(--surface) !important;
-  outline: 1px solid var(--border-strong) !important;
-  outline-offset: -1px;
-  border: none !important;
-  box-shadow: none !important;
-  padding-block: 0 !important;
-  transition: outline-color 0.15s, box-shadow 0.15s;
-}
-.onyx-form-element-v2__content:hover {
-  outline-color: color-mix(in srgb, var(--border-strong) 60%, var(--muted)) !important;
-}
-.onyx-form-element-v2__content:focus-within {
-  outline-color: var(--accent-strong) !important;
-  box-shadow: var(--focus-ring) !important;
-}
-.onyx-form-element-v2__input {
-  font-family: var(--font) !important;
-  font-size: 0.875rem !important;
-  color: var(--foreground) !important;
-}
-.onyx-form-element-v2__input::placeholder {
-  color: var(--muted) !important;
-  opacity: 0.85;
-}
-.onyx-form-element-v2__bottom {
-  font-size: 0.75rem !important;
-  color: var(--muted);
-}
-
 /* ---------- Native form controls (select, inputs, textarea) ---------- */
 .mokka-app :where(select, textarea, input:not([type]), input[type="text"], input[type="search"], input[type="number"],
-  input[type="date"], input[type="email"], input[type="url"], input[type="password"], input[type="datetime-local"]):not(.onyx-form-element-v2__input),
+  input[type="date"], input[type="email"], input[type="url"], input[type="password"], input[type="datetime-local"]),
 .mokka-auth-wrap :where(select, input[type="text"], input[type="email"], input[type="password"]),
 .pc-input {
   min-height: var(--pc-control-h);
@@ -425,65 +69,6 @@ html.dark .onyx-tag--info,
   padding-top: 0.25rem;
   padding-bottom: 0.25rem;
   font-size: 0.8rem;
-}
-
-/* ---------- Cards → flat Harbor sections inside the main panel ---------- */
-.onyx-card {
-  background: var(--surface) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: var(--pc-radius-lg) !important;
-  box-shadow: none !important;
-  padding: 1rem 1.25rem !important;
-  gap: 0.85rem !important;
-}
-
-/* ---------- Tables ---------- */
-.onyx-table-wrapper {
-  border: 1px solid var(--border) !important;
-  border-radius: var(--pc-radius-lg) !important;
-  overflow: hidden;
-  background: var(--surface);
-}
-.onyx-table {
-  font-family: var(--font) !important;
-}
-.onyx-table th {
-  padding: 0.55rem 0.75rem !important;
-  height: auto !important;
-}
-.onyx-table td {
-  padding: 0.6rem 0.75rem !important;
-  height: auto !important;
-  font-family: var(--font) !important;
-  font-variant-numeric: tabular-nums;
-  color: var(--foreground);
-  vertical-align: middle;
-}
-.onyx-table tbody tr:last-child td {
-  border-bottom: none !important;
-}
-.onyx-table td strong {
-  font-weight: 500;
-}
-.onyx-data-grid,
-.onyx-table__headline,
-.onyx-table-wrapper__headline {
-  font-family: var(--font);
-}
-
-/* ---------- Links ---------- */
-.onyx-link {
-  color: var(--accent-text) !important;
-  font-weight: 500;
-}
-
-/* ---------- Empty ---------- */
-.onyx-empty {
-  border: 1px dashed var(--border-strong);
-  border-radius: 14px;
-  padding: 2rem 1rem !important;
-  color: var(--muted);
-  font-size: 0.875rem;
 }
 
 /* ==========================================================================
@@ -764,6 +349,10 @@ html.dark .onyx-tag--info,
   line-height: 1.5;
 }
 
+.pc-section__head .pc-section__desc {
+  margin-top: 0.15rem;
+}
+
 /* Forms */
 .pc-form {
   display: flex;
@@ -868,12 +457,12 @@ html.dark .onyx-tag--info,
 .pc-alert--warn {
   background: var(--warn-soft);
   border-color: color-mix(in srgb, var(--warn) 45%, transparent);
-  color: var(--warn);
+  color: var(--warn-text);
 }
 .pc-alert--err {
   background: var(--neg-soft);
   border-color: color-mix(in srgb, var(--neg) 45%, transparent);
-  color: var(--neg);
+  color: var(--neg-text);
 }
 
 /* Badge (native) */
@@ -899,12 +488,12 @@ html.dark .onyx-tag--info,
 }
 .pc-badge--warn {
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-text);
   border-color: transparent;
 }
 .pc-badge--neg {
   background: var(--neg-soft);
-  color: var(--neg);
+  color: var(--neg-text);
   border-color: transparent;
 }
 
@@ -1202,12 +791,6 @@ html.dark .onyx-tag--info,
   line-height: 1.55;
   white-space: pre-wrap;
   color: var(--foreground);
-}
-
-/* Tabs never hide entries behind an invisible scroll area: wrap onto a second line. */
-.mokka-app .onyx-tabs__tablist {
-  flex-wrap: wrap;
-  overflow-x: visible;
 }
 
 /* Vue Flow (ARM diagrams, capability graph) in Harbor colors — light and dark. */

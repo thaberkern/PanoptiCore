@@ -3,9 +3,9 @@
  * Shared ADR create/edit form (SPEC-0017 / SPEC-0021), rendered inside a Harbor modal.
  * Used by the global ADR directory and by the ADR tab of a fact sheet.
  */
-import { OnyxButton } from "sit-onyx";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { HButton } from "@/components/ui";
 import { useModal } from "@/composables/useModal";
 import type { ADRStatus, ADRTypeDTO, ArchitectureDecisionDTO, ComponentDTO } from "@/api/client";
 
@@ -180,8 +180,8 @@ function submit() {
       <p v-if="error" class="pc-alert pc-alert--err" role="alert">{{ error }}</p>
 
       <div class="pc-form-actions">
-        <OnyxButton :label="t('common.cancel')" mode="outline" @click="emit('cancel')" />
-        <OnyxButton type="submit" :label="initial ? t('adr.saveChanges') : t('adr.create')" />
+        <HButton :label="t('common.cancel')" variant="secondary" @click="emit('cancel')" />
+        <HButton type="submit" :label="initial ? t('adr.saveChanges') : t('adr.create')" />
       </div>
     </form>
   </div>
@@ -189,7 +189,7 @@ function submit() {
 
 <style scoped lang="scss">
 .adr-form__req {
-  color: var(--neg);
+  color: var(--neg-text);
 }
 
 .adr-form__md {

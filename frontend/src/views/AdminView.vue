@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { iconArrowSmallDown, iconArrowSmallUp, iconEdit, iconTrash } from "@sit-onyx/icons";
-import { OnyxButton, OnyxIconButton, OnyxPageLayout, OnyxTable, OnyxTag } from "sit-onyx";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import { iconArrowDown, iconArrowUp, iconEdit, iconTrash } from "@/assets/icons";
+import { HButton, HIconButton, HTable, HTag } from "@/components/ui";
 import {
   apiClient,
   type AttributeAssignmentDTO,
@@ -589,373 +589,368 @@ onMounted(loadAll);
 </script>
 
 <template>
-  <OnyxPageLayout>
-    <div class="pc-page">
-      <PageHeader :title="t('admin.title')" :subtitle="t('admin.subtitle')" />
+  <div class="pc-page">
+    <PageHeader :title="t('admin.title')" />
 
-      <div class="pc-settings">
-        <nav class="pc-subnav" :aria-label="t('admin.title')">
-          <template v-for="grp in SECTION_GROUPS" :key="grp.group">
-            <span class="pc-subnav__label">{{ t(`admin.${grp.group}`) }}</span>
-            <button
-              v-for="sec in grp.sections"
-              :key="sec.key"
-              type="button"
-              class="pc-subnav__item"
-              :class="{ 'is-active': activeTab === sec.key }"
-              :aria-current="activeTab === sec.key ? 'page' : undefined"
-              @click="selectSection(sec.key)"
-            >
-              {{ t(`admin.${sec.label}`) }}
-            </button>
-          </template>
-        </nav>
+    <div class="pc-settings">
+      <nav class="pc-subnav" :aria-label="t('admin.title')">
+        <template v-for="grp in SECTION_GROUPS" :key="grp.group">
+          <span class="pc-subnav__label">{{ t(`admin.${grp.group}`) }}</span>
+          <button
+            v-for="sec in grp.sections"
+            :key="sec.key"
+            type="button"
+            class="pc-subnav__item"
+            :class="{ 'is-active': activeTab === sec.key }"
+            :aria-current="activeTab === sec.key ? 'page' : undefined"
+            @click="selectSection(sec.key)"
+          >
+            {{ t(`admin.${sec.label}`) }}
+          </button>
+        </template>
+      </nav>
 
-        <div class="pc-page admin__content">
-          <div class="pc-section__head admin__head">
-            <div>
-              <h2 class="admin__title">{{ t(`admin.${activeSection.label}`) }}</h2>
-              <p class="pc-muted admin__desc">{{ t(`admin.desc.${activeSection.key}`) }}</p>
-            </div>
-            <OnyxButton v-if="activeTab === 'levels'" :label="t('admin.newLevel')" @click="openNewLevel" />
-            <OnyxButton v-else-if="activeTab === 'attributes'" :label="t('admin.newAttribute')" @click="openNewAttribute" />
-            <OnyxButton v-else-if="activeTab === 'element-types'" :label="t('admin.newElementType')" @click="openNewElementType" />
-            <OnyxButton v-else-if="activeTab === 'attribute-sets'" :label="t('admin.newAttributeSet')" @click="openNewAttributeSet" />
-          </div>
+      <div class="pc-page admin__content">
+        <div class="pc-section__head admin__head">
+          <h2 class="admin__title">{{ t(`admin.${activeSection.label}`) }}</h2>
+          <HButton v-if="activeTab === 'levels'" :label="t('admin.newLevel')" @click="openNewLevel" />
+          <HButton v-else-if="activeTab === 'attributes'" :label="t('admin.newAttribute')" @click="openNewAttribute" />
+          <HButton v-else-if="activeTab === 'element-types'" :label="t('admin.newElementType')" @click="openNewElementType" />
+          <HButton v-else-if="activeTab === 'attribute-sets'" :label="t('admin.newAttributeSet')" @click="openNewAttributeSet" />
+        </div>
 
-          <p v-if="statusMessage" class="pc-alert pc-alert--ok" role="status">{{ statusMessage }}</p>
-          <p v-if="errorMessage && !formOpen" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
+        <p v-if="statusMessage" class="pc-alert pc-alert--ok" role="status">{{ statusMessage }}</p>
+        <p v-if="errorMessage && !formOpen" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
 
-          <!-- Capability Levels -->
-          <template v-if="activeTab === 'levels'">
-            <OnyxTable>
-              <template #head>
-                <tr>
-                  <th class="admin__col-num">#</th>
-                  <th>{{ t("admin.colName") }}</th>
-                  <th>{{ t("admin.colDescription") }}</th>
-                  <th><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
-                </tr>
-              </template>
-              <tr
-                v-for="(lvl, idx) in levels"
-                :key="lvl.level_number"
-                draggable="true"
-                class="admin__draggable-row"
-                @dragstart="draggedLevelIdx = idx"
-                @dragover.prevent
-                @drop.prevent="onLevelDrop(idx)"
-                @dragend="draggedLevelIdx = null"
-              >
-                <td><span class="admin__drag" aria-hidden="true">⋮⋮</span> <OnyxTag :label="`L${lvl.level_number}`" color="info" /></td>
-                <td class="admin__name">{{ lvl.name }}</td>
-                <td class="pc-muted">{{ lvl.description }}</td>
-                <td class="pc-row-actions">
-                  <OnyxIconButton :icon="iconArrowSmallUp" :label="t('admin.moveUp')" color="neutral" :disabled="idx === 0" @click="moveLevel(idx, -1)" />
-                  <OnyxIconButton :icon="iconArrowSmallDown" :label="t('admin.moveDown')" color="neutral" :disabled="idx === levels.length - 1" @click="moveLevel(idx, 1)" />
-                  <OnyxIconButton :icon="iconEdit" :label="t('admin.edit')" color="neutral" @click="openEditLevel(lvl)" />
-                  <OnyxIconButton :icon="iconTrash" :label="t('admin.delete')" color="danger" @click="handleDeleteLevel(lvl.level_number)" />
-                </td>
-              </tr>
-            </OnyxTable>
-            <p class="pc-hint">{{ t("admin.dragHint") }}</p>
-          </template>
-
-          <!-- Custom Attributes -->
-          <OnyxTable v-else-if="activeTab === 'attributes'">
+        <!-- Capability Levels -->
+        <template v-if="activeTab === 'levels'">
+          <HTable>
             <template #head>
               <tr>
+                <th class="admin__col-num">#</th>
                 <th>{{ t("admin.colName") }}</th>
-                <th>{{ t("admin.attrKey") }}</th>
-                <th>{{ t("admin.attrType") }}</th>
-                <th>{{ t("admin.attrAssignments") }}</th>
-                <th><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
-              </tr>
-            </template>
-            <tr v-for="def in attributes" :key="def.id">
-              <td class="admin__name">{{ def.label }}</td>
-              <td class="pc-mono">{{ def.key }}</td>
-              <td><OnyxTag :label="def.field_type" color="neutral" /></td>
-              <td>
-                <div class="admin__tags">
-                  <OnyxTag
-                    v-for="a in def.assignments"
-                    :key="a.meta_type_key"
-                    :label="a.is_required ? `${a.meta_type_key} *` : a.meta_type_key"
-                    :color="a.is_required ? 'warning' : 'info'"
-                  />
-                </div>
-              </td>
-              <td class="pc-row-actions">
-                <OnyxIconButton :icon="iconEdit" :label="t('admin.edit')" color="neutral" @click="openEditAttribute(def)" />
-                <OnyxIconButton :icon="iconTrash" :label="t('admin.delete')" color="danger" @click="handleDeleteAttribute(def.id)" />
-              </td>
-            </tr>
-          </OnyxTable>
-
-          <!-- Element Types -->
-          <OnyxTable v-else-if="activeTab === 'element-types'">
-            <template #head>
-              <tr>
-                <th>{{ t("admin.colName") }}</th>
-                <th>{{ t("inventory.colType") }}</th>
-                <th>{{ t("admin.attrKey") }}</th>
                 <th>{{ t("admin.colDescription") }}</th>
                 <th><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
               </tr>
             </template>
-            <tr v-for="et in elementTypes" :key="et.id">
-              <td class="admin__name">{{ et.label }}</td>
-              <td>
-                <div class="admin__tags">
-                  <OnyxTag :label="et.meta_type_key" color="neutral" />
-                  <OnyxTag v-if="et.capability_level_number" :label="`L${et.capability_level_number}`" color="info" />
-                </div>
-              </td>
-              <td class="pc-mono">{{ et.key }}</td>
-              <td class="pc-muted">{{ et.description }}</td>
+            <tr
+              v-for="(lvl, idx) in levels"
+              :key="lvl.level_number"
+              draggable="true"
+              class="admin__draggable-row"
+              @dragstart="draggedLevelIdx = idx"
+              @dragover.prevent
+              @drop.prevent="onLevelDrop(idx)"
+              @dragend="draggedLevelIdx = null"
+            >
+              <td><span class="admin__drag" aria-hidden="true">⋮⋮</span> <HTag :label="`L${lvl.level_number}`" color="info" /></td>
+              <td class="admin__name">{{ lvl.name }}</td>
+              <td class="pc-muted">{{ lvl.description }}</td>
               <td class="pc-row-actions">
-                <OnyxIconButton :icon="iconEdit" :label="t('admin.edit')" color="neutral" @click="openEditElementType(et)" />
-                <OnyxIconButton :icon="iconTrash" :label="t('admin.delete')" color="danger" @click="handleDeleteElementType(et.id)" />
+                <HIconButton :icon="iconArrowUp" :label="t('admin.moveUp')" :disabled="idx === 0" @click="moveLevel(idx, -1)" />
+                <HIconButton :icon="iconArrowDown" :label="t('admin.moveDown')" :disabled="idx === levels.length - 1" @click="moveLevel(idx, 1)" />
+                <HIconButton :icon="iconEdit" :label="t('admin.edit')" @click="openEditLevel(lvl)" />
+                <HIconButton :icon="iconTrash" :label="t('admin.delete')" tone="danger" @click="handleDeleteLevel(lvl.level_number)" />
               </td>
             </tr>
-          </OnyxTable>
+          </HTable>
+          <p class="pc-hint">{{ t("admin.dragHint") }}</p>
+        </template>
 
-          <!-- Attribute Sets -->
-          <OnyxTable v-else-if="activeTab === 'attribute-sets'">
-            <template #head>
-              <tr>
-                <th>{{ t("admin.colName") }}</th>
-                <th>{{ t("admin.attrKey") }}</th>
-                <th>{{ t("admin.tabAttributes") }}</th>
-                <th>{{ t("admin.tabElementTypes") }}</th>
-                <th><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
-              </tr>
-            </template>
-            <tr v-for="set in attributeSets" :key="set.id">
-              <td class="admin__name">{{ set.label }}</td>
-              <td class="pc-mono">{{ set.key }}</td>
-              <td class="pc-mono">{{ set.items.length }}</td>
-              <td>
-                <div class="admin__tags">
-                  <OnyxTag v-for="(b, idx) in set.bindings" :key="idx" :label="bindingLabel(b)" color="info" />
-                </div>
-              </td>
-              <td class="pc-row-actions">
-                <OnyxIconButton :icon="iconEdit" :label="t('admin.edit')" color="neutral" @click="openEditAttributeSet(set)" />
-                <OnyxIconButton :icon="iconTrash" :label="t('admin.delete')" color="danger" @click="handleDeleteAttributeSet(set.id)" />
-              </td>
+        <!-- Custom Attributes -->
+        <HTable v-else-if="activeTab === 'attributes'">
+          <template #head>
+            <tr>
+              <th>{{ t("admin.colName") }}</th>
+              <th>{{ t("admin.attrKey") }}</th>
+              <th>{{ t("admin.attrType") }}</th>
+              <th>{{ t("admin.attrAssignments") }}</th>
+              <th><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
             </tr>
-          </OnyxTable>
+          </template>
+          <tr v-for="def in attributes" :key="def.id">
+            <td class="admin__name">{{ def.label }}</td>
+            <td class="pc-mono">{{ def.key }}</td>
+            <td><HTag :label="def.field_type" color="neutral" /></td>
+            <td>
+              <div class="admin__tags">
+                <HTag
+                  v-for="a in def.assignments"
+                  :key="a.meta_type_key"
+                  :label="a.is_required ? `${a.meta_type_key} *` : a.meta_type_key"
+                  :color="a.is_required ? 'warning' : 'info'"
+                />
+              </div>
+            </td>
+            <td class="pc-row-actions">
+              <HIconButton :icon="iconEdit" :label="t('admin.edit')" @click="openEditAttribute(def)" />
+              <HIconButton :icon="iconTrash" :label="t('admin.delete')" tone="danger" @click="handleDeleteAttribute(def.id)" />
+            </td>
+          </tr>
+        </HTable>
 
-          <AdminKpisManager v-else-if="activeTab === 'kpis'" />
-          <AdminAdrTypesManager v-else-if="activeTab === 'adr-types'" />
-          <AdminQualitySealManager v-else-if="activeTab === 'quality-seal'" />
-          <InventoryColumnsEditor
-            v-else-if="activeTab === 'inventory-columns'"
-            mode="admin"
-            :config="adminColumnConfig"
-            :attribute-defs="attributes"
-            @save="handleSaveAdminColumns"
-          />
-          <AdminCsvImportWizard
-            v-else-if="activeTab === 'csv-import'"
-            :meta-types="metaTypes"
-            :levels="levels"
-            :element-types="elementTypes"
-            :attributes="attributes"
-          />
-        </div>
+        <!-- Element Types -->
+        <HTable v-else-if="activeTab === 'element-types'">
+          <template #head>
+            <tr>
+              <th>{{ t("admin.colName") }}</th>
+              <th>{{ t("inventory.colType") }}</th>
+              <th>{{ t("admin.attrKey") }}</th>
+              <th>{{ t("admin.colDescription") }}</th>
+              <th><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
+            </tr>
+          </template>
+          <tr v-for="et in elementTypes" :key="et.id">
+            <td class="admin__name">{{ et.label }}</td>
+            <td>
+              <div class="admin__tags">
+                <HTag :label="et.meta_type_key" color="neutral" />
+                <HTag v-if="et.capability_level_number" :label="`L${et.capability_level_number}`" color="info" />
+              </div>
+            </td>
+            <td class="pc-mono">{{ et.key }}</td>
+            <td class="pc-muted">{{ et.description }}</td>
+            <td class="pc-row-actions">
+              <HIconButton :icon="iconEdit" :label="t('admin.edit')" @click="openEditElementType(et)" />
+              <HIconButton :icon="iconTrash" :label="t('admin.delete')" tone="danger" @click="handleDeleteElementType(et.id)" />
+            </td>
+          </tr>
+        </HTable>
+
+        <!-- Attribute Sets -->
+        <HTable v-else-if="activeTab === 'attribute-sets'">
+          <template #head>
+            <tr>
+              <th>{{ t("admin.colName") }}</th>
+              <th>{{ t("admin.attrKey") }}</th>
+              <th>{{ t("admin.tabAttributes") }}</th>
+              <th>{{ t("admin.tabElementTypes") }}</th>
+              <th><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
+            </tr>
+          </template>
+          <tr v-for="set in attributeSets" :key="set.id">
+            <td class="admin__name">{{ set.label }}</td>
+            <td class="pc-mono">{{ set.key }}</td>
+            <td class="pc-mono">{{ set.items.length }}</td>
+            <td>
+              <div class="admin__tags">
+                <HTag v-for="(b, idx) in set.bindings" :key="idx" :label="bindingLabel(b)" color="info" />
+              </div>
+            </td>
+            <td class="pc-row-actions">
+              <HIconButton :icon="iconEdit" :label="t('admin.edit')" @click="openEditAttributeSet(set)" />
+              <HIconButton :icon="iconTrash" :label="t('admin.delete')" tone="danger" @click="handleDeleteAttributeSet(set.id)" />
+            </td>
+          </tr>
+        </HTable>
+
+        <AdminKpisManager v-else-if="activeTab === 'kpis'" />
+        <AdminAdrTypesManager v-else-if="activeTab === 'adr-types'" />
+        <AdminQualitySealManager v-else-if="activeTab === 'quality-seal'" />
+        <InventoryColumnsEditor
+          v-else-if="activeTab === 'inventory-columns'"
+          mode="admin"
+          :config="adminColumnConfig"
+          :attribute-defs="attributes"
+          @save="handleSaveAdminColumns"
+        />
+        <AdminCsvImportWizard
+          v-else-if="activeTab === 'csv-import'"
+          :meta-types="metaTypes"
+          :levels="levels"
+          :element-types="elementTypes"
+          :attributes="attributes"
+        />
       </div>
     </div>
+  </div>
 
-    <!-- Dialog: capability level -->
-    <div v-if="formOpen === 'level'" class="pc-modal-backdrop" @click.self="closeForm">
-      <form v-modal-escape="closeForm" class="pc-modal" role="dialog" aria-modal="true" @submit.prevent="handleSaveLevel">
-        <div class="pc-modal__head">
-          <h2 class="pc-modal__title">{{ t("admin.addOrEditLevel") }}</h2>
-        </div>
-        <div class="pc-field-row">
-          <label class="pc-field admin__field-num">
-            <span>{{ t("admin.levelNumber") }}</span>
-            <input v-model.number="editLevelNum" type="number" min="1" required />
-          </label>
-          <label class="pc-field">
-            <span>{{ t("admin.colName") }} *</span>
-            <input v-model="editLevelName" type="text" required :placeholder="t('admin.levelNamePlaceholder')" />
-          </label>
-        </div>
+  <!-- Dialog: capability level -->
+  <div v-if="formOpen === 'level'" class="pc-modal-backdrop" @click.self="closeForm">
+    <form v-modal-escape="closeForm" class="pc-modal" role="dialog" aria-modal="true" @submit.prevent="handleSaveLevel">
+      <div class="pc-modal__head">
+        <h2 class="pc-modal__title">{{ t("admin.addOrEditLevel") }}</h2>
+      </div>
+      <div class="pc-field-row">
+        <label class="pc-field admin__field-num">
+          <span>{{ t("admin.levelNumber") }}</span>
+          <input v-model.number="editLevelNum" type="number" min="1" required />
+        </label>
         <label class="pc-field">
-          <span>{{ t("admin.colDescription") }}</span>
-          <textarea v-model="editLevelDesc" rows="2" />
+          <span>{{ t("admin.colName") }} *</span>
+          <input v-model="editLevelName" type="text" required :placeholder="t('admin.levelNamePlaceholder')" />
         </label>
-        <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
-        <div class="pc-form-actions">
-          <OnyxButton :label="t('common.cancel')" mode="outline" @click="closeForm" />
-          <OnyxButton :label="t('admin.save')" type="submit" />
-        </div>
-      </form>
-    </div>
+      </div>
+      <label class="pc-field">
+        <span>{{ t("admin.colDescription") }}</span>
+        <textarea v-model="editLevelDesc" rows="2" />
+      </label>
+      <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
+      <div class="pc-form-actions">
+        <HButton :label="t('common.cancel')" variant="secondary" @click="closeForm" />
+        <HButton :label="t('admin.save')" type="submit" />
+      </div>
+    </form>
+  </div>
 
-    <!-- Dialog: custom attribute -->
-    <div v-if="formOpen === 'attribute'" class="pc-modal-backdrop" @click.self="closeForm">
-      <form v-modal-escape="closeForm" class="pc-modal pc-modal--wide" role="dialog" aria-modal="true" @submit.prevent="handleSaveAttribute">
-        <div class="pc-modal__head">
-          <h2 class="pc-modal__title">{{ editingAttrId ? t("admin.editAttribute") : t("admin.createAttribute") }}</h2>
-        </div>
-        <div class="pc-field-row">
-          <label class="pc-field">
-            <span>{{ t("admin.colName") }} *</span>
-            <input v-model="attrLabel" type="text" required placeholder="Cost Center" />
-          </label>
-          <label class="pc-field">
-            <span>{{ t("admin.attrKey") }} *</span>
-            <input v-model="attrKey" type="text" required placeholder="cost_center" class="pc-mono" />
-          </label>
-          <label class="pc-field">
-            <span>{{ t("admin.attrType") }}</span>
-            <select v-model="attrType">
-              <option v-for="ft in fieldTypes" :key="ft" :value="ft">{{ ft }}</option>
-            </select>
-          </label>
-        </div>
+  <!-- Dialog: custom attribute -->
+  <div v-if="formOpen === 'attribute'" class="pc-modal-backdrop" @click.self="closeForm">
+    <form v-modal-escape="closeForm" class="pc-modal pc-modal--wide" role="dialog" aria-modal="true" @submit.prevent="handleSaveAttribute">
+      <div class="pc-modal__head">
+        <h2 class="pc-modal__title">{{ editingAttrId ? t("admin.editAttribute") : t("admin.createAttribute") }}</h2>
+      </div>
+      <div class="pc-field-row">
         <label class="pc-field">
-          <span>{{ t("admin.colDescription") }}</span>
-          <input v-model="attrDesc" type="text" />
+          <span>{{ t("admin.colName") }} *</span>
+          <input v-model="attrLabel" type="text" required placeholder="Cost Center" />
         </label>
-        <label v-if="attrType === 'select' || attrType === 'multiselect' || attrType === 'radio'" class="pc-field">
-          <span>{{ t("admin.attrOptionsHint") }}</span>
-          <textarea v-model="attrOptionsText" rows="4" class="pc-mono" />
+        <label class="pc-field">
+          <span>{{ t("admin.attrKey") }} *</span>
+          <input v-model="attrKey" type="text" required placeholder="cost_center" class="pc-mono" />
         </label>
+        <label class="pc-field">
+          <span>{{ t("admin.attrType") }}</span>
+          <select v-model="attrType">
+            <option v-for="ft in fieldTypes" :key="ft" :value="ft">{{ ft }}</option>
+          </select>
+        </label>
+      </div>
+      <label class="pc-field">
+        <span>{{ t("admin.colDescription") }}</span>
+        <input v-model="attrDesc" type="text" />
+      </label>
+      <label v-if="attrType === 'select' || attrType === 'multiselect' || attrType === 'radio'" class="pc-field">
+        <span>{{ t("admin.attrOptionsHint") }}</span>
+        <textarea v-model="attrOptionsText" rows="4" class="pc-mono" />
+      </label>
 
-        <fieldset class="admin__matrix">
-          <legend>{{ t("admin.attrMatrixTitle") }}</legend>
-          <div v-for="mt in metaTypes" :key="mt.key" class="admin__matrix-row">
+      <fieldset class="admin__matrix">
+        <legend>{{ t("admin.attrMatrixTitle") }}</legend>
+        <div v-for="mt in metaTypes" :key="mt.key" class="admin__matrix-row">
+          <label class="pc-check">
+            <input v-model="assignmentMap[mt.key].enabled" type="checkbox" />
+            <span>{{ mt.label }}</span>
+          </label>
+          <template v-if="assignmentMap[mt.key]?.enabled">
             <label class="pc-check">
-              <input v-model="assignmentMap[mt.key].enabled" type="checkbox" />
-              <span>{{ mt.label }}</span>
+              <input v-model="assignmentMap[mt.key].required" type="checkbox" />
+              <span>{{ t("admin.requiredFlag") }}</span>
             </label>
-            <template v-if="assignmentMap[mt.key]?.enabled">
-              <label class="pc-check">
-                <input v-model="assignmentMap[mt.key].required" type="checkbox" />
-                <span>{{ t("admin.requiredFlag") }}</span>
-              </label>
-              <input
-                v-model="assignmentMap[mt.key].section"
-                type="text"
-                :placeholder="t('admin.sectionPlaceholder')"
-                :aria-label="t('admin.sectionPlaceholder')"
-                class="pc-input--sm"
-              />
-            </template>
+            <input
+              v-model="assignmentMap[mt.key].section"
+              type="text"
+              :placeholder="t('admin.sectionPlaceholder')"
+              :aria-label="t('admin.sectionPlaceholder')"
+              class="pc-input--sm"
+            />
+          </template>
+        </div>
+      </fieldset>
+
+      <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
+      <div class="pc-form-actions">
+        <HButton :label="t('common.cancel')" variant="secondary" @click="closeForm" />
+        <HButton :label="t('admin.save')" type="submit" />
+      </div>
+    </form>
+  </div>
+
+  <!-- Dialog: element type -->
+  <div v-if="formOpen === 'elementType'" class="pc-modal-backdrop" @click.self="closeForm">
+    <form v-modal-escape="closeForm" class="pc-modal" role="dialog" aria-modal="true" @submit.prevent="handleSaveElementType">
+      <div class="pc-modal__head">
+        <h2 class="pc-modal__title">{{ editingEtId ? t("admin.editElementType") : t("admin.newElementType") }}</h2>
+      </div>
+      <div class="pc-field-row">
+        <label class="pc-field">
+          <span>{{ t("inventory.colType") }}</span>
+          <select v-model="etMetaType">
+            <option v-for="mt in metaTypes" :key="mt.key" :value="mt.key">{{ mt.label }}</option>
+          </select>
+        </label>
+        <label v-if="etMetaType === 'Capability'" class="pc-field">
+          <span>{{ t("admin.levelNumber") }}</span>
+          <select v-model="etCapLevel">
+            <option :value="null">{{ t("admin.allLevels") }}</option>
+            <option v-for="lvl in levels" :key="lvl.level_number" :value="lvl.level_number">
+              {{ lvl.name }} (L{{ lvl.level_number }})
+            </option>
+          </select>
+        </label>
+      </div>
+      <div class="pc-field-row">
+        <label class="pc-field">
+          <span>{{ t("admin.colName") }} *</span>
+          <input v-model="etLabel" type="text" required placeholder="Platform" />
+        </label>
+        <label class="pc-field">
+          <span>{{ t("admin.attrKey") }} *</span>
+          <input v-model="etKey" type="text" required placeholder="platform" class="pc-mono" />
+        </label>
+      </div>
+      <label class="pc-field">
+        <span>{{ t("admin.colDescription") }}</span>
+        <textarea v-model="etDesc" rows="2" />
+      </label>
+      <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
+      <div class="pc-form-actions">
+        <HButton :label="t('common.cancel')" variant="secondary" @click="closeForm" />
+        <HButton :label="t('admin.save')" type="submit" />
+      </div>
+    </form>
+  </div>
+
+  <!-- Dialog: attribute set -->
+  <div v-if="formOpen === 'attributeSet'" class="pc-modal-backdrop" @click.self="closeForm">
+    <form v-modal-escape="closeForm" class="pc-modal pc-modal--wide" role="dialog" aria-modal="true" @submit.prevent="handleSaveAttributeSet">
+      <div class="pc-modal__head">
+        <h2 class="pc-modal__title">{{ editingSetId ? t("admin.editAttributeSet") : t("admin.newAttributeSet") }}</h2>
+      </div>
+      <div class="pc-field-row">
+        <label class="pc-field">
+          <span>{{ t("admin.colName") }} *</span>
+          <input v-model="setLabel" type="text" required placeholder="Platform Governance" />
+        </label>
+        <label class="pc-field">
+          <span>{{ t("admin.attrKey") }} *</span>
+          <input v-model="setKey" type="text" required placeholder="platform_governance" class="pc-mono" />
+        </label>
+      </div>
+      <label class="pc-field">
+        <span>{{ t("admin.colDescription") }}</span>
+        <input v-model="setDesc" type="text" />
+      </label>
+
+      <div class="pc-grid-2">
+        <fieldset class="admin__matrix">
+          <legend>{{ t("admin.tabAttributes") }}</legend>
+          <div v-for="a in attributes" :key="a.id" class="admin__matrix-row">
+            <label class="pc-check">
+              <input v-model="setItemsMap[a.id].enabled" type="checkbox" />
+              <span>{{ a.label }}</span>
+            </label>
+            <label v-if="setItemsMap[a.id]?.enabled" class="pc-check">
+              <input v-model="setItemsMap[a.id].required" type="checkbox" />
+              <span>{{ t("admin.requiredFlag") }}</span>
+            </label>
           </div>
         </fieldset>
+        <fieldset class="admin__matrix">
+          <legend>{{ t("admin.tabElementTypes") }}</legend>
+          <label v-for="et in elementTypes" :key="et.id" class="admin__matrix-row pc-check">
+            <input v-model="setBoundElementTypes[et.id]" type="checkbox" />
+            <span>{{ et.label }} <span class="pc-muted">· {{ et.meta_type_key }}</span></span>
+          </label>
+        </fieldset>
+      </div>
 
-        <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
-        <div class="pc-form-actions">
-          <OnyxButton :label="t('common.cancel')" mode="outline" @click="closeForm" />
-          <OnyxButton :label="t('admin.save')" type="submit" />
-        </div>
-      </form>
-    </div>
-
-    <!-- Dialog: element type -->
-    <div v-if="formOpen === 'elementType'" class="pc-modal-backdrop" @click.self="closeForm">
-      <form v-modal-escape="closeForm" class="pc-modal" role="dialog" aria-modal="true" @submit.prevent="handleSaveElementType">
-        <div class="pc-modal__head">
-          <h2 class="pc-modal__title">{{ editingEtId ? t("admin.editElementType") : t("admin.newElementType") }}</h2>
-        </div>
-        <div class="pc-field-row">
-          <label class="pc-field">
-            <span>{{ t("inventory.colType") }}</span>
-            <select v-model="etMetaType">
-              <option v-for="mt in metaTypes" :key="mt.key" :value="mt.key">{{ mt.label }}</option>
-            </select>
-          </label>
-          <label v-if="etMetaType === 'Capability'" class="pc-field">
-            <span>{{ t("admin.levelNumber") }}</span>
-            <select v-model="etCapLevel">
-              <option :value="null">{{ t("admin.allLevels") }}</option>
-              <option v-for="lvl in levels" :key="lvl.level_number" :value="lvl.level_number">
-                {{ lvl.name }} (L{{ lvl.level_number }})
-              </option>
-            </select>
-          </label>
-        </div>
-        <div class="pc-field-row">
-          <label class="pc-field">
-            <span>{{ t("admin.colName") }} *</span>
-            <input v-model="etLabel" type="text" required placeholder="Platform" />
-          </label>
-          <label class="pc-field">
-            <span>{{ t("admin.attrKey") }} *</span>
-            <input v-model="etKey" type="text" required placeholder="platform" class="pc-mono" />
-          </label>
-        </div>
-        <label class="pc-field">
-          <span>{{ t("admin.colDescription") }}</span>
-          <textarea v-model="etDesc" rows="2" />
-        </label>
-        <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
-        <div class="pc-form-actions">
-          <OnyxButton :label="t('common.cancel')" mode="outline" @click="closeForm" />
-          <OnyxButton :label="t('admin.save')" type="submit" />
-        </div>
-      </form>
-    </div>
-
-    <!-- Dialog: attribute set -->
-    <div v-if="formOpen === 'attributeSet'" class="pc-modal-backdrop" @click.self="closeForm">
-      <form v-modal-escape="closeForm" class="pc-modal pc-modal--wide" role="dialog" aria-modal="true" @submit.prevent="handleSaveAttributeSet">
-        <div class="pc-modal__head">
-          <h2 class="pc-modal__title">{{ editingSetId ? t("admin.editAttributeSet") : t("admin.newAttributeSet") }}</h2>
-        </div>
-        <div class="pc-field-row">
-          <label class="pc-field">
-            <span>{{ t("admin.colName") }} *</span>
-            <input v-model="setLabel" type="text" required placeholder="Platform Governance" />
-          </label>
-          <label class="pc-field">
-            <span>{{ t("admin.attrKey") }} *</span>
-            <input v-model="setKey" type="text" required placeholder="platform_governance" class="pc-mono" />
-          </label>
-        </div>
-        <label class="pc-field">
-          <span>{{ t("admin.colDescription") }}</span>
-          <input v-model="setDesc" type="text" />
-        </label>
-
-        <div class="pc-grid-2">
-          <fieldset class="admin__matrix">
-            <legend>{{ t("admin.tabAttributes") }}</legend>
-            <div v-for="a in attributes" :key="a.id" class="admin__matrix-row">
-              <label class="pc-check">
-                <input v-model="setItemsMap[a.id].enabled" type="checkbox" />
-                <span>{{ a.label }}</span>
-              </label>
-              <label v-if="setItemsMap[a.id]?.enabled" class="pc-check">
-                <input v-model="setItemsMap[a.id].required" type="checkbox" />
-                <span>{{ t("admin.requiredFlag") }}</span>
-              </label>
-            </div>
-          </fieldset>
-          <fieldset class="admin__matrix">
-            <legend>{{ t("admin.tabElementTypes") }}</legend>
-            <label v-for="et in elementTypes" :key="et.id" class="admin__matrix-row pc-check">
-              <input v-model="setBoundElementTypes[et.id]" type="checkbox" />
-              <span>{{ et.label }} <span class="pc-muted">· {{ et.meta_type_key }}</span></span>
-            </label>
-          </fieldset>
-        </div>
-
-        <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
-        <div class="pc-form-actions">
-          <OnyxButton :label="t('common.cancel')" mode="outline" @click="closeForm" />
-          <OnyxButton :label="t('admin.save')" type="submit" />
-        </div>
-      </form>
-    </div>
-  </OnyxPageLayout>
+      <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
+      <div class="pc-form-actions">
+        <HButton :label="t('common.cancel')" variant="secondary" @click="closeForm" />
+        <HButton :label="t('admin.save')" type="submit" />
+      </div>
+    </form>
+  </div>
 </template>
 
 <style scoped lang="scss">
@@ -965,12 +960,12 @@ onMounted(loadAll);
 
 .admin__head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: nowrap;
 
-  :deep(.onyx-button) {
+  :deep(.h-btn) {
     flex-shrink: 0;
   }
 }
@@ -979,11 +974,6 @@ onMounted(loadAll);
   margin: 0;
   font-size: 1.05rem;
   font-weight: 600;
-}
-
-.admin__desc {
-  margin: 0.2rem 0 0;
-  font-size: 0.85rem;
 }
 
 .admin__name {

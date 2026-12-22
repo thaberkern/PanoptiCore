@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { OnyxButton } from "sit-onyx";
 import { nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { HButton } from "@/components/ui";
 import { confirmState, settleConfirm } from "@/composables/useConfirm";
 import { vModalEscape } from "@/composables/vModalEscape";
 
@@ -39,11 +39,11 @@ watch(
       </div>
       <div class="pc-form-actions">
         <span ref="cancelRef">
-          <OnyxButton :label="confirmState.cancelLabel || t('common.cancel')" mode="outline" @click="settleConfirm(false)" />
+          <HButton :label="confirmState.cancelLabel || t('common.cancel')" variant="secondary" @click="settleConfirm(false)" />
         </span>
-        <OnyxButton
+        <HButton
           :label="confirmState.confirmLabel || t('common.confirm')"
-          :color="confirmState.danger ? 'danger' : 'primary'"
+          :variant="confirmState.danger ? 'danger' : 'primary'"
           @click="settleConfirm(true)"
         />
       </div>
@@ -70,11 +70,11 @@ watch(
     align-items: center;
     justify-content: center;
     background: var(--warn-soft);
-    color: var(--warn);
+    color: var(--warn-text);
 
     &.is-danger {
       background: var(--neg-soft);
-      color: var(--neg);
+      color: var(--neg-text);
     }
   }
 

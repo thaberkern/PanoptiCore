@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { iconTrash } from "@sit-onyx/icons";
-import { OnyxButton, OnyxIconButton, OnyxInput, OnyxTable, OnyxTag } from "sit-onyx";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink } from "vue-router";
+import { iconTrash } from "@/assets/icons";
+import { HButton, HIconButton, HInput, HTable, HTag } from "@/components/ui";
 import {
   apiClient,
   type ComponentDTO,
@@ -263,9 +263,9 @@ onMounted(loadAllComponents);
     <div v-if="canWrite && smartOptions.length > 0" class="pc-toolbar">
       <span class="pc-hint">{{ t("relationsUi.hint") }}</span>
       <span class="pc-toolbar__spacer" />
-      <OnyxButton
+      <HButton
         :label="showAddForm ? t('inventory.cancelAction') : t('relationsUi.addRelation')"
-        :mode="showAddForm ? 'outline' : 'default'"
+        :variant="showAddForm ? 'secondary' : 'primary'"
         @click="showAddForm = !showAddForm"
       />
     </div>
@@ -282,7 +282,7 @@ onMounted(loadAllComponents);
             </select>
           </label>
 
-          <OnyxInput
+          <HInput
             v-model="targetSearch"
             :label="t('relationsUi.searchTarget')"
             type="search"
@@ -299,7 +299,7 @@ onMounted(loadAllComponents);
             </select>
           </label>
 
-          <OnyxButton
+          <HButton
             :label="t('relationsUi.addAction')"
             type="submit"
             :disabled="!selectedTargetId"
@@ -308,29 +308,29 @@ onMounted(loadAllComponents);
         </div>
 
         <div class="rel-mgr__secondary">
-          <OnyxButton
+          <HButton
             :label="showAdvanced ? t('relationsUi.hideAdvanced') : t('relationsUi.showAdvanced')"
-            mode="plain"
-            class="pc-btn-sm"
+            variant="ghost"
+            size="sm"
             @click="showAdvanced = !showAdvanced"
           />
-          <OnyxButton
+          <HButton
             v-if="activeOption"
             :label="
               targetSearch.trim()
                 ? t('relationsUi.quickCreateNamed', { name: targetSearch.trim(), type: activeOption.allowedOtherTypes[0] })
                 : t('relationsUi.quickCreateGeneric', { type: activeOption.allowedOtherTypes[0] })
             "
-            mode="outline"
-            class="pc-btn-sm"
+            variant="secondary"
+            size="sm"
             @click="openQuickCreate"
           />
         </div>
 
         <!-- Expandable Advanced Metadata -->
         <div v-if="showAdvanced" class="rel-mgr__advanced">
-          <OnyxInput v-model="changeReason" :label="t('detail.changeReasonLabel')" />
-          <OnyxInput v-model="protocolNote" :label="t('relationsUi.metadataNotes')" placeholder="e.g. REST / SLA 99.9%" />
+          <HInput v-model="changeReason" :label="t('detail.changeReasonLabel')" />
+          <HInput v-model="protocolNote" :label="t('relationsUi.metadataNotes')" placeholder="e.g. REST / SLA 99.9%" />
           <label class="pc-field">
             <span>{{ t("relationsUi.validFrom") }}</span>
             <input v-model="validFrom" type="date" />
@@ -364,7 +364,7 @@ onMounted(loadAllComponents);
             </select>
           </label>
 
-          <OnyxInput v-model="qcName" :label="t('inventory.nameLabel')" required />
+          <HInput v-model="qcName" :label="t('inventory.nameLabel')" required />
 
           <label class="pc-field">
             <span>{{ t("inventory.lifecycleLabel") }}</span>
@@ -374,8 +374,8 @@ onMounted(loadAllComponents);
           </label>
 
           <div class="rel-mgr__qc-actions">
-            <OnyxButton :label="t('relationsUi.createAndLink')" type="submit" :loading="saving" />
-            <OnyxButton :label="t('inventory.cancelAction')" mode="outline" @click="showQuickCreate = false" />
+            <HButton :label="t('relationsUi.createAndLink')" type="submit" :loading="saving" />
+            <HButton :label="t('inventory.cancelAction')" variant="secondary" @click="showQuickCreate = false" />
           </div>
         </form>
       </div>
@@ -384,7 +384,7 @@ onMounted(loadAllComponents);
     <p v-if="statusMessage" class="pc-alert pc-alert--ok" role="status">{{ statusMessage }}</p>
     <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
 
-    <OnyxTable v-if="relations.length > 0">
+    <HTable v-if="relations.length > 0">
       <template #head>
         <tr>
           <th>{{ t("relationsUi.relationType") }}</th>
@@ -412,22 +412,22 @@ onMounted(loadAllComponents);
             <RouterLink :to="`/inventory/${otherEntity(rel).id}`" class="pc-name-link">
               {{ otherEntity(rel).name }}
             </RouterLink>
-            <OnyxTag v-if="otherEntity(rel).type" :label="otherEntity(rel).type" color="neutral" />
+            <HTag v-if="otherEntity(rel).type" :label="otherEntity(rel).type" color="neutral" />
           </div>
         </td>
         <td class="pc-muted">v{{ rel.version }}</td>
         <td v-if="canDelete">
           <div class="pc-row-actions">
-            <OnyxIconButton
+            <HIconButton
               :icon="iconTrash"
               :label="t('admin.delete')"
-              color="danger"
+              tone="danger"
               @click="handleDeleteRelation(rel.id)"
             />
           </div>
         </td>
       </tr>
-    </OnyxTable>
+    </HTable>
     <div v-else class="pc-empty">
       <p class="pc-empty__title">{{ t("relationsUi.emptyTitle") }}</p>
       <p class="pc-empty__text">{{ t("relationsUi.empty") }}</p>

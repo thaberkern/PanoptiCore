@@ -7,7 +7,7 @@ This guide covers deploying, configuring, scaling, and maintaining **PanoptiCore
 ```mermaid
 flowchart TB
   Client["Web Browser / AI Agent"] -->|"HTTPS /api/v1 & /mcp"| Proxy["Ingress / Nginx / CF Router"]
-  Proxy -->|"Static SPA"| Web["Frontend (Vue 3 + Onyx)"]
+  Proxy -->|"Static SPA"| Web["Frontend (Vue 3)"]
   Proxy -->|"/api/v1 & /mcp"| API["Backend (Go API + MCP Server)"]
   API -->|"pgxpool"| DB[("PostgreSQL 16")]
   API -.->|"Optional (K8s/CF)"| Redis[("Redis Cache")]

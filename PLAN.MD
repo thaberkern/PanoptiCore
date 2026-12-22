@@ -8,7 +8,7 @@
 
 - [ARCHITECTURE.MD](./ARCHITECTURE.MD) — System architecture overview linking to all ADRs and Specs.
 - [CHANGELOG.MD](./CHANGELOG.MD) — Versioned release history (Keep a Changelog + SemVer).
-- `/adr/` — Architecture Decision Records (`0001`–`0005`).
+- `/adr/` — Architecture Decision Records (`0001`–`0006`).
 - `/spec/` — Numbered functional & technical specifications (`0001`–`0020`, indexed in [ARCHITECTURE.MD](./ARCHITECTURE.MD)).
 - `/docs/` — VitePress Operator & User Documentation portal (`SPEC-0020`, Harbor Mint design, GitHub Pages).
 - [AGENTS.md](./AGENTS.md) — Exact build, lint, test, and migration commands.
@@ -70,3 +70,4 @@
 
 ## UI Consistency (`SPEC-0021`)
 - [x] **Harbor UI Consistency & Usability (`SPEC-0021`, v0.16.0):** Shared `harbor-ui.css` layer with `pc-*` primitives and `PageHeader`, single-row toolbars with live search, dialogs for create/edit, confirmed deletes, Admin settings navigation with deep links, shared ADR form, complete DE/EN i18n and a working `vue-tsc` typecheck.
+- [x] **Harbor Vue Component Library & Onyx Removal (`SPEC-0022`, `ADR-0006`, v0.17.0):** Own `H*` components with unit tests, all views migrated, `sit-onyx` and its overrides removed.

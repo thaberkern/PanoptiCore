@@ -3,7 +3,7 @@
 ## Repository Layout
 
 - `backend/` — Go API & native MCP server (scaffolded via `github.com/SchwarzIT/go-template`). Entrypoint: `backend/cmd/panopticore-api/main.go`.
-- `frontend/` — Vue 3 + TypeScript (`strict: true`) + Vite + Pinia + `sit-onyx` + Vue Flow (`@vue-flow/core`) + `elkjs`. Entrypoint: `frontend/src/main.ts`.
+- `frontend/` — Vue 3 + TypeScript (`strict: true`) + Vite + Pinia + own Harbor components (`src/components/ui/`) + Vue Flow (`@vue-flow/core`) + `elkjs`. Entrypoint: `frontend/src/main.ts`.
 - `deploy/docker-compose.yml` — Local PostgreSQL 16, backend, and frontend stack.
 - `PLAN.MD` — Living phased roadmap (keep updated as tasks complete).
 - `ARCHITECTURE.MD` — Architecture overview linking to `/adr/` and `/spec/`.
@@ -36,7 +36,7 @@
 ## Key Conventions
 
 - **Go:** Never use `http.DefaultServeMux` (always construct `http.NewServeMux()`), set explicit HTTP/network timeouts, propagate `context.Context`, and use `log/slog` via `internal/log`.
-- **Vue / Onyx:** Use Composition API (`<script setup lang="ts">`), keep templates logic-free, use `sit-onyx` components and `--onyx-*` CSS tokens.
+- **Vue / Harbor UI:** Use Composition API (`<script setup lang="ts">`) and keep templates logic-free. Build UI from the Harbor components in `frontend/src/components/ui/` (`HButton`, `HTable`, … — `adr/0006-*`, `spec/0022-*`), the `pc-*` primitives and the Harbor CSS variables in `mokka-theme.css`. Use the `*-text` tokens (`--accent-text`, `--warn-text`, …) for colored text. No Tailwind CSS and no third-party component library.
 - **Auth:** Keep auth behind `internal/auth` (`AUTH_PROVIDER=local|oidc`) and `useAuthStore` (`VITE_AUTH_PROVIDER=local|oidc`) so Company IdP SSO can be enabled without touching domain handlers or views.
 - **Docs:** Update `PLAN.MD`, `CHANGELOG.MD`, `/adr/`, and `/spec/` as part of feature work. Always number new specifications sequentially as `spec/NNNN-<slug>.md` (4-digit zero-padded, e.g. `spec/0011-...`), use `# SPEC-NNNN: <Title>` as the heading, and register them in `ARCHITECTURE.MD`.
 - **TaskMage:** Proactively manage task statuses in `TASKS.md` (via TaskMage MCP tools `taskmage_*` when connected, or directly in `TASKS.md` using the TaskMage GFM format `@status("...")` / `<!-- id: ... -->`): move tasks to `In Umsetzung` when starting, `In Test` while verifying, and `Erledigt` (`- [x]`) upon completion.

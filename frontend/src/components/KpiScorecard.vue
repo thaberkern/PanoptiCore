@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { OnyxButton, OnyxCard, OnyxHeadline } from "sit-onyx";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRouter } from "vue-router";
+import { HButton, HCard } from "@/components/ui";
 import {
   apiClient,
   type ComponentDTO,
@@ -331,7 +331,7 @@ onMounted(() => {
 <template>
   <section class="kpi-scorecard">
     <div class="pc-section__head kpi-scorecard__header">
-      <OnyxHeadline is="h2">{{ t("kpi.title") }}</OnyxHeadline>
+      <h2 class="kpi-title">{{ t("kpi.title") }}</h2>
       <div class="pc-seg" role="group" :aria-label="t('kpi.viewMode')">
         <button
           type="button"
@@ -353,7 +353,6 @@ onMounted(() => {
     </div>
 
     <div class="pc-toolbar">
-
       <template v-if="viewMode === 'rows'">
         <select v-model="scopeType" :aria-label="t('kpi.scope')">
           <option value="global">{{ t("kpi.scopes.global") }}</option>
@@ -385,17 +384,6 @@ onMounted(() => {
         </select>
       </template>
 
-      <span class="pc-toolbar__spacer" />
-
-      <OnyxButton
-        v-if="canManageKPIs"
-        :label="t('kpi.snapshot')"
-        mode="outline"
-        :loading="recording"
-        @click="recordSnapshotNow"
-      />
-    </div>
-
       <div class="pc-chips" role="group" :aria-label="t('kpi.filterByStatus')">
         <button
           v-for="st in statusFilterOptions"
@@ -412,6 +400,17 @@ onMounted(() => {
         </button>
       </div>
 
+      <span class="pc-toolbar__spacer" />
+
+      <HButton
+        v-if="canManageKPIs"
+        :label="t('kpi.snapshot')"
+        variant="secondary"
+        :loading="recording"
+        @click="recordSnapshotNow"
+      />
+    </div>
+
     <p v-if="statusMessage" class="pc-alert pc-alert--ok">{{ statusMessage }}</p>
     <p v-if="errorMessage" class="pc-alert pc-alert--err">{{ errorMessage }}</p>
 
@@ -424,9 +423,9 @@ onMounted(() => {
       </div>
 
       <div class="kpi-topics">
-        <OnyxCard v-for="group in topicGroups" :key="group.key" class="kpi-topic-card">
+        <HCard v-for="group in topicGroups" :key="group.key" class="kpi-topic-card">
           <div class="kpi-topic-card__header">
-            <OnyxHeadline is="h3">{{ group.label }}</OnyxHeadline>
+            <h3 class="pc-section__title">{{ group.label }}</h3>
             <div class="kpi-topic-card__pills">
               <span v-if="group.counts.green > 0" class="kpi-pill" :title="statusTitle('green')">
                 <span class="kpi-dot kpi-dot--green" />{{ group.counts.green }}
@@ -443,54 +442,42 @@ onMounted(() => {
           <div class="kpi-rows">
             <div v-for="item in group.items" :key="item.kpi_id" class="kpi-row-wrap">
               <div class="kpi-row" :title="item.description">
-                <div class="kpi-row__info">
-                  <span
-                    class="kpi-dot"
-                    :class="`kpi-dot--${item.status}`"
-                    :title="statusTitle(item.status)"
-                  />
-                  <div class="kpi-row__labels">
-                    <span class="kpi-row__name">{{ item.name }}</span>
-                    <span class="kpi-row__sub">
-                      <template v-if="item.calculation_type === 'ratio_pct'">
-                        {{ item.numerator_count }}/{{ item.denominator_count }}
-                      </template>
-                      <template v-else>{{ t("kpi.items", { count: item.denominator_count }) }}</template>
-                      <template v-if="item.units_to_target > 0">
-                        · <span class="kpi-row__gap">{{ t("kpi.open", { count: item.units_to_target }) }}</span>
-                      </template>
-                      <template v-if="item.target_date"> · {{ item.target_date }}</template>
-                    </span>
+                <span class="kpi-dot" :class="`kpi-dot--${item.status}`" :title="statusTitle(item.status)" />
+                <span class="kpi-row__name">{{ item.name }}</span>
+                <span class="kpi-row__actual">{{ formatMetricValue(item.actual_value, item.unit) }}</span>
+
+                <div class="kpi-row__progress">
+                  <span class="kpi-row__sub">
+                    <template v-if="item.calculation_type === 'ratio_pct'">
+                      {{ item.numerator_count }}/{{ item.denominator_count }}
+                    </template>
+                    <template v-else>{{ t("kpi.items", { count: item.denominator_count }) }}</template>
+                    <template v-if="item.units_to_target > 0">
+                      · <span class="kpi-row__gap">{{ t("kpi.open", { count: item.units_to_target }) }}</span>
+                    </template>
+                    <template v-if="item.target_date"> · {{ item.target_date }}</template>
+                  </span>
+                  <div
+                    class="kpi-bar"
+                    :title="t('kpi.actualVsTarget', { target: formatTargetLabel(item.target_value, item.unit, item.direction) })"
+                  >
+                    <div
+                      class="kpi-bar__fill"
+                      :class="`kpi-bar__fill--${item.status}`"
+                      :style="{ width: `${barWidthFor(item.actual_value, item.target_value, item.unit)}%` }"
+                    />
+                    <div
+                      class="kpi-bar__target"
+                      :style="{ left: `${targetMarkerLeftFor(item.actual_value, item.target_value, item.unit)}%` }"
+                    />
                   </div>
                 </div>
-
-                <div
-                  class="kpi-bar"
-                  :title="t('kpi.actualVsTarget', { target: formatTargetLabel(item.target_value, item.unit, item.direction) })"
-                >
-                  <div
-                    class="kpi-bar__fill"
-                    :class="`kpi-bar__fill--${item.status}`"
-                    :style="{ width: `${barWidthFor(item.actual_value, item.target_value, item.unit)}%` }"
-                  />
-                  <div
-                    class="kpi-bar__target"
-                    :style="{ left: `${targetMarkerLeftFor(item.actual_value, item.target_value, item.unit)}%` }"
-                  />
-                </div>
-
-                <div class="kpi-row__values">
-                  <span class="kpi-row__actual">{{ formatMetricValue(item.actual_value, item.unit) }}</span>
-                  <span class="kpi-row__target">
-                    {{ formatTargetLabel(item.target_value, item.unit, item.direction) }}
-                    <span
-                      v-if="item.trend_delta !== null && item.trend_delta !== undefined"
-                      class="kpi-row__trend"
-                    >
-                      ({{ item.trend_delta >= 0 ? "+" : "" }}{{ item.trend_delta }}{{ item.unit === "percent" ? "%" : "" }})
-                    </span>
+                <span class="kpi-row__target">
+                  {{ formatTargetLabel(item.target_value, item.unit, item.direction) }}
+                  <span v-if="item.trend_delta !== null && item.trend_delta !== undefined" class="kpi-row__trend">
+                    ({{ item.trend_delta >= 0 ? "+" : "" }}{{ item.trend_delta }}{{ item.unit === "percent" ? "%" : "" }})
                   </span>
-                </div>
+                </span>
 
                 <div class="kpi-row__actions">
                   <button
@@ -528,12 +515,12 @@ onMounted(() => {
               </ul>
             </div>
           </div>
-        </OnyxCard>
+        </HCard>
       </div>
     </template>
 
     <!-- 2. System Landscape KPI Heatmap with Bidirectional Drilldown & Rollup -->
-    <OnyxCard v-else class="kpi-landscape-card">
+    <HCard v-else class="kpi-landscape-card">
       <div class="kpi-landscape__bar">
         <div class="kpi-breadcrumbs">
           <button
@@ -559,11 +546,11 @@ onMounted(() => {
           </template>
         </div>
 
-        <OnyxButton
+        <HButton
           v-if="landscapeParentId"
           :label="t('kpi.levelUp')"
-          mode="outline"
-          class="pc-btn-sm"
+          variant="secondary"
+          size="sm"
           @click="ascendOneLevel"
         />
       </div>
@@ -656,7 +643,7 @@ onMounted(() => {
           </div>
         </div>
       </div>
-    </OnyxCard>
+    </HCard>
   </section>
 </template>
 
@@ -674,24 +661,32 @@ onMounted(() => {
   }
 }
 
+.kpi-title {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.5rem;
+}
+
+/* Columns instead of a grid: cards of different height leave no gaps. */
 .kpi-topics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr));
-  gap: var(--onyx-spacing-md);
+  columns: 24rem;
+  column-gap: 1rem;
 }
 
 .kpi-topic-card {
   display: flex;
   flex-direction: column;
-  gap: var(--onyx-spacing-xs);
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  break-inside: avoid;
 
   &__header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--onyx-spacing-xs);
-    padding-bottom: var(--onyx-spacing-2xs);
-    border-bottom: 1px solid var(--onyx-color-component-border-neutral);
+    gap: 0.625rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
   }
 
   &__pills {
@@ -725,71 +720,69 @@ onMounted(() => {
 }
 
 .kpi-row-wrap {
-  border-bottom: 1px solid var(--onyx-color-component-border-neutral);
+  border-bottom: 1px solid var(--border);
 
   &:last-child {
     border-bottom: none;
   }
 }
 
+/* Line 1: status, name, actual value. Line 2: progress and target. Actions span both. */
 .kpi-row {
   display: grid;
-  grid-template-columns: minmax(10rem, 1fr) 5.5rem 6.2rem auto;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(4.9rem, auto);
   align-items: center;
-  gap: var(--onyx-spacing-sm);
-  padding: 0.45rem 0;
-
-  &__info {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
-  }
-
-  &__labels {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
+  gap: 0.1rem 0.625rem;
+  padding: 0.5rem 0;
 
   &__name {
     font-size: 0.875rem;
     font-weight: 600;
-    color: var(--onyx-color-text-icons-neutral-intense);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  &__sub {
-    font-size: 0.75rem;
-    color: var(--onyx-color-text-icons-neutral-medium);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  &__gap {
-    color: var(--onyx-color-text-icons-warning-intense);
-    font-weight: 600;
-  }
-
-  &__values {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    line-height: 1.2;
+    line-height: 1.35;
+    color: var(--foreground);
+    overflow-wrap: anywhere;
   }
 
   &__actual {
+    justify-self: end;
     font-size: 0.95rem;
     font-weight: 700;
-    color: var(--onyx-color-text-icons-neutral-intense);
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+  }
+
+  &__progress {
+    grid-area: 2 / 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.625rem;
+
+    .kpi-bar {
+      flex: 1 1 6rem;
+    }
+  }
+
+  &__sub {
+    flex: 0 1 auto;
+    min-width: 8rem;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  &__gap {
+    color: var(--warn-text);
+    font-weight: 600;
   }
 
   &__target {
-    font-size: 0.72rem;
-    color: var(--onyx-color-text-icons-neutral-medium);
+    grid-area: 2 / 3;
+    justify-self: end;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--muted);
     white-space: nowrap;
   }
 
@@ -798,8 +791,10 @@ onMounted(() => {
   }
 
   &__actions {
+    grid-area: 1 / 4 / span 2;
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 0.25rem;
   }
 
@@ -807,9 +802,9 @@ onMounted(() => {
     list-style: none;
     margin: 0 0 0.45rem 1rem;
     padding: 0.35rem 0.6rem;
-    border-left: 2px solid var(--onyx-color-base-warning-500);
-    background: var(--onyx-color-base-background-tinted);
-    border-radius: 0 var(--onyx-radius-sm) var(--onyx-radius-sm) 0;
+    border-left: 2px solid var(--warn);
+    background: var(--surface-2);
+    border-radius: 0 8px 8px 0;
     display: flex;
     flex-direction: column;
     gap: 0.2rem;
@@ -818,19 +813,19 @@ onMounted(() => {
     li {
       display: flex;
       justify-content: space-between;
-      gap: var(--onyx-spacing-xs);
+      gap: 0.625rem;
     }
   }
 
   &__vtype {
-    color: var(--onyx-color-text-icons-neutral-medium);
+    color: var(--muted);
   }
 }
 
 .kpi-landscape-card {
   display: flex;
   flex-direction: column;
-  gap: var(--onyx-spacing-sm);
+  gap: 0.75rem;
 }
 
 .kpi-landscape__bar {
@@ -838,15 +833,15 @@ onMounted(() => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--onyx-spacing-sm);
-  padding-bottom: var(--onyx-spacing-xs);
-  border-bottom: 1px solid var(--onyx-color-component-border-neutral);
+  gap: 0.75rem;
+  padding-bottom: 0.625rem;
+  border-bottom: 1px solid var(--border);
 }
 
 .kpi-landscape__kpi-desc {
   margin: 0;
   font-size: 0.825rem;
-  color: var(--onyx-color-text-icons-neutral-medium);
+  color: var(--muted);
 }
 
 .kpi-breadcrumbs {
@@ -860,36 +855,36 @@ onMounted(() => {
   border: none;
   background: none;
   padding: 0.15rem 0.35rem;
-  border-radius: var(--onyx-radius-sm);
+  border-radius: 8px;
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--onyx-color-text-icons-primary-intense);
+  color: var(--accent-text);
   cursor: pointer;
 
   &:hover {
-    background: var(--onyx-color-base-neutral-200);
+    background: var(--border);
   }
 
   &--current {
-    color: var(--onyx-color-text-icons-neutral-intense);
-    background: var(--onyx-color-base-neutral-200);
+    color: var(--foreground);
+    background: var(--border);
   }
 
   &__lvl {
     font-weight: 400;
     font-size: 0.78rem;
-    color: var(--onyx-color-text-icons-neutral-medium);
+    color: var(--muted);
   }
 
   &__sep {
-    color: var(--onyx-color-text-icons-neutral-medium);
+    color: var(--muted);
   }
 }
 
 .kpi-landscape-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: var(--onyx-spacing-sm);
+  gap: 0.75rem;
 }
 
 .kpi-tile {
@@ -897,7 +892,7 @@ onMounted(() => {
   flex-direction: column;
   gap: 0.35rem;
   padding: 0.75rem 0.85rem;
-  border-radius: var(--onyx-radius-sm);
+  border-radius: 8px;
   border: 1.5px solid transparent;
   cursor: pointer;
   transition: transform 0.12s ease, box-shadow 0.12s ease;
@@ -908,24 +903,24 @@ onMounted(() => {
   }
 
   &--green {
-    background: var(--onyx-color-base-success-100);
-    border-color: var(--onyx-color-base-success-400);
-    color: var(--onyx-color-text-icons-success-intense);
+    background: var(--ok-soft);
+    border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+    color: var(--accent-text);
   }
   &--yellow {
-    background: var(--onyx-color-base-warning-100);
-    border-color: var(--onyx-color-base-warning-400);
-    color: var(--onyx-color-text-icons-warning-intense);
+    background: var(--warn-soft);
+    border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+    color: var(--warn-text);
   }
   &--red {
-    background: var(--onyx-color-base-danger-100);
-    border-color: var(--onyx-color-base-danger-400);
-    color: var(--onyx-color-text-icons-danger-intense);
+    background: var(--neg-soft);
+    border-color: color-mix(in srgb, var(--neg) 45%, transparent);
+    color: var(--neg-text);
   }
   &--no_data {
-    background: var(--onyx-color-base-neutral-100);
-    border-color: var(--onyx-color-component-border-neutral);
-    color: var(--onyx-color-text-icons-neutral-medium);
+    background: var(--surface-2);
+    border-color: var(--border);
+    color: var(--muted);
   }
 
   &__top {
@@ -994,16 +989,16 @@ onMounted(() => {
   flex-shrink: 0;
 
   &--green {
-    background: var(--onyx-color-base-success-500);
+    background: var(--ok);
   }
   &--yellow {
-    background: var(--onyx-color-base-warning-500);
+    background: var(--warn);
   }
   &--red {
-    background: var(--onyx-color-base-danger-500);
+    background: var(--neg);
   }
   &--no_data {
-    background: var(--onyx-color-base-neutral-400);
+    background: var(--muted);
   }
 }
 
@@ -1011,7 +1006,7 @@ onMounted(() => {
   position: relative;
   height: 0.4rem;
   border-radius: 999px;
-  background: var(--onyx-color-base-neutral-200);
+  background: var(--border);
   overflow: visible;
 
   &--tile {
@@ -1025,16 +1020,16 @@ onMounted(() => {
     transition: width 0.25s ease;
 
     &--green {
-      background: var(--onyx-color-base-success-500);
+      background: var(--ok);
     }
     &--yellow {
-      background: var(--onyx-color-base-warning-500);
+      background: var(--warn);
     }
     &--red {
-      background: var(--onyx-color-base-danger-500);
+      background: var(--neg);
     }
     &--no_data {
-      background: var(--onyx-color-base-neutral-400);
+      background: var(--muted);
     }
   }
 
@@ -1043,28 +1038,35 @@ onMounted(() => {
     top: -3px;
     bottom: -3px;
     width: 2px;
-    background: var(--onyx-color-text-icons-neutral-intense);
+    background: var(--foreground);
   }
 }
 
 .kpi-icon-btn {
-  border: 1px solid var(--onyx-color-component-border-neutral);
-  background: var(--onyx-color-base-background-blank);
-  color: var(--onyx-color-text-icons-neutral-intense);
-  border-radius: var(--onyx-radius-sm);
-  padding: 0.15rem 0.4rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-width: 1.9rem;
+  height: 1.75rem;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+  border-radius: 8px;
+  padding: 0 0.4rem;
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   line-height: 1.2;
 
   &:hover {
-    background: var(--onyx-color-base-neutral-200);
+    background: var(--border);
   }
 
   &--warn {
-    border-color: var(--onyx-color-base-warning-500);
-    color: var(--onyx-color-text-icons-warning-intense);
+    border-color: var(--warn);
+    color: var(--warn-text);
   }
 }
 
@@ -1073,10 +1075,10 @@ onMounted(() => {
   font-size: 0.85rem;
 
   &--ok {
-    color: var(--onyx-color-text-icons-success-intense);
+    color: var(--accent-text);
   }
   &--err {
-    color: var(--onyx-color-text-icons-danger-intense);
+    color: var(--neg-text);
   }
 }
 </style>

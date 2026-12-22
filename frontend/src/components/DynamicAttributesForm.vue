@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { OnyxInput } from "sit-onyx";
 import { computed } from "vue";
+import { HInput } from "@/components/ui";
 import type {
   AttributeAssignmentDTO,
   AttributeDefinitionDTO,
@@ -104,13 +104,13 @@ function isMultiChecked(key: string, optVal: string): boolean {
       <div class="dyn-attrs__grid">
         <div v-for="{ def, assignment } in fields" :key="def.id" class="dyn-attrs__field">
           <!-- Text / URL -->
-          <OnyxInput
+          <HInput
             v-if="def.field_type === 'text' || def.field_type === 'url'"
             :model-value="String(modelValue[def.key] ?? '')"
             :label="def.label"
             :type="def.field_type === 'url' ? 'url' : 'text'"
             :required="assignment.is_required"
-            :message="def.description || undefined"
+            :hint="def.description || undefined"
             @update:model-value="updateField(def.key, $event)"
           />
 
@@ -324,7 +324,7 @@ function isMultiChecked(key: string, optVal: string): boolean {
   }
 
   &__req {
-    color: var(--neg);
+    color: var(--neg-text);
   }
 }
 </style>

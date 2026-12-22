@@ -140,6 +140,16 @@
 - [x] Löschbestätigung, vollständige DE/EN-i18n & echter Typecheck @status("Erledigt") #frontend #i18n #qa !high <!-- id: t-ui-04 -->
   `ConfirmDialog.vue` + `confirmDelete()` für alle Löschaktionen, hartkodierte englische Texte in i18n verschoben, `npm run typecheck` prüft jetzt `tsconfig.app.json` (alle Fehler behoben).
 
+## Harbor-Komponenten statt Onyx (SPEC-0022)
+
+- [x] Harbor-Komponenten, Typen, lokale Icons & Unit-Tests (`frontend/src/components/ui/`) @status("Erledigt") #frontend #design !high <!-- id: t-hui-01 -->
+  HButton, HIconButton, HTag, HTable, HField/HInput, HTabs/HTab, HCard, HIcon gemäß spec/0022-harbor-vue-component-library.md; Dev-Abhängigkeiten `@vue/test-utils` und `happy-dom`.
+- [x] Gemeinsame Komponenten umstellen (Dialoge, ADR-Formular, Filter, SBOM, Relationen) @status("Erledigt") #frontend !high <!-- id: t-hui-02 -->
+- [x] Views umstellen (Dashboard, ADRs, Capability Map, ARM inkl. `arm/layout.ts`, Inventar, Detail) @status("Erledigt") #frontend #vue-flow !high <!-- id: t-hui-03 -->
+- [x] Admin-Masken umstellen @status("Erledigt") #frontend #admin !high <!-- id: t-hui-04 -->
+- [x] Onyx entfernen (Pakete, Token-Brücke, Overrides, Vite-Chunk) & Abnahme hell/dunkel, DE/EN, Tastatur @status("Erledigt") #frontend #qa !high <!-- id: t-hui-05 -->
+- [x] Doku-Screenshots neu aufnehmen, AGENTS.md & ARCHITECTURE.MD abschließen @status("Erledigt") #docs !medium <!-- id: t-hui-06 -->
+
 ## Abgeschlossene Meilensteine
 
 - [x] Phase 1: Foundation, Governance, ADRs & Scaffolding (v0.1.0) @status("Erledigt") #phase1 !high <!-- id: t-p1-01 -->

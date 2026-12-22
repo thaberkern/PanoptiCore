@@ -1,18 +1,9 @@
 <script setup lang="ts">
-import { iconTrash } from "@sit-onyx/icons";
-import {
-  OnyxButton,
-  OnyxIconButton,
-  OnyxInput,
-  OnyxPageLayout,
-  OnyxTab,
-  OnyxTable,
-  OnyxTabs,
-  OnyxTag,
-} from "sit-onyx";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRoute } from "vue-router";
+import { iconTrash } from "@/assets/icons";
+import { HButton, HIconButton, HInput, HTab, HTable, HTabs, HTag } from "@/components/ui";
 import {
   apiClient,
   type AttributeDefinitionDTO,
@@ -304,330 +295,328 @@ onMounted(loadAll);
 </script>
 
 <template>
-  <OnyxPageLayout>
-    <div v-if="component" class="pc-page detail">
-      <PageHeader :title="component.name" :subtitle="component.description || undefined">
-        <template #crumbs>
-          <RouterLink to="/inventory">{{ t("nav.inventory") }}</RouterLink>
-          <span aria-hidden="true">/</span>
-          <RouterLink :to="{ path: '/inventory', query: { type: component.type } }">{{ component.type }}</RouterLink>
-        </template>
-        <template #meta>
-          <OnyxTag :label="component.type" color="neutral" />
-          <OnyxTag v-if="activeElementTypeLabel" :label="activeElementTypeLabel" color="neutral" />
-          <OnyxTag :label="component.lifecycle_phase" :color="lifecycleColor(component.lifecycle_phase)" />
-          <OnyxTag
-            v-if="isQualitySealEligible"
-            :label="`${t('detail.qualitySealTitle')}: ${qualitySealTagLabel()}`"
-            :color="qualitySealTagColor()"
-          />
-          <span class="pc-badge">v{{ component.version }}</span>
-        </template>
-      </PageHeader>
+  <div v-if="component" class="pc-page detail">
+    <PageHeader :title="component.name" :subtitle="component.description || undefined">
+      <template #crumbs>
+        <RouterLink to="/inventory">{{ t("nav.inventory") }}</RouterLink>
+        <span aria-hidden="true">/</span>
+        <RouterLink :to="{ path: '/inventory', query: { type: component.type } }">{{ component.type }}</RouterLink>
+      </template>
+      <template #meta>
+        <HTag :label="component.type" color="neutral" />
+        <HTag v-if="activeElementTypeLabel" :label="activeElementTypeLabel" color="neutral" />
+        <HTag :label="component.lifecycle_phase" :color="lifecycleColor(component.lifecycle_phase)" />
+        <HTag
+          v-if="isQualitySealEligible"
+          :label="`${t('detail.qualitySealTitle')}: ${qualitySealTagLabel()}`"
+          :color="qualitySealTagColor()"
+        />
+        <span class="pc-badge">v{{ component.version }}</span>
+      </template>
+    </PageHeader>
 
-      <p v-if="statusMessage" class="pc-alert pc-alert--ok" role="status">{{ statusMessage }}</p>
-      <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
+    <p v-if="statusMessage" class="pc-alert pc-alert--ok" role="status">{{ statusMessage }}</p>
+    <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
 
-      <OnyxTabs v-model="activeTab" :label="t('detail.tabsLabel')">
-        <OnyxTab value="overview" :label="t('detail.tabOverview')">
-          <div class="detail__overview">
-            <form class="pc-section detail__form" @submit.prevent="handleSave">
-              <div class="pc-section__head">
-                <h2 class="pc-section__title">{{ t("detail.masterData") }}</h2>
-              </div>
-
-              <div class="pc-field-row">
-                <OnyxInput v-model="editName" :label="t('detail.nameLabel')" required />
-                <label v-if="availableElementTypes.length > 0" class="pc-field">
-                  <span>{{ t("admin.tabElementTypes") }} <span class="detail__req">*</span></span>
-                  <select v-model="editElementTypeId" required>
-                    <option v-for="et in availableElementTypes" :key="et.id" :value="et.id">
-                      {{ et.label }}
-                    </option>
-                  </select>
-                </label>
-              </div>
-
-              <OnyxInput v-model="editDescription" :label="t('detail.descriptionLabel')" />
-
-              <div class="pc-field-row">
-                <label class="pc-field">
-                  <span>{{ t("detail.lifecycleLabel") }}</span>
-                  <select v-model="editLifecycle">
-                    <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ lc }}</option>
-                  </select>
-                </label>
-
-                <div class="pc-field">
-                  <span class="pc-field-label">{{ t("detail.ownerLabel") }}</span>
-                  <div v-if="editOwnerUserId" class="detail__owner-chip">
-                    <span class="detail__avatar" aria-hidden="true">{{ initials(selectedOwnerLabel) }}</span>
-                    <span class="detail__owner-name">{{ selectedOwnerLabel }}</span>
-                    <button
-                      type="button"
-                      class="pc-icon-btn pc-icon-btn--ghost"
-                      :title="t('detail.ownerClear')"
-                      :aria-label="t('detail.ownerClear')"
-                      @click="editOwnerUserId = null"
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
-                    </button>
-                  </div>
-                  <div v-else class="detail__owner-search">
-                    <div class="pc-search detail__owner-input">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="11" cy="11" r="8" />
-                        <line x1="21" y1="21" x2="16.65" y2="16.65" stroke-linecap="round" />
-                      </svg>
-                      <input
-                        v-model="ownerSearchQuery"
-                        type="search"
-                        :placeholder="t('detail.ownerSearchPlaceholder')"
-                        :aria-label="t('detail.ownerLabel')"
-                        @input="searchOwners"
-                      />
-                    </div>
-                    <ul v-if="ownerSearchQuery && ownerSearchResults.length > 0" class="detail__owner-results" role="listbox">
-                      <li v-for="u in ownerSearchResults" :key="u.id">
-                        <button type="button" class="detail__owner-option" @click="pickOwner(u)">
-                          <span class="detail__avatar" aria-hidden="true">{{ initials(u.display_name) }}</span>
-                          <span>
-                            <strong>{{ u.display_name }}</strong>
-                            <small>{{ u.email }}</small>
-                          </span>
-                        </button>
-                      </li>
-                    </ul>
-                    <p v-else class="pc-hint">{{ t("detail.ownerNone") }}</p>
-                  </div>
-                </div>
-              </div>
-
-              <DynamicAttributesForm
-                v-model="editAttributes"
-                :meta-type="component.type"
-                :element-type-id="editElementTypeId || undefined"
-                :definitions="attributeDefs"
-                :attribute-sets="attributeSets"
-              />
-
-              <div class="detail__save-bar">
-                <OnyxInput
-                  v-model="changeReason"
-                  class="detail__reason"
-                  :label="t('detail.changeReasonLabel')"
-                  :placeholder="t('detail.changeReasonPlaceholder')"
-                />
-                <OnyxButton :label="t('detail.saveAction')" type="submit" />
-              </div>
-            </form>
-
-            <aside class="detail__aside">
-              <section v-if="isQualitySealEligible" class="pc-section detail__seal">
-                <div class="pc-section__head">
-                  <h2 class="pc-section__title">{{ t("detail.qualitySealTitle") }}</h2>
-                  <OnyxTag :label="qualitySealTagLabel()" :color="qualitySealTagColor()" />
-                </div>
-                <dl class="pc-kv">
-                  <template v-if="component.quality_seal_effective_interval_days">
-                    <dt>{{ t("detail.qualitySealIntervalLabel") }}</dt>
-                    <dd>{{ t("detail.qualitySealIntervalDays", { days: component.quality_seal_effective_interval_days }) }}</dd>
-                  </template>
-                  <template v-if="component.quality_seal_confirmed_at">
-                    <dt>{{ t("detail.qualitySealLastConfirmed") }}</dt>
-                    <dd>
-                      {{ formatDate(component.quality_seal_confirmed_at) }}
-                      <span v-if="component.quality_seal_confirmed_by_user" class="pc-muted">
-                        · {{ component.quality_seal_confirmed_by_user.display_name }}
-                      </span>
-                    </dd>
-                  </template>
-                  <template v-if="component.quality_seal_expires_at">
-                    <dt>{{ t("detail.qualitySealExpiresAt") }}</dt>
-                    <dd>{{ formatDate(component.quality_seal_expires_at) }}</dd>
-                  </template>
-                </dl>
-                <OnyxButton
-                  :label="t('detail.qualitySealConfirmAction')"
-                  :disabled="!canConfirmQualitySeal"
-                  @click="handleConfirmQualitySeal"
-                />
-                <p v-if="!component.owner_user_id" class="pc-hint">{{ t("detail.qualitySealAssignOwnerHint") }}</p>
-                <p v-else-if="!canConfirmQualitySeal" class="pc-hint">{{ t("detail.qualitySealOwnerOnlyHint") }}</p>
-              </section>
-
-              <section class="pc-section pc-section--tinted">
-                <h2 class="pc-section__title">{{ t("detail.metadata") }}</h2>
-                <dl class="pc-kv">
-                  <dt>{{ t("detail.colVersion") }}</dt>
-                  <dd>v{{ component.version }}</dd>
-                  <dt>{{ t("detail.createdAt") }}</dt>
-                  <dd>{{ formatDate(component.created_at) }}</dd>
-                  <dt>{{ t("detail.updatedAt") }}</dt>
-                  <dd>{{ formatDate(component.updated_at) }}</dd>
-                  <dt>{{ t("detail.relationsCount") }}</dt>
-                  <dd>
-                    <button type="button" class="detail__link-btn" @click="activeTab = 'relations'">{{ relations.length }}</button>
-                  </dd>
-                </dl>
-              </section>
-            </aside>
-          </div>
-        </OnyxTab>
-
-        <OnyxTab value="relations" :label="t('detail.tabRelations', { count: relations.length })">
-          <EntityRelationsManager
-            :component="component"
-            :relations="relations"
-            :meta-relation-types="metaRelationTypes"
-            :element-types="elementTypes"
-            @changed="loadAll"
-          />
-        </OnyxTab>
-
-        <OnyxTab value="adrs" :label="t('nav.adrs')">
-          <AssetAdrsPanel :component-id="component.id" :component-type="component.type" />
-        </OnyxTab>
-
-        <OnyxTab value="impact" :label="t('impact.tabTitle')">
-          <div class="pc-page detail__impact">
-            <div class="pc-toolbar">
-              <span class="pc-toolbar__label">{{ t("impact.depthLabel") }}</span>
-              <div class="pc-seg" role="group" :aria-label="t('impact.depthLabel')">
-                <button
-                  v-for="d in [1, 2, 3, 4, 5]"
-                  :key="d"
-                  type="button"
-                  class="pc-seg__btn"
-                  :aria-pressed="impactDepth === d"
-                  @click="setImpactDepth(d)"
-                >
-                  {{ d }}
-                </button>
-              </div>
+    <HTabs v-model="activeTab" :label="t('detail.tabsLabel')">
+      <HTab value="overview" :label="t('detail.tabOverview')">
+        <div class="detail__overview">
+          <form class="pc-section detail__form" @submit.prevent="handleSave">
+            <div class="pc-section__head">
+              <h2 class="pc-section__title">{{ t("detail.masterData") }}</h2>
             </div>
 
-            <div v-if="impact" class="pc-grid-2">
-              <section
-                v-for="dir in (['upstream', 'downstream'] as const)"
-                :key="dir"
-                class="detail__impact-col"
-              >
-                <h3 class="pc-section__title">
-                  {{ dir === "upstream" ? t("impact.upstreamTitle", { count: impact.upstream.length }) : t("impact.downstreamTitle", { count: impact.downstream.length }) }}
-                </h3>
-                <OnyxTable v-if="impact[dir].length > 0">
-                  <template #head>
-                    <tr>
-                      <th>{{ t("impact.colComponent") }}</th>
-                      <th>{{ t("impact.colType") }}</th>
-                      <th>{{ t("impact.colHop") }}</th>
-                      <th>{{ t("impact.colRelation") }}</th>
-                    </tr>
-                  </template>
-                  <tr v-for="item in impact[dir]" :key="`${dir}-${item.component_id}`">
-                    <td><RouterLink :to="`/inventory/${item.component_id}`" class="pc-name-link">{{ item.name }}</RouterLink></td>
-                    <td><OnyxTag :label="item.type" color="neutral" /></td>
-                    <td>{{ item.hop }}</td>
-                    <td class="pc-muted">{{ item.relation_type }}</td>
-                  </tr>
-                </OnyxTable>
-                <p v-else class="pc-empty pc-empty__text">{{ t("impact.none") }}</p>
-              </section>
+            <div class="pc-field-row">
+              <HInput v-model="editName" :label="t('detail.nameLabel')" required />
+              <label v-if="availableElementTypes.length > 0" class="pc-field">
+                <span>{{ t("admin.tabElementTypes") }} <span class="detail__req">*</span></span>
+                <select v-model="editElementTypeId" required>
+                  <option v-for="et in availableElementTypes" :key="et.id" :value="et.id">
+                    {{ et.label }}
+                  </option>
+                </select>
+              </label>
             </div>
-          </div>
-        </OnyxTab>
 
-        <OnyxTab value="subscriptions" :label="t('subscriptions.tabTitle', { count: subscriptions.length })">
-          <div class="pc-page">
-            <form class="pc-toolbar" @submit.prevent="handleAddSubscription">
-              <select v-model="newSubUserId" required :aria-label="t('subscriptions.userLabel')">
-                <option value="" disabled>{{ t("subscriptions.userLabel") }}…</option>
-                <option v-for="u in users" :key="u.id" :value="u.id">
-                  {{ u.display_name }} ({{ u.email }})
-                </option>
-              </select>
-              <select v-model="newSubRole" required :aria-label="t('subscriptions.roleLabel')">
-                <option value="Responsible">Responsible</option>
-                <option value="Accountable">Accountable</option>
-                <option value="Observer">Observer</option>
-              </select>
-              <OnyxButton :label="t('subscriptions.addAction')" type="submit" />
-            </form>
+            <HInput v-model="editDescription" :label="t('detail.descriptionLabel')" />
 
-            <OnyxTable v-if="subscriptions.length > 0">
-              <template #head>
-                <tr>
-                  <th>{{ t("subscriptions.userLabel") }}</th>
-                  <th>{{ t("login.email") }}</th>
-                  <th>{{ t("subscriptions.roleLabel") }}</th>
-                  <th class="detail__th-actions"><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
-                </tr>
-              </template>
-              <tr v-for="sub in subscriptions" :key="sub.id">
-                <td><strong>{{ sub.user_display_name || sub.user_email }}</strong></td>
-                <td class="pc-muted">{{ sub.user_email }}</td>
-                <td>
-                  <OnyxTag
-                    :label="sub.role"
-                    :color="sub.role === 'Accountable' ? 'warning' : sub.role === 'Responsible' ? 'info' : 'neutral'"
-                  />
-                </td>
-                <td>
-                  <div class="pc-row-actions">
-                    <OnyxIconButton
-                      :icon="iconTrash"
-                      :label="t('admin.delete')"
-                      color="danger"
-                      @click="handleDeleteSubscription(sub.id)"
+            <div class="pc-field-row">
+              <label class="pc-field">
+                <span>{{ t("detail.lifecycleLabel") }}</span>
+                <select v-model="editLifecycle">
+                  <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ lc }}</option>
+                </select>
+              </label>
+
+              <div class="pc-field">
+                <span class="pc-field-label">{{ t("detail.ownerLabel") }}</span>
+                <div v-if="editOwnerUserId" class="detail__owner-chip">
+                  <span class="detail__avatar" aria-hidden="true">{{ initials(selectedOwnerLabel) }}</span>
+                  <span class="detail__owner-name">{{ selectedOwnerLabel }}</span>
+                  <button
+                    type="button"
+                    class="pc-icon-btn pc-icon-btn--ghost"
+                    :title="t('detail.ownerClear')"
+                    :aria-label="t('detail.ownerClear')"
+                    @click="editOwnerUserId = null"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                  </button>
+                </div>
+                <div v-else class="detail__owner-search">
+                  <div class="pc-search detail__owner-input">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="11" cy="11" r="8" />
+                      <line x1="21" y1="21" x2="16.65" y2="16.65" stroke-linecap="round" />
+                    </svg>
+                    <input
+                      v-model="ownerSearchQuery"
+                      type="search"
+                      :placeholder="t('detail.ownerSearchPlaceholder')"
+                      :aria-label="t('detail.ownerLabel')"
+                      @input="searchOwners"
                     />
                   </div>
-                </td>
-              </tr>
-            </OnyxTable>
-            <div v-else class="pc-empty">
-              <p class="pc-empty__title">{{ t("subscriptions.emptyTitle") }}</p>
-              <p class="pc-empty__text">{{ t("subscriptions.emptyText") }}</p>
+                  <ul v-if="ownerSearchQuery && ownerSearchResults.length > 0" class="detail__owner-results" role="listbox">
+                    <li v-for="u in ownerSearchResults" :key="u.id">
+                      <button type="button" class="detail__owner-option" @click="pickOwner(u)">
+                        <span class="detail__avatar" aria-hidden="true">{{ initials(u.display_name) }}</span>
+                        <span>
+                          <strong>{{ u.display_name }}</strong>
+                          <small>{{ u.email }}</small>
+                        </span>
+                      </button>
+                    </li>
+                  </ul>
+                  <p v-else class="pc-hint">{{ t("detail.ownerNone") }}</p>
+                </div>
+              </div>
+            </div>
+
+            <DynamicAttributesForm
+              v-model="editAttributes"
+              :meta-type="component.type"
+              :element-type-id="editElementTypeId || undefined"
+              :definitions="attributeDefs"
+              :attribute-sets="attributeSets"
+            />
+
+            <div class="detail__save-bar">
+              <HInput
+                v-model="changeReason"
+                class="detail__reason"
+                :label="t('detail.changeReasonLabel')"
+                :placeholder="t('detail.changeReasonPlaceholder')"
+              />
+              <HButton :label="t('detail.saveAction')" type="submit" />
+            </div>
+          </form>
+
+          <aside class="detail__aside">
+            <section v-if="isQualitySealEligible" class="pc-section detail__seal">
+              <div class="pc-section__head">
+                <h2 class="pc-section__title">{{ t("detail.qualitySealTitle") }}</h2>
+                <HTag :label="qualitySealTagLabel()" :color="qualitySealTagColor()" />
+              </div>
+              <dl class="pc-kv">
+                <template v-if="component.quality_seal_effective_interval_days">
+                  <dt>{{ t("detail.qualitySealIntervalLabel") }}</dt>
+                  <dd>{{ t("detail.qualitySealIntervalDays", { days: component.quality_seal_effective_interval_days }) }}</dd>
+                </template>
+                <template v-if="component.quality_seal_confirmed_at">
+                  <dt>{{ t("detail.qualitySealLastConfirmed") }}</dt>
+                  <dd>
+                    {{ formatDate(component.quality_seal_confirmed_at) }}
+                    <span v-if="component.quality_seal_confirmed_by_user" class="pc-muted">
+                      · {{ component.quality_seal_confirmed_by_user.display_name }}
+                    </span>
+                  </dd>
+                </template>
+                <template v-if="component.quality_seal_expires_at">
+                  <dt>{{ t("detail.qualitySealExpiresAt") }}</dt>
+                  <dd>{{ formatDate(component.quality_seal_expires_at) }}</dd>
+                </template>
+              </dl>
+              <HButton
+                :label="t('detail.qualitySealConfirmAction')"
+                :disabled="!canConfirmQualitySeal"
+                @click="handleConfirmQualitySeal"
+              />
+              <p v-if="!component.owner_user_id" class="pc-hint">{{ t("detail.qualitySealAssignOwnerHint") }}</p>
+              <p v-else-if="!canConfirmQualitySeal" class="pc-hint">{{ t("detail.qualitySealOwnerOnlyHint") }}</p>
+            </section>
+
+            <section class="pc-section pc-section--tinted">
+              <h2 class="pc-section__title">{{ t("detail.metadata") }}</h2>
+              <dl class="pc-kv">
+                <dt>{{ t("detail.colVersion") }}</dt>
+                <dd>v{{ component.version }}</dd>
+                <dt>{{ t("detail.createdAt") }}</dt>
+                <dd>{{ formatDate(component.created_at) }}</dd>
+                <dt>{{ t("detail.updatedAt") }}</dt>
+                <dd>{{ formatDate(component.updated_at) }}</dd>
+                <dt>{{ t("detail.relationsCount") }}</dt>
+                <dd>
+                  <button type="button" class="detail__link-btn" @click="activeTab = 'relations'">{{ relations.length }}</button>
+                </dd>
+              </dl>
+            </section>
+          </aside>
+        </div>
+      </HTab>
+
+      <HTab value="relations" :label="t('detail.tabRelations', { count: relations.length })">
+        <EntityRelationsManager
+          :component="component"
+          :relations="relations"
+          :meta-relation-types="metaRelationTypes"
+          :element-types="elementTypes"
+          @changed="loadAll"
+        />
+      </HTab>
+
+      <HTab value="adrs" :label="t('nav.adrs')">
+        <AssetAdrsPanel :component-id="component.id" :component-type="component.type" />
+      </HTab>
+
+      <HTab value="impact" :label="t('impact.tabTitle')">
+        <div class="pc-page detail__impact">
+          <div class="pc-toolbar">
+            <span class="pc-toolbar__label">{{ t("impact.depthLabel") }}</span>
+            <div class="pc-seg" role="group" :aria-label="t('impact.depthLabel')">
+              <button
+                v-for="d in [1, 2, 3, 4, 5]"
+                :key="d"
+                type="button"
+                class="pc-seg__btn"
+                :aria-pressed="impactDepth === d"
+                @click="setImpactDepth(d)"
+              >
+                {{ d }}
+              </button>
             </div>
           </div>
-        </OnyxTab>
 
-        <OnyxTab
-          v-if="['Application', 'SoftwareComponent', 'MicroComponent'].includes(component.type)"
-          value="bom"
-          :label="t('bom.tabTitle')"
-        >
-          <ComponentBomManager :component-id="component.id" />
-        </OnyxTab>
+          <div v-if="impact" class="pc-grid-2">
+            <section
+              v-for="dir in (['upstream', 'downstream'] as const)"
+              :key="dir"
+              class="detail__impact-col"
+            >
+              <h3 class="pc-section__title">
+                {{ dir === "upstream" ? t("impact.upstreamTitle", { count: impact.upstream.length }) : t("impact.downstreamTitle", { count: impact.downstream.length }) }}
+              </h3>
+              <HTable v-if="impact[dir].length > 0">
+                <template #head>
+                  <tr>
+                    <th>{{ t("impact.colComponent") }}</th>
+                    <th>{{ t("impact.colType") }}</th>
+                    <th>{{ t("impact.colHop") }}</th>
+                    <th>{{ t("impact.colRelation") }}</th>
+                  </tr>
+                </template>
+                <tr v-for="item in impact[dir]" :key="`${dir}-${item.component_id}`">
+                  <td><RouterLink :to="`/inventory/${item.component_id}`" class="pc-name-link">{{ item.name }}</RouterLink></td>
+                  <td><HTag :label="item.type" color="neutral" /></td>
+                  <td>{{ item.hop }}</td>
+                  <td class="pc-muted">{{ item.relation_type }}</td>
+                </tr>
+              </HTable>
+              <p v-else class="pc-empty pc-empty__text">{{ t("impact.none") }}</p>
+            </section>
+          </div>
+        </div>
+      </HTab>
 
-        <OnyxTab value="versions" :label="t('detail.tabVersions', { count: versions.length })">
-          <OnyxTable>
+      <HTab value="subscriptions" :label="t('subscriptions.tabTitle', { count: subscriptions.length })">
+        <div class="pc-page">
+          <form class="pc-toolbar" @submit.prevent="handleAddSubscription">
+            <select v-model="newSubUserId" required :aria-label="t('subscriptions.userLabel')">
+              <option value="" disabled>{{ t("subscriptions.userLabel") }}…</option>
+              <option v-for="u in users" :key="u.id" :value="u.id">
+                {{ u.display_name }} ({{ u.email }})
+              </option>
+            </select>
+            <select v-model="newSubRole" required :aria-label="t('subscriptions.roleLabel')">
+              <option value="Responsible">Responsible</option>
+              <option value="Accountable">Accountable</option>
+              <option value="Observer">Observer</option>
+            </select>
+            <HButton :label="t('subscriptions.addAction')" type="submit" />
+          </form>
+
+          <HTable v-if="subscriptions.length > 0">
             <template #head>
               <tr>
-                <th>{{ t("detail.colVersion") }}</th>
-                <th>{{ t("detail.colChangedBy") }}</th>
-                <th>{{ t("detail.colReason") }}</th>
-                <th>{{ t("detail.colTimestamp") }}</th>
-                <th>{{ t("detail.colSnapshot") }}</th>
+                <th>{{ t("subscriptions.userLabel") }}</th>
+                <th>{{ t("login.email") }}</th>
+                <th>{{ t("subscriptions.roleLabel") }}</th>
+                <th class="detail__th-actions"><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
               </tr>
             </template>
-            <tr v-for="ver in versions" :key="ver.version">
-              <td><span class="pc-badge">v{{ ver.version }}</span></td>
-              <td>{{ ver.changed_by }}</td>
-              <td>{{ ver.change_reason || "—" }}</td>
-              <td class="pc-muted">{{ new Date(ver.changed_at).toLocaleString(locale) }}</td>
-              <td>{{ ver.snapshot.name }} <span class="pc-muted">· {{ ver.snapshot.lifecycle_phase }}</span></td>
+            <tr v-for="sub in subscriptions" :key="sub.id">
+              <td><strong>{{ sub.user_display_name || sub.user_email }}</strong></td>
+              <td class="pc-muted">{{ sub.user_email }}</td>
+              <td>
+                <HTag
+                  :label="sub.role"
+                  :color="sub.role === 'Accountable' ? 'warning' : sub.role === 'Responsible' ? 'info' : 'neutral'"
+                />
+              </td>
+              <td>
+                <div class="pc-row-actions">
+                  <HIconButton
+                    :icon="iconTrash"
+                    :label="t('admin.delete')"
+                    tone="danger"
+                    @click="handleDeleteSubscription(sub.id)"
+                  />
+                </div>
+              </td>
             </tr>
-          </OnyxTable>
-        </OnyxTab>
-      </OnyxTabs>
-    </div>
+          </HTable>
+          <div v-else class="pc-empty">
+            <p class="pc-empty__title">{{ t("subscriptions.emptyTitle") }}</p>
+            <p class="pc-empty__text">{{ t("subscriptions.emptyText") }}</p>
+          </div>
+        </div>
+      </HTab>
 
-    <div v-else-if="errorMessage" class="pc-page">
-      <p class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
-      <RouterLink to="/inventory">{{ t("detail.backToInventory") }}</RouterLink>
-    </div>
-  </OnyxPageLayout>
+      <HTab
+        v-if="['Application', 'SoftwareComponent', 'MicroComponent'].includes(component.type)"
+        value="bom"
+        :label="t('bom.tabTitle')"
+      >
+        <ComponentBomManager :component-id="component.id" />
+      </HTab>
+
+      <HTab value="versions" :label="t('detail.tabVersions', { count: versions.length })">
+        <HTable>
+          <template #head>
+            <tr>
+              <th>{{ t("detail.colVersion") }}</th>
+              <th>{{ t("detail.colChangedBy") }}</th>
+              <th>{{ t("detail.colReason") }}</th>
+              <th>{{ t("detail.colTimestamp") }}</th>
+              <th>{{ t("detail.colSnapshot") }}</th>
+            </tr>
+          </template>
+          <tr v-for="ver in versions" :key="ver.version">
+            <td><span class="pc-badge">v{{ ver.version }}</span></td>
+            <td>{{ ver.changed_by }}</td>
+            <td>{{ ver.change_reason || "—" }}</td>
+            <td class="pc-muted">{{ new Date(ver.changed_at).toLocaleString(locale) }}</td>
+            <td>{{ ver.snapshot.name }} <span class="pc-muted">· {{ ver.snapshot.lifecycle_phase }}</span></td>
+          </tr>
+        </HTable>
+      </HTab>
+    </HTabs>
+  </div>
+
+  <div v-else-if="errorMessage" class="pc-page">
+    <p class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
+    <RouterLink to="/inventory">{{ t("detail.backToInventory") }}</RouterLink>
+  </div>
 </template>
 
 <style scoped lang="scss">
@@ -644,7 +633,7 @@ onMounted(loadAll);
   }
 
   &__req {
-    color: var(--neg);
+    color: var(--neg-text);
   }
 
   &__aside {
@@ -655,7 +644,7 @@ onMounted(loadAll);
     top: 1rem;
   }
 
-  &__seal :deep(.onyx-button) {
+  &__seal :deep(.h-btn) {
     width: 100%;
     max-width: none;
   }

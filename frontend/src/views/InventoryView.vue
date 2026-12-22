@@ -1,14 +1,8 @@
 <script setup lang="ts">
-import {
-  OnyxButton,
-  OnyxInput,
-  OnyxPageLayout,
-  OnyxTable,
-  OnyxTag,
-} from "sit-onyx";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import { HButton, HInput, HTable, HTag } from "@/components/ui";
 import {
   apiClient,
   type AdvancedFilterDTO,
@@ -503,6 +497,10 @@ onMounted(async () => {
   }
 });
 
+const isEmpty = computed(
+  () => !loading.value && (viewMode.value === "list" ? items.value : flattenedTreeRows.value).length === 0,
+);
+
 onBeforeUnmount(() => {
   observer?.disconnect();
   if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
@@ -510,312 +508,326 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <OnyxPageLayout>
-    <div class="pc-page inventory">
-      <PageHeader :title="t('inventory.pageTitle')" :count="totalItems" :subtitle="t('inventory.subtitle')">
-        <template #actions>
+  <div class="pc-page inventory">
+    <PageHeader :title="t('inventory.pageTitle')" :count="totalItems">
+      <template #actions>
+        <button
+          type="button"
+          class="pc-icon-btn"
+          :class="{ 'is-active': showColumnEditor }"
+          :title="t('inventory.configureColumns')"
+          :aria-label="t('inventory.configureColumns')"
+          :aria-pressed="showColumnEditor"
+          @click="showColumnEditor = !showColumnEditor"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="4" width="5" height="16" rx="1" />
+            <rect x="10" y="4" width="5" height="16" rx="1" />
+            <rect x="17" y="4" width="4" height="16" rx="1" />
+          </svg>
+        </button>
+
+        <div class="pc-seg" role="group" :aria-label="t('inventory.viewSwitchLabel')">
           <button
             type="button"
-            class="pc-icon-btn"
-            :class="{ 'is-active': showColumnEditor }"
-            :title="t('inventory.configureColumns')"
-            :aria-label="t('inventory.configureColumns')"
-            :aria-pressed="showColumnEditor"
-            @click="showColumnEditor = !showColumnEditor"
+            class="pc-seg__btn"
+            :title="t('inventory.viewFlatList')"
+            :aria-pressed="viewMode === 'list'"
+            @click="setViewMode('list')"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8">
-              <rect x="3" y="4" width="5" height="16" rx="1" />
-              <rect x="10" y="4" width="5" height="16" rx="1" />
-              <rect x="17" y="4" width="4" height="16" rx="1" />
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="18" x2="20" y2="18" />
             </svg>
+            {{ t("inventory.viewList") }}
           </button>
-
-          <div class="pc-seg" role="group" :aria-label="t('inventory.viewSwitchLabel')">
-            <button
-              type="button"
-              class="pc-seg__btn"
-              :title="t('inventory.viewFlatList')"
-              :aria-pressed="viewMode === 'list'"
-              @click="setViewMode('list')"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                <line x1="4" y1="6" x2="20" y2="6" />
-                <line x1="4" y1="12" x2="20" y2="12" />
-                <line x1="4" y1="18" x2="20" y2="18" />
-              </svg>
-              {{ t("inventory.viewList") }}
-            </button>
-            <button
-              type="button"
-              class="pc-seg__btn"
-              :title="t('inventory.viewTreeList')"
-              :aria-pressed="viewMode === 'tree'"
-              @click="setViewMode('tree')"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="6" height="4" rx="1" />
-                <rect x="13" y="10" width="8" height="4" rx="1" />
-                <rect x="13" y="17" width="8" height="4" rx="1" />
-                <path d="M6 7v12h7M6 12h7" />
-              </svg>
-              {{ t("inventory.viewTree") }}
-            </button>
-          </div>
-
-          <OnyxButton :label="t('inventory.newAction')" @click="openCreate" />
-        </template>
-      </PageHeader>
-
-      <AdvancedFilterBar
-        v-model="advancedFilter"
-        scope="inventory"
-        :meta-types="metaTypes"
-        :element-types="elementTypes"
-        :attribute-defs="attributeDefs"
-        @apply="loadData(true)"
-      >
-        <template #leading>
-          <div class="pc-search">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" stroke-linecap="round" />
+          <button
+            type="button"
+            class="pc-seg__btn"
+            :title="t('inventory.viewTreeList')"
+            :aria-pressed="viewMode === 'tree'"
+            @click="setViewMode('tree')"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="6" height="4" rx="1" />
+              <rect x="13" y="10" width="8" height="4" rx="1" />
+              <rect x="13" y="17" width="8" height="4" rx="1" />
+              <path d="M6 7v12h7M6 12h7" />
             </svg>
-            <input
-              v-model="searchQuery"
-              type="search"
-              :placeholder="t('inventory.searchPlaceholder')"
-              :aria-label="t('inventory.searchLabel')"
-              @input="onSearchInput"
-              @keyup.enter="loadData(true)"
-            />
-          </div>
+            {{ t("inventory.viewTree") }}
+          </button>
+        </div>
 
-          <select v-model="selectedType" :aria-label="t('inventory.typeLabel')" @change="loadData(true)">
-            <option value="">{{ t("inventory.allTypes") }}</option>
+        <HButton :label="t('inventory.newAction')" @click="openCreate" />
+      </template>
+    </PageHeader>
+
+    <AdvancedFilterBar
+      v-model="advancedFilter"
+      scope="inventory"
+      :meta-types="metaTypes"
+      :element-types="elementTypes"
+      :attribute-defs="attributeDefs"
+      @apply="loadData(true)"
+    >
+      <template #leading>
+        <div class="pc-search">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" stroke-linecap="round" />
+          </svg>
+          <input
+            v-model="searchQuery"
+            type="search"
+            :placeholder="t('inventory.searchPlaceholder')"
+            :aria-label="t('inventory.searchLabel')"
+            @input="onSearchInput"
+            @keyup.enter="loadData(true)"
+          />
+        </div>
+
+        <select v-model="selectedType" :aria-label="t('inventory.typeLabel')" @change="loadData(true)">
+          <option value="">{{ t("inventory.allTypes") }}</option>
+          <option v-for="mt in metaTypes" :key="mt.key" :value="mt.key">
+            {{ mt.label }}
+          </option>
+        </select>
+      </template>
+    </AdvancedFilterBar>
+
+    <InventoryColumnsEditor
+      v-if="showColumnEditor"
+      mode="user"
+      :config="columnConfig"
+      :attribute-defs="attributeDefs"
+      @save="handleSaveUserColumns"
+      @reset="handleResetUserColumns"
+      @close="showColumnEditor = false"
+    />
+
+    <p v-if="errorMessage" class="pc-alert pc-alert--err">{{ errorMessage }}</p>
+
+    <HTable class="inventory__table" :is-empty="isEmpty">
+      <template #head>
+        <tr>
+          <th
+            v-for="col in visibleColumns"
+            :key="col.key"
+            class="inventory__th-sortable"
+            :class="{ 'is-sorted': sortBy === col.key }"
+            :aria-sort="sortBy === col.key ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'"
+          >
+            <button type="button" class="inventory__sort-btn" @click="toggleSort(col.key)">
+              {{ columnLabel(col.key) }}
+              <span class="inventory__sort-ind" aria-hidden="true">
+                {{ sortBy === col.key ? (sortDir === "asc" ? "↑" : "↓") : "↕" }}
+              </span>
+            </button>
+          </th>
+        </tr>
+      </template>
+
+      <!-- Flat List Mode -->
+      <template v-if="viewMode === 'list'">
+        <tr
+          v-for="item in items"
+          :key="item.id"
+          class="inventory__row"
+          @click="router.push(`/inventory/${item.id}`)"
+        >
+          <td v-for="col in visibleColumns" :key="col.key" :class="`inventory__td--${col.key}`">
+            <RouterLink v-if="col.key === 'name'" :to="`/inventory/${item.id}`" class="pc-name-link" @click.stop>
+              {{ item.name }}
+            </RouterLink>
+            <HTag
+              v-else-if="col.key === 'lifecycle_phase'"
+              :label="item.lifecycle_phase"
+              :color="lifecycleColor(item.lifecycle_phase)"
+            />
+            <HTag
+              v-else-if="col.key === 'quality_seal' && item.quality_seal_status"
+              :label="qualitySealLabel(item)"
+              :color="qualitySealColor(item)"
+            />
+            <span v-else>{{ cellValue(item, col.key) }}</span>
+          </td>
+        </tr>
+      </template>
+
+      <!-- Hierarchy Tree List Mode -->
+      <template v-else>
+        <template v-for="row in flattenedTreeRows" :key="row.key">
+          <tr
+            v-if="row.kind === 'node' && row.node"
+            class="inventory__row"
+            @click="router.push(`/inventory/${row.node.component.id}`)"
+          >
+            <td v-for="(col, colIdx) in visibleColumns" :key="col.key">
+              <div
+                v-if="colIdx === 0"
+                class="inventory__tree-cell"
+                :style="{ paddingLeft: `${row.depth * 1.5}rem` }"
+              >
+                <button
+                  v-if="row.node.has_children"
+                  type="button"
+                  class="inventory__expand-btn"
+                  :aria-expanded="expandedIds.has(row.node.component.id)"
+                  @click.stop="toggleExpand(row.node)"
+                >
+                  {{ expandedIds.has(row.node.component.id) ? "▾" : "▸" }}
+                </button>
+                <span v-else class="inventory__expand-spacer" />
+                <span class="inventory__tree-name">{{ col.key === "name" ? row.node.component.name : cellValue(row.node.component, col.key) }}</span>
+                <HTag
+                  v-if="row.node.has_children"
+                  :label="String(row.node.child_count)"
+                  color="neutral"
+                />
+              </div>
+              <HTag
+                v-else-if="col.key === 'lifecycle_phase'"
+                :label="row.node.component.lifecycle_phase"
+                :color="lifecycleColor(row.node.component.lifecycle_phase)"
+              />
+              <HTag
+                v-else-if="col.key === 'quality_seal' && row.node.component.quality_seal_status"
+                :label="qualitySealLabel(row.node.component)"
+                :color="qualitySealColor(row.node.component)"
+              />
+              <span v-else>{{ cellValue(row.node.component, col.key) }}</span>
+            </td>
+          </tr>
+
+          <tr v-else-if="row.kind === 'load-more' && row.parentId">
+            <td :colspan="visibleColumns.length" :style="{ paddingLeft: `${row.depth * 1.5 + 1}rem` }">
+              <HButton
+                :label="t('inventory.loadMoreChildren', { loaded: row.loadedCount, total: row.totalCount })"
+                variant="ghost"
+                size="sm"
+                @click="fetchTreeChildren(row.parentId, row.loadedCount ?? 0)"
+              />
+            </td>
+          </tr>
+        </template>
+      </template>
+
+      <template #empty>
+        <div class="pc-empty inventory__empty">
+          <p class="pc-empty__title">{{ t("inventory.emptyTitle") }}</p>
+          <p class="pc-empty__text">{{ t("inventory.empty") }}</p>
+        </div>
+      </template>
+
+      <template #footer>
+        <div class="inventory__paging-meta">
+          <span>{{ pageRangeText }}</span>
+          <select v-model.number="pageSize" class="pc-input--sm" @change="loadData(true)">
+            <option :value="25">25 / {{ t("inventory.page") }}</option>
+            <option :value="50">50 / {{ t("inventory.page") }}</option>
+            <option :value="100">100 / {{ t("inventory.page") }}</option>
+          </select>
+        </div>
+        <div ref="scrollSentinel" class="inventory__pagination">
+          <HButton
+            v-if="hasMore"
+            :label="t('inventory.loadMoreChildren', { loaded: loadedCount, total: totalItems })"
+            variant="secondary"
+            size="sm"
+            :loading="loading"
+            @click="loadData(false)"
+          />
+        </div>
+      </template>
+    </HTable>
+  </div>
+
+  <div v-if="showCreate" class="pc-modal-backdrop" @click.self="showCreate = false">
+    <form
+      v-modal-escape="() => (showCreate = false)"
+      class="pc-modal pc-modal--wide"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="t('inventory.createTitle')"
+      @submit.prevent="handleCreate"
+    >
+      <div class="pc-modal__head">
+        <h2 class="pc-modal__title">{{ t("inventory.createTitle") }}</h2>
+        <button type="button" class="pc-icon-btn pc-icon-btn--ghost" :aria-label="t('inventory.cancelAction')" @click="showCreate = false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <div class="pc-field-row">
+        <label class="pc-field">
+          <span>{{ t("inventory.typeLabel") }}</span>
+          <select v-model="newType">
             <option v-for="mt in metaTypes" :key="mt.key" :value="mt.key">
               {{ mt.label }}
             </option>
           </select>
-        </template>
-      </AdvancedFilterBar>
-
-      <InventoryColumnsEditor
-        v-if="showColumnEditor"
-        mode="user"
-        :config="columnConfig"
-        :attribute-defs="attributeDefs"
-        @save="handleSaveUserColumns"
-        @reset="handleResetUserColumns"
-        @close="showColumnEditor = false"
-      />
-
-      <p v-if="errorMessage" class="pc-alert pc-alert--err">{{ errorMessage }}</p>
-
-      <OnyxTable class="inventory__table">
-        <template #head>
-          <tr>
-            <th
-              v-for="col in visibleColumns"
-              :key="col.key"
-              class="inventory__th-sortable"
-              :class="{ 'is-sorted': sortBy === col.key }"
-              :aria-sort="sortBy === col.key ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'"
-              @click="toggleSort(col.key)"
-            >
-              <span>{{ columnLabel(col.key) }}</span>
-              <span class="inventory__sort-ind" aria-hidden="true">
-                {{ sortBy === col.key ? (sortDir === "asc" ? "↑" : "↓") : "↕" }}
-              </span>
-            </th>
-          </tr>
-        </template>
-
-        <!-- Flat List Mode -->
-        <template v-if="viewMode === 'list'">
-          <tr
-            v-for="item in items"
-            :key="item.id"
-            class="inventory__row"
-            @click="router.push(`/inventory/${item.id}`)"
-          >
-            <td v-for="col in visibleColumns" :key="col.key" :class="`inventory__td--${col.key}`">
-              <RouterLink v-if="col.key === 'name'" :to="`/inventory/${item.id}`" class="pc-name-link" @click.stop>
-                {{ item.name }}
-              </RouterLink>
-              <OnyxTag
-                v-else-if="col.key === 'lifecycle_phase'"
-                :label="item.lifecycle_phase"
-                :color="lifecycleColor(item.lifecycle_phase)"
-              />
-              <OnyxTag
-                v-else-if="col.key === 'quality_seal' && item.quality_seal_status"
-                :label="qualitySealLabel(item)"
-                :color="qualitySealColor(item)"
-              />
-              <span v-else>{{ cellValue(item, col.key) }}</span>
-            </td>
-          </tr>
-        </template>
-
-        <!-- Hierarchy Tree List Mode -->
-        <template v-else>
-          <template v-for="row in flattenedTreeRows" :key="row.key">
-            <tr
-              v-if="row.kind === 'node' && row.node"
-              class="inventory__row"
-              @click="router.push(`/inventory/${row.node.component.id}`)"
-            >
-              <td v-for="(col, colIdx) in visibleColumns" :key="col.key">
-                <div
-                  v-if="colIdx === 0"
-                  class="inventory__tree-cell"
-                  :style="{ paddingLeft: `${row.depth * 1.5}rem` }"
-                >
-                  <button
-                    v-if="row.node.has_children"
-                    type="button"
-                    class="inventory__expand-btn"
-                    :aria-expanded="expandedIds.has(row.node.component.id)"
-                    @click.stop="toggleExpand(row.node)"
-                  >
-                    {{ expandedIds.has(row.node.component.id) ? "▾" : "▸" }}
-                  </button>
-                  <span v-else class="inventory__expand-spacer" />
-                  <span class="inventory__tree-name">{{ col.key === "name" ? row.node.component.name : cellValue(row.node.component, col.key) }}</span>
-                  <OnyxTag
-                    v-if="row.node.has_children"
-                    :label="String(row.node.child_count)"
-                    color="neutral"
-                  />
-                </div>
-                <OnyxTag
-                  v-else-if="col.key === 'lifecycle_phase'"
-                  :label="row.node.component.lifecycle_phase"
-                  :color="lifecycleColor(row.node.component.lifecycle_phase)"
-                />
-                <OnyxTag
-                  v-else-if="col.key === 'quality_seal' && row.node.component.quality_seal_status"
-                  :label="qualitySealLabel(row.node.component)"
-                  :color="qualitySealColor(row.node.component)"
-                />
-                <span v-else>{{ cellValue(row.node.component, col.key) }}</span>
-              </td>
-            </tr>
-
-            <tr v-else-if="row.kind === 'load-more' && row.parentId">
-              <td :colspan="visibleColumns.length" :style="{ paddingLeft: `${row.depth * 1.5 + 1}rem` }">
-                <OnyxButton
-                  :label="t('inventory.loadMoreChildren', { loaded: row.loadedCount, total: row.totalCount })"
-                  mode="plain"
-                  @click="fetchTreeChildren(row.parentId, row.loadedCount ?? 0)"
-                />
-              </td>
-            </tr>
-          </template>
-        </template>
-
-        <template #empty>
-          <div class="pc-empty inventory__empty">
-            <p class="pc-empty__title">{{ t("inventory.emptyTitle") }}</p>
-            <p class="pc-empty__text">{{ t("inventory.empty") }}</p>
-          </div>
-        </template>
-
-        <template #bottomLeft>
-          <div class="inventory__paging-meta">
-            <span>{{ pageRangeText }}</span>
-            <select v-model.number="pageSize" class="pc-input--sm" @change="loadData(true)">
-              <option :value="25">25 / {{ t("inventory.page") }}</option>
-              <option :value="50">50 / {{ t("inventory.page") }}</option>
-              <option :value="100">100 / {{ t("inventory.page") }}</option>
-            </select>
-          </div>
-        </template>
-
-        <template #pagination>
-          <div ref="scrollSentinel" class="inventory__pagination">
-            <OnyxButton
-              v-if="hasMore"
-              :label="t('inventory.loadMoreChildren', { loaded: loadedCount, total: totalItems })"
-              mode="outline"
-              class="pc-btn-sm"
-              :loading="loading"
-              @click="loadData(false)"
-            />
-          </div>
-        </template>
-      </OnyxTable>
-    </div>
-
-    <div v-if="showCreate" class="pc-modal-backdrop" @click.self="showCreate = false">
-      <form
-        v-modal-escape="() => (showCreate = false)"
-        class="pc-modal pc-modal--wide"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="t('inventory.createTitle')"
-        @submit.prevent="handleCreate"
-      >
-        <div class="pc-modal__head">
-          <h2 class="pc-modal__title">{{ t("inventory.createTitle") }}</h2>
-          <button type="button" class="pc-icon-btn pc-icon-btn--ghost" :aria-label="t('inventory.cancelAction')" @click="showCreate = false">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
-          </button>
-        </div>
-
-        <div class="pc-field-row">
-          <label class="pc-field">
-            <span>{{ t("inventory.typeLabel") }}</span>
-            <select v-model="newType">
-              <option v-for="mt in metaTypes" :key="mt.key" :value="mt.key">
-                {{ mt.label }}
-              </option>
-            </select>
-          </label>
-          <label v-if="availableElementTypes.length > 0" class="pc-field">
-            <span>{{ t("admin.tabElementTypes") }} *</span>
-            <select v-model="newElementTypeId" required>
-              <option v-for="et in availableElementTypes" :key="et.id" :value="et.id">
-                {{ et.label }}
-              </option>
-            </select>
-          </label>
-        </div>
-        <OnyxInput v-model="newName" :label="t('inventory.nameLabel')" required />
-        <OnyxInput v-model="newDescription" :label="t('inventory.descriptionLabel')" />
-        <label class="pc-field">
-          <span>{{ t("inventory.lifecycleLabel") }}</span>
-          <select v-model="newLifecycle">
-            <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ lc }}</option>
+        </label>
+        <label v-if="availableElementTypes.length > 0" class="pc-field">
+          <span>{{ t("admin.tabElementTypes") }} *</span>
+          <select v-model="newElementTypeId" required>
+            <option v-for="et in availableElementTypes" :key="et.id" :value="et.id">
+              {{ et.label }}
+            </option>
           </select>
         </label>
-        <DynamicAttributesForm
-          v-model="newAttributes"
-          :meta-type="newType"
-          :element-type-id="newElementTypeId || undefined"
-          :definitions="attributeDefs"
-          :attribute-sets="attributeSets"
-        />
-        <p v-if="createError" class="pc-alert pc-alert--err">{{ createError }}</p>
-        <div class="pc-form-actions">
-          <OnyxButton :label="t('inventory.cancelAction')" mode="outline" @click="showCreate = false" />
-          <OnyxButton :label="t('inventory.createAction')" type="submit" />
-        </div>
-      </form>
-    </div>
-  </OnyxPageLayout>
+      </div>
+      <HInput v-model="newName" :label="t('inventory.nameLabel')" required />
+      <HInput v-model="newDescription" :label="t('inventory.descriptionLabel')" />
+      <label class="pc-field">
+        <span>{{ t("inventory.lifecycleLabel") }}</span>
+        <select v-model="newLifecycle">
+          <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ lc }}</option>
+        </select>
+      </label>
+      <DynamicAttributesForm
+        v-model="newAttributes"
+        :meta-type="newType"
+        :element-type-id="newElementTypeId || undefined"
+        :definitions="attributeDefs"
+        :attribute-sets="attributeSets"
+      />
+      <p v-if="createError" class="pc-alert pc-alert--err">{{ createError }}</p>
+      <div class="pc-form-actions">
+        <HButton :label="t('inventory.cancelAction')" variant="secondary" @click="showCreate = false" />
+        <HButton :label="t('inventory.createAction')" type="submit" />
+      </div>
+    </form>
+  </div>
 </template>
 
 <style scoped lang="scss">
 .inventory {
   &__th-sortable {
-    cursor: pointer;
-    user-select: none;
+    padding: 0;
+  }
+
+  &__sort-btn {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+    text-transform: inherit;
     white-space: nowrap;
+    cursor: pointer;
 
     &:hover,
-    &.is-sorted {
-      color: var(--foreground) !important;
+    .is-sorted & {
+      color: var(--foreground);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: inset var(--focus-ring);
     }
   }
 

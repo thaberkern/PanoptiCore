@@ -8,7 +8,7 @@ PanoptiCore is an Enterprise Architecture Management (EAM) platform inspired by 
 +----------------------------------+        +----------------------------------------+
 |  Frontend (frontend/)            |        |  External AI Agents / MCP Clients      |
 |  Vue 3 + TS (strict) + Pinia     |        +-------------------+--------------------+
-|  Onyx Design System (sit-onyx)   |                            | Streamable HTTP / SSE
+|  Harbor UI components (H*)       |                            | Streamable HTTP / SSE
 |  Vue Flow + elkjs (ARM Diagrams) |                            | (/mcp)
 +----------------+-----------------+                            v
                  | HTTPS / JSON (/api/v1)        +--------------+---------------------+
@@ -38,6 +38,7 @@ PanoptiCore is an Enterprise Architecture Management (EAM) platform inspired by 
 | [ADR-0003](./adr/0003-auth-abstraction-local-to-idp.md) | Swappable Auth Abstraction (Lean Local JWT to Company IdP OIDC/SIAM) | Accepted |
 | [ADR-0004](./adr/0004-native-mcp-server.md) | Native MCP Server Support in the Go Backend | Accepted |
 | [ADR-0005](./adr/0005-graph-visualization-vue-flow.md) | Graph Visualization with Vue Flow, `elkjs`, and Onyx Design Tokens | Accepted |
+| [ADR-0006](./adr/0006-harbor-vue-components-replace-onyx.md) | Own Harbor Vue Components Replace the Onyx Design System | Accepted |
 
 ## Technical & Functional Specifications
 
@@ -64,6 +65,7 @@ PanoptiCore is an Enterprise Architecture Management (EAM) platform inspired by 
 | [SPEC-0019](./spec/0019-linux-server-ops-scripts.md) | Linux Server Operations Scripts: Bash scripts (`install.sh`, `update.sh`, `backup.sh`, `restore.sh`) for Docker Compose + Git deployment, PostgreSQL/config backups with SHA-256 verification & retention, and health-checked updates |
 | [SPEC-0020](./spec/0020-operator-and-user-documentation.md) | Operator & User Documentation: English VitePress portal in Harbor Mint design hosted on GitHub Pages, covering End-User, Admin, Operator (Docker Compose, Kubernetes, Cloud Foundry), and REST/MCP Integration guides |
 | [SPEC-0021](./spec/0021-harbor-ui-consistency.md) | Harbor UI Consistency & Usability: shared `harbor-ui.css` layer and `pc-*` primitives, PageHeader, single-row toolbars, dialogs for create/edit, confirmed deletes, Admin settings navigation, complete DE/EN i18n |
+| [SPEC-0022](./spec/0022-harbor-vue-component-library.md) | Harbor Vue Component Library & Onyx Removal: own `H*` components modeled on StockHarbor, Harbor tokens and local icons, migration of all views, removal of `sit-onyx` |
 
 ## Integration & Developer Guides
 

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { iconArrowSmallDown, iconArrowSmallUp } from "@sit-onyx/icons";
-import { OnyxButton, OnyxIconButton, OnyxTag } from "sit-onyx";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { iconArrowDown, iconArrowUp } from "@/assets/icons";
+import { HButton, HIconButton, HTag } from "@/components/ui";
 import type {
   AttributeDefinitionDTO,
   InventoryColumnConfigDTO,
@@ -98,7 +98,7 @@ function handleSave() {
         <h3 class="pc-section__title">
           {{ mode === "admin" ? t("inventory.adminColumnsTitle") : t("inventory.userColumnsTitle") }}
         </h3>
-        <OnyxTag
+        <HTag
           v-if="mode === 'user'"
           :label="config.is_custom ? t('inventory.customColumnsBadge') : t('inventory.defaultColumnsBadge')"
           :color="config.is_custom ? 'info' : 'neutral'"
@@ -123,11 +123,10 @@ function handleSave() {
           <span class="pc-mono pc-muted col-editor__key">{{ col.key }}</span>
         </label>
         <div class="col-editor__order">
-          <OnyxIconButton :icon="iconArrowSmallUp" :label="t('admin.moveUp')" color="neutral" :disabled="idx === 0" @click="move(idx, -1)" />
-          <OnyxIconButton
-            :icon="iconArrowSmallDown"
+          <HIconButton :icon="iconArrowUp" :label="t('admin.moveUp')" :disabled="idx === 0" @click="move(idx, -1)" />
+          <HIconButton
+            :icon="iconArrowDown"
             :label="t('admin.moveDown')"
-            color="neutral"
             :disabled="idx === draftColumns.length - 1"
             @click="move(idx, 1)"
           />
@@ -152,13 +151,13 @@ function handleSave() {
     </div>
 
     <div class="pc-form-actions">
-      <OnyxButton
+      <HButton
         v-if="mode === 'user' && config.is_custom"
         :label="t('inventory.resetToAdminDefault')"
-        mode="outline"
+        variant="secondary"
         @click="emit('reset')"
       />
-      <OnyxButton :label="t('admin.save')" @click="handleSave" />
+      <HButton :label="t('admin.save')" @click="handleSave" />
     </div>
   </section>
 </template>
