@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { RouterLink, useRoute } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import { iconTrash } from "@/assets/icons";
 import { HButton, HIconButton, HInput, HTab, HTable, HTabs, HTag } from "@/components/ui";
 import {
@@ -19,21 +19,24 @@ import {
   type SubscriptionRole,
   type UserSummaryDTO,
 } from "@/api/client";
+import { getSmartRelationLabel } from "@/arm/relationLabels";
 import ComponentBomManager from "@/components/ComponentBomManager.vue";
 import DynamicAttributesForm from "@/components/DynamicAttributesForm.vue";
 import AssetAdrsPanel from "@/components/AssetAdrsPanel.vue";
 import EntityRelationsManager from "@/components/EntityRelationsManager.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import { useAuthStore } from "@/stores/auth";
+import { formatDate } from "@/utils/format";
 import { LIFECYCLE_PHASES, lifecycleColor } from "@/utils/lifecycle";
 import { confirmDelete } from "@/composables/confirmDelete";
+import { useUnsavedChanges } from "@/composables/useUnsavedChanges";
 
 const { t, locale } = useI18n();
 const route = useRoute();
+const router = useRouter();
 
 const authStore = useAuthStore();
 
-const activeTab = ref("overview");
 const component = ref<ComponentDTO | null>(null);
 const elementTypes = ref<ElementTypeDTO[]>([]);
 const metaRelationTypes = ref<MetaRelationType[]>([]);
@@ -60,6 +63,38 @@ const ownerSearchResults = ref<UserSummaryDTO[]>([]);
 const editAttributes = ref<Record<string, unknown>>({});
 const changeReason = ref("");
 
+const formState = computed(() =>
+  JSON.stringify([
+    editName.value,
+    editElementTypeId.value,
+    editDescription.value,
+    editLifecycle.value,
+    editOwnerUserId.value,
+    editAttributes.value,
+    changeReason.value,
+  ]),
+);
+const savedState = ref("");
+const isDirty = computed(() => component.value !== null && formState.value !== savedState.value);
+useUnsavedChanges(isDirty);
+
+const hasBom = computed(() =>
+  ["Application", "SoftwareComponent", "MicroComponent"].includes(component.value?.type ?? ""),
+);
+
+/** The open tab is part of the URL, so it survives a reload and can be linked. */
+const activeTab = computed({
+  get() {
+    const tab = String(route.query.tab ?? "");
+    const tabs = ["relations", "adrs", "impact", "subscriptions", "versions", ...(hasBom.value ? ["bom"] : [])];
+    return tabs.includes(tab) ? tab : "overview";
+  },
+  set(tab: string) {
+    void router.replace({ query: { ...route.query, tab: tab === "overview" ? undefined : tab } });
+  },
+});
+
+const SUBSCRIPTION_ROLES: SubscriptionRole[] = ["Responsible", "Accountable", "Observer"];
 const QUALITY_SEAL_TYPES = new Set([
   "Capability",
   "Product",
@@ -102,11 +137,6 @@ const activeElementTypeLabel = computed(() => {
   return elementTypes.value.find((et) => et.id === id)?.label ?? "";
 });
 
-function formatDate(value?: string): string {
-  if (!value) return "—";
-  return new Date(value).toLocaleDateString(locale.value);
-}
-
 function initials(label: string): string {
   const parts = label.replace(/\(.*\)/, "").trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
@@ -131,6 +161,29 @@ async function loadImpact() {
     impact.value = await apiClient.getImpactAnalysis(authStore.accessToken, id, impactDepth.value);
   } catch {
     impact.value = null;
+  }
+}
+
+function resetForm(source: ComponentDTO) {
+  editName.value = source.name;
+  editElementTypeId.value = source.element_type_id ?? "";
+  editDescription.value = source.description;
+  editLifecycle.value = source.lifecycle_phase;
+  editOwnerUserId.value = source.owner_user_id ?? null;
+  editAttributes.value = { ...(source.attributes ?? {}) };
+  changeReason.value = "";
+  savedState.value = formState.value;
+}
+
+/** After relation changes: leaves the master data form alone, it may hold unsaved input. */
+async function reloadRelations() {
+  if (!authStore.accessToken || !component.value) return;
+  try {
+    const detail = await apiClient.getComponent(authStore.accessToken, component.value.id);
+    relations.value = detail.relations;
+    await loadImpact();
+  } catch (err) {
+    errorMessage.value = err instanceof Error ? err.message : t("detail.errors.load");
   }
 }
 
@@ -162,13 +215,8 @@ async function loadAll() {
     versions.value = history.items;
     impact.value = imp;
 
-    editName.value = detail.component.name;
-    editElementTypeId.value = detail.component.element_type_id ?? "";
-    editDescription.value = detail.component.description;
-    editLifecycle.value = detail.component.lifecycle_phase;
-    editOwnerUserId.value = detail.component.owner_user_id ?? null;
     ownerSearchResults.value = userRes.items;
-    editAttributes.value = { ...(detail.component.attributes ?? {}) };
+    resetForm(detail.component);
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : t("detail.errors.load");
   }
@@ -195,7 +243,7 @@ async function handleSave() {
       },
     );
     component.value = updated;
-    changeReason.value = "";
+    resetForm(updated);
     statusMessage.value = t("detail.savedStatus", { version: updated.version });
     const history = await apiClient.listComponentVersions(authStore.accessToken, updated.id);
     versions.value = history.items;
@@ -273,12 +321,12 @@ async function handleAddSubscription() {
   }
 }
 
-async function handleDeleteSubscription(subId: string) {
+async function handleDeleteSubscription(sub: SubscriptionDTO) {
   if (!authStore.accessToken || !component.value) return;
-  if (!(await confirmDelete())) return;
+  if (!(await confirmDelete(`${sub.user_display_name || sub.user_email} (${t(`roles.${sub.role}`)})`))) return;
   try {
-    await apiClient.deleteSubscription(authStore.accessToken, subId);
-    subscriptions.value = subscriptions.value.filter((s) => s.id !== subId);
+    await apiClient.deleteSubscription(authStore.accessToken, sub.id);
+    subscriptions.value = subscriptions.value.filter((s) => s.id !== sub.id);
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : t("detail.errors.subRemove");
   }
@@ -305,7 +353,7 @@ onMounted(loadAll);
       <template #meta>
         <HTag :label="component.type" color="neutral" />
         <HTag v-if="activeElementTypeLabel" :label="activeElementTypeLabel" color="neutral" />
-        <HTag :label="component.lifecycle_phase" :color="lifecycleColor(component.lifecycle_phase)" />
+        <HTag :label="t(`lifecycle.${component.lifecycle_phase}`)" :color="lifecycleColor(component.lifecycle_phase)" />
         <HTag
           v-if="isQualitySealEligible"
           :label="`${t('detail.qualitySealTitle')}: ${qualitySealTagLabel()}`"
@@ -344,7 +392,7 @@ onMounted(loadAll);
               <label class="pc-field">
                 <span>{{ t("detail.lifecycleLabel") }}</span>
                 <select v-model="editLifecycle">
-                  <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ lc }}</option>
+                  <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ t(`lifecycle.${lc}`) }}</option>
                 </select>
               </label>
 
@@ -408,7 +456,8 @@ onMounted(loadAll);
                 :label="t('detail.changeReasonLabel')"
                 :placeholder="t('detail.changeReasonPlaceholder')"
               />
-              <HButton :label="t('detail.saveAction')" type="submit" />
+              <span v-if="isDirty" class="detail__dirty" role="status">{{ t("detail.unsaved") }}</span>
+              <HButton :label="t('detail.saveAction')" type="submit" :disabled="!isDirty" />
             </div>
           </form>
 
@@ -426,7 +475,7 @@ onMounted(loadAll);
                 <template v-if="component.quality_seal_confirmed_at">
                   <dt>{{ t("detail.qualitySealLastConfirmed") }}</dt>
                   <dd>
-                    {{ formatDate(component.quality_seal_confirmed_at) }}
+                    {{ formatDate(component.quality_seal_confirmed_at, locale) }}
                     <span v-if="component.quality_seal_confirmed_by_user" class="pc-muted">
                       · {{ component.quality_seal_confirmed_by_user.display_name }}
                     </span>
@@ -434,7 +483,7 @@ onMounted(loadAll);
                 </template>
                 <template v-if="component.quality_seal_expires_at">
                   <dt>{{ t("detail.qualitySealExpiresAt") }}</dt>
-                  <dd>{{ formatDate(component.quality_seal_expires_at) }}</dd>
+                  <dd>{{ formatDate(component.quality_seal_expires_at, locale) }}</dd>
                 </template>
               </dl>
               <HButton
@@ -452,9 +501,9 @@ onMounted(loadAll);
                 <dt>{{ t("detail.colVersion") }}</dt>
                 <dd>v{{ component.version }}</dd>
                 <dt>{{ t("detail.createdAt") }}</dt>
-                <dd>{{ formatDate(component.created_at) }}</dd>
+                <dd>{{ formatDate(component.created_at, locale) }}</dd>
                 <dt>{{ t("detail.updatedAt") }}</dt>
-                <dd>{{ formatDate(component.updated_at) }}</dd>
+                <dd>{{ formatDate(component.updated_at, locale) }}</dd>
                 <dt>{{ t("detail.relationsCount") }}</dt>
                 <dd>
                   <button type="button" class="detail__link-btn" @click="activeTab = 'relations'">{{ relations.length }}</button>
@@ -471,7 +520,7 @@ onMounted(loadAll);
           :relations="relations"
           :meta-relation-types="metaRelationTypes"
           :element-types="elementTypes"
-          @changed="loadAll"
+          @changed="reloadRelations"
         />
       </HTab>
 
@@ -497,7 +546,7 @@ onMounted(loadAll);
             </div>
           </div>
 
-          <div v-if="impact" class="pc-grid-2">
+          <template v-if="impact">
             <section
               v-for="dir in (['upstream', 'downstream'] as const)"
               :key="dir"
@@ -516,15 +565,15 @@ onMounted(loadAll);
                   </tr>
                 </template>
                 <tr v-for="item in impact[dir]" :key="`${dir}-${item.component_id}`">
-                  <td><RouterLink :to="`/inventory/${item.component_id}`" class="pc-name-link">{{ item.name }}</RouterLink></td>
+                  <td><RouterLink :to="{ path: `/inventory/${item.component_id}`, query: { tab: 'impact' } }" class="pc-name-link">{{ item.name }}</RouterLink></td>
                   <td><HTag :label="item.type" color="neutral" /></td>
                   <td>{{ item.hop }}</td>
-                  <td class="pc-muted">{{ item.relation_type }}</td>
+                  <td class="pc-muted">{{ getSmartRelationLabel(item.relation_type, "outgoing", locale) }}</td>
                 </tr>
               </HTable>
               <p v-else class="pc-empty pc-empty__text">{{ t("impact.none") }}</p>
             </section>
-          </div>
+          </template>
         </div>
       </HTab>
 
@@ -538,9 +587,7 @@ onMounted(loadAll);
               </option>
             </select>
             <select v-model="newSubRole" required :aria-label="t('subscriptions.roleLabel')">
-              <option value="Responsible">Responsible</option>
-              <option value="Accountable">Accountable</option>
-              <option value="Observer">Observer</option>
+              <option v-for="role in SUBSCRIPTION_ROLES" :key="role" :value="role">{{ t(`roles.${role}`) }}</option>
             </select>
             <HButton :label="t('subscriptions.addAction')" type="submit" />
           </form>
@@ -559,7 +606,7 @@ onMounted(loadAll);
               <td class="pc-muted">{{ sub.user_email }}</td>
               <td>
                 <HTag
-                  :label="sub.role"
+                  :label="t(`roles.${sub.role}`)"
                   :color="sub.role === 'Accountable' ? 'warning' : sub.role === 'Responsible' ? 'info' : 'neutral'"
                 />
               </td>
@@ -569,7 +616,7 @@ onMounted(loadAll);
                     :icon="iconTrash"
                     :label="t('admin.delete')"
                     tone="danger"
-                    @click="handleDeleteSubscription(sub.id)"
+                    @click="handleDeleteSubscription(sub)"
                   />
                 </div>
               </td>
@@ -606,7 +653,7 @@ onMounted(loadAll);
             <td>{{ ver.changed_by }}</td>
             <td>{{ ver.change_reason || "—" }}</td>
             <td class="pc-muted">{{ new Date(ver.changed_at).toLocaleString(locale) }}</td>
-            <td>{{ ver.snapshot.name }} <span class="pc-muted">· {{ ver.snapshot.lifecycle_phase }}</span></td>
+            <td>{{ ver.snapshot.name }} <span class="pc-muted">· {{ t(`lifecycle.${ver.snapshot.lifecycle_phase}`) }}</span></td>
           </tr>
         </HTable>
       </HTab>
@@ -653,8 +700,22 @@ onMounted(loadAll);
     display: flex;
     align-items: flex-end;
     gap: 0.75rem;
-    padding-top: 1rem;
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    margin: 0 -1.25rem -1rem;
+    padding: 0.85rem 1.25rem;
     border-top: 1px solid var(--border);
+    border-radius: 0 0 var(--pc-radius-lg) var(--pc-radius-lg);
+    background: var(--surface);
+  }
+
+  &__dirty {
+    line-height: var(--pc-control-h);
+    white-space: nowrap;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--warn-text);
   }
 
   &__reason {
@@ -775,6 +836,17 @@ onMounted(loadAll);
 
   &__th-actions {
     width: 3rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .detail__save-bar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .detail__reason {
+    flex-basis: 100%;
   }
 }
 

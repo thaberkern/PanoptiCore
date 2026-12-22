@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import { Background } from "@vue-flow/background";
-import { Controls } from "@vue-flow/controls";
-import { type Edge, type Node, VueFlow } from "@vue-flow/core";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRouter } from "vue-router";
 import { HTable, HTag } from "@/components/ui";
@@ -14,11 +11,14 @@ import {
   type ElementTypeDTO,
   type MetaType,
 } from "@/api/client";
+import { capabilityGraph } from "@/arm/capabilityGraph";
+import { layoutArmDiagram, type LayoutResult } from "@/arm/layout";
 import AdvancedFilterBar from "@/components/AdvancedFilterBar.vue";
+import DiagramCanvas from "@/components/DiagramCanvas.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import { useAuthStore } from "@/stores/auth";
 
-const { t } = useI18n();
+const { t, te, locale } = useI18n();
 const authStore = useAuthStore();
 const router = useRouter();
 
@@ -179,110 +179,26 @@ function heatmapClass(node: CapabilityAnalyticsNodeDTO): string {
 function formatBreakdown(breakdown: Record<string, number>): string {
   const entries = Object.entries(breakdown);
   if (entries.length === 0) return "—";
-  return entries.map(([k, v]) => `${k}: ${v}`).join(" · ");
+  const options = availableMetrics.value.find((m) => m.key === metric.value)?.options ?? [];
+  const label = (key: string) =>
+    metric.value === "lifecycle" && te(`lifecycle.${key}`)
+      ? t(`lifecycle.${key}`)
+      : (options.find((o) => o.value === key)?.label ?? key);
+  return entries.map(([k, v]) => `${label(k)}: ${v}`).join(" · ");
 }
 
-// Vue Flow Hierarchy Graph (Capability L1..LX -> Product -> Application)
-const flowGraph = computed(() => {
-  const flowNodes: Node[] = [];
-  const flowEdges: Edge[] = [];
-  const added = new Set<string>();
+function appsLabel(count: number): string {
+  return t("capabilities.appsCount", { count }, count);
+}
 
-  let yOffset = 0;
-  function visit(cap: CapabilityAnalyticsNodeDTO, col: number, parentId?: string) {
-    const x = col * 280;
-    const y = yOffset * 110;
-    yOffset++;
-
-    if (!added.has(cap.id)) {
-      added.add(cap.id);
-      flowNodes.push({
-        id: cap.id,
-        position: { x, y },
-        data: {
-          label: `${cap.name}\n[${cap.level_name} · ${cap.rolled_up_app_count} App(s)]`,
-          entityId: cap.id,
-        },
-        style: {
-          border: "2px solid var(--accent-strong)",
-          background: "var(--accent-soft)",
-          color: "var(--foreground)",
-          borderRadius: "8px",
-          padding: "8px 12px",
-          width: "220px",
-          fontSize: "0.82rem",
-        },
-      });
-    }
-    if (parentId) {
-      flowEdges.push({ id: `e-${parentId}-${cap.id}`, source: parentId, target: cap.id });
-    }
-
-    for (const prod of cap.direct_products) {
-      if (!added.has(prod.id)) {
-        added.add(prod.id);
-        flowNodes.push({
-          id: prod.id,
-          position: { x: (col + 1) * 280, y: yOffset * 110 },
-          data: { label: `${prod.name}\n[Product]`, entityId: prod.id },
-          style: {
-            border: "2px solid var(--info)",
-            background: "var(--info-soft)",
-            color: "var(--foreground)",
-            borderRadius: "8px",
-            padding: "8px 12px",
-            width: "210px",
-            fontSize: "0.82rem",
-          },
-        });
-        yOffset++;
-      }
-      flowEdges.push({ id: `e-${cap.id}-${prod.id}`, source: cap.id, target: prod.id, label: "Product" });
-    }
-
-    for (const app of cap.direct_applications) {
-      if (!added.has(app.id)) {
-        added.add(app.id);
-        const hm = String(app.attributes?.hosting_model ?? "");
-        flowNodes.push({
-          id: app.id,
-          position: { x: (col + 2) * 280, y: yOffset * 110 },
-          data: {
-            label: `${app.name}\n[Application${hm ? ` · ${hm}` : ""}]`,
-            entityId: app.id,
-          },
-          style: {
-            border: "2px solid var(--ok)",
-            background: "var(--ok-soft)",
-            color: "var(--foreground)",
-            borderRadius: "8px",
-            padding: "8px 12px",
-            width: "210px",
-            fontSize: "0.82rem",
-          },
-        });
-        yOffset++;
-      }
-      flowEdges.push({ id: `e-${cap.id}-${app.id}`, source: cap.id, target: app.id, label: "App" });
-    }
-
-    for (const child of cap.children) {
-      visit(child, col + 1, cap.id);
-    }
-  }
-
-  for (const r of roots.value) {
-    visit(r, 0);
-  }
-  return { nodes: flowNodes, edges: flowEdges };
+// Hierarchy graph (capability levels → product → application)
+const graph = shallowRef<LayoutResult | null>(null);
+watch([viewMode, visibleRoots, locale], async () => {
+  if (viewMode.value !== "graph") return;
+  const source = visibleRoots.value;
+  const laidOut = await layoutArmDiagram(capabilityGraph(source, appsLabel));
+  if (source === visibleRoots.value) graph.value = laidOut;
 });
-
-function onFlowNodeClick(event: { node: Node }) {
-  const id = event.node.data?.entityId;
-  if (typeof id === "string" && id) {
-    void router.push(`/inventory/${id}`);
-  }
-}
 
 onMounted(loadAnalytics);
 </script>
@@ -377,7 +293,7 @@ onMounted(loadAnalytics);
               <RouterLink :to="`/inventory/${cap.id}`" class="nested-box__name">{{ cap.name }}</RouterLink>
             </div>
             <div class="nested-box__badges">
-              <span class="pc-badge">{{ t("capabilities.appsCount", { count: cap.rolled_up_app_count }) }}</span>
+              <span class="pc-badge">{{ appsLabel(cap.rolled_up_app_count) }}</span>
               <button
                 v-if="cap.children.length > 0"
                 type="button"
@@ -395,7 +311,7 @@ onMounted(loadAnalytics);
             <HTag
               v-for="sub in cap.subscriptions"
               :key="sub.id"
-              :label="`${sub.role}: ${sub.user_display_name || sub.user_email}`"
+              :label="`${t(`roles.${sub.role}`)}: ${sub.user_display_name || sub.user_email}`"
               :color="sub.role === 'Accountable' ? 'warning' : 'info'"
             />
           </div>
@@ -410,7 +326,7 @@ onMounted(loadAnalytics);
             >
               <span class="nested-subbox__head">
                 <strong>{{ child.name }}</strong>
-                <span class="pc-muted">{{ t("capabilities.appsCount", { count: child.rolled_up_app_count }) }}</span>
+                <span class="pc-muted">{{ appsLabel(child.rolled_up_app_count) }}</span>
               </span>
               <small>{{ formatBreakdown(child.metric_breakdown) }}</small>
               <span v-if="child.children.length > 0" class="nested-subbox__leafs">
@@ -448,7 +364,7 @@ onMounted(loadAnalytics);
           </span>
           <span class="treemap__kpi">
             <span class="treemap__pct">{{ t("capabilities.cloudPct", { pct: tile.cloud_readiness_pct }) }}</span>
-            <span>{{ t("capabilities.appsCount", { count: tile.rolled_up_app_count }) }}</span>
+            <span>{{ appsLabel(tile.rolled_up_app_count) }}</span>
           </span>
           <span class="treemap__breakdown">{{ formatBreakdown(tile.metric_breakdown) }}</span>
           <span v-if="tile.rolled_up_applications.length > 0" class="treemap__apps">
@@ -499,13 +415,19 @@ onMounted(loadAnalytics);
       </div>
     </template>
 
-    <!-- View 4: Vue Flow Hierarchy Graph -->
-    <div v-else class="cap-flow">
-      <VueFlow :nodes="flowGraph.nodes" :edges="flowGraph.edges" fit-view-on-init @node-click="onFlowNodeClick">
-        <Background />
-        <Controls />
-      </VueFlow>
-    </div>
+    <!-- View 4: Hierarchy Graph -->
+    <template v-else>
+      <DiagramCanvas
+        v-if="visibleRoots.length > 0 && graph"
+        :nodes="graph.nodes"
+        :edges="graph.edges"
+        :bounds="graph.bounds"
+        @open="(id) => router.push(`/inventory/${id}`)"
+      />
+      <div v-else-if="visibleRoots.length === 0" class="pc-empty">
+        <p class="pc-empty__title">{{ t("capabilities.empty") }}</p>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -742,13 +664,5 @@ onMounted(loadAnalytics);
 
 .nested-subbox {
   border-left-width: 3px;
-}
-
-.cap-flow {
-  height: 36rem;
-  border: 1px solid var(--border);
-  border-radius: var(--pc-radius-lg);
-  background: var(--surface);
-  overflow: hidden;
 }
 </style>

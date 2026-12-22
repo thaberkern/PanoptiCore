@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { iconArrowDown, iconArrowUp, iconEdit, iconTrash } from "@/assets/icons";
@@ -27,6 +27,7 @@ import { useAuthStore } from "@/stores/auth";
 import PageHeader from "@/components/PageHeader.vue";
 import { confirmDelete } from "@/composables/confirmDelete";
 import { vModalEscape } from "@/composables/vModalEscape";
+import { centerInRow } from "@/utils/scroll";
 
 const { t } = useI18n();
 const authStore = useAuthStore();
@@ -80,6 +81,19 @@ function sectionFromRoute(): SectionKey {
 
 const activeTab = ref<SectionKey>(sectionFromRoute());
 const activeSection = computed(() => ALL_SECTIONS.find((sec) => sec.key === activeTab.value) ?? ALL_SECTIONS[0]);
+
+const kpis = useTemplateRef("kpis");
+const adrTypes = useTemplateRef("adrTypes");
+const subnav = useTemplateRef("subnav");
+
+/** On narrow screens the navigation scrolls sideways; keep the active section in view. */
+function revealActiveSection() {
+  const nav = subnav.value;
+  const item = nav?.querySelector<HTMLElement>("[aria-current=page]");
+  if (nav && item) centerInRow(nav, item);
+}
+watch(activeTab, revealActiveSection, { flush: "post" });
+onMounted(revealActiveSection);
 
 function selectSection(key: SectionKey) {
   activeTab.value = key;
@@ -262,7 +276,7 @@ async function handleSaveElementType() {
 
 async function handleDeleteElementType(id: string) {
   if (!authStore.accessToken) return;
-  if (!(await confirmDelete())) return;
+  if (!(await confirmDelete(elementTypes.value.find((et) => et.id === id)?.label))) return;
   statusMessage.value = "";
   errorMessage.value = "";
   try {
@@ -335,7 +349,7 @@ async function handleSaveAttributeSet() {
 
 async function handleDeleteAttributeSet(id: string) {
   if (!authStore.accessToken) return;
-  if (!(await confirmDelete())) return;
+  if (!(await confirmDelete(attributeSets.value.find((set) => set.id === id)?.label))) return;
   statusMessage.value = "";
   errorMessage.value = "";
   try {
@@ -400,7 +414,7 @@ function selectLevelForEdit(lvl: CapabilityLevelDTO) {
 
 async function handleDeleteLevel(levelNumber: number) {
   if (!authStore.accessToken) return;
-  if (!(await confirmDelete())) return;
+  if (!(await confirmDelete(levels.value.find((lvl) => lvl.level_number === levelNumber)?.name))) return;
   statusMessage.value = "";
   errorMessage.value = "";
   try {
@@ -525,7 +539,7 @@ async function handleSaveAttribute() {
 
 async function handleDeleteAttribute(id: string) {
   if (!authStore.accessToken) return;
-  if (!(await confirmDelete())) return;
+  if (!(await confirmDelete(attributes.value.find((def) => def.id === id)?.label))) return;
   statusMessage.value = "";
   errorMessage.value = "";
   try {
@@ -593,7 +607,7 @@ onMounted(loadAll);
     <PageHeader :title="t('admin.title')" />
 
     <div class="pc-settings">
-      <nav class="pc-subnav" :aria-label="t('admin.title')">
+      <nav ref="subnav" class="pc-subnav" :aria-label="t('admin.title')">
         <template v-for="grp in SECTION_GROUPS" :key="grp.group">
           <span class="pc-subnav__label">{{ t(`admin.${grp.group}`) }}</span>
           <button
@@ -617,6 +631,11 @@ onMounted(loadAll);
           <HButton v-else-if="activeTab === 'attributes'" :label="t('admin.newAttribute')" @click="openNewAttribute" />
           <HButton v-else-if="activeTab === 'element-types'" :label="t('admin.newElementType')" @click="openNewElementType" />
           <HButton v-else-if="activeTab === 'attribute-sets'" :label="t('admin.newAttributeSet')" @click="openNewAttributeSet" />
+          <HButton v-else-if="activeTab === 'adr-types'" :label="t('adrTypeAdmin.new')" @click="adrTypes?.openCreate()" />
+          <div v-else-if="activeTab === 'kpis'" class="pc-toolbar">
+            <HButton :label="t('kpiAdmin.setTarget')" variant="secondary" @click="kpis?.openTargetDialog()" />
+            <HButton :label="t('kpiAdmin.newKpi')" @click="kpis?.openKpiDialog()" />
+          </div>
         </div>
 
         <p v-if="statusMessage" class="pc-alert pc-alert--ok" role="status">{{ statusMessage }}</p>
@@ -671,7 +690,7 @@ onMounted(loadAll);
           <tr v-for="def in attributes" :key="def.id">
             <td class="admin__name">{{ def.label }}</td>
             <td class="pc-mono">{{ def.key }}</td>
-            <td><HTag :label="def.field_type" color="neutral" /></td>
+            <td><HTag :label="t(`fieldTypes.${def.field_type}`)" color="neutral" /></td>
             <td>
               <div class="admin__tags">
                 <HTag
@@ -744,8 +763,8 @@ onMounted(loadAll);
           </tr>
         </HTable>
 
-        <AdminKpisManager v-else-if="activeTab === 'kpis'" />
-        <AdminAdrTypesManager v-else-if="activeTab === 'adr-types'" />
+        <AdminKpisManager ref="kpis" v-else-if="activeTab === 'kpis'" />
+        <AdminAdrTypesManager ref="adrTypes" v-else-if="activeTab === 'adr-types'" />
         <AdminQualitySealManager v-else-if="activeTab === 'quality-seal'" />
         <InventoryColumnsEditor
           v-else-if="activeTab === 'inventory-columns'"
@@ -811,7 +830,7 @@ onMounted(loadAll);
         <label class="pc-field">
           <span>{{ t("admin.attrType") }}</span>
           <select v-model="attrType">
-            <option v-for="ft in fieldTypes" :key="ft" :value="ft">{{ ft }}</option>
+            <option v-for="ft in fieldTypes" :key="ft" :value="ft">{{ t(`fieldTypes.${ft}`) }}</option>
           </select>
         </label>
       </div>
@@ -1030,5 +1049,25 @@ onMounted(loadAll);
   align-items: center;
   column-gap: 1rem;
   min-height: 2rem;
+}
+
+@media (max-width: 640px) {
+  .admin__matrix {
+    max-height: none;
+  }
+
+  .admin__matrix-row:not(.pc-check) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0.35rem;
+
+    > input {
+      grid-column: 1 / -1;
+      margin-bottom: 0.5rem;
+    }
+  }
+
+  .admin__head {
+    flex-wrap: wrap;
+  }
 }
 </style>

@@ -32,7 +32,7 @@ Open the **Bill of Materials (SBOM)** tab on a component's Fact Sheet to:
 ![Bill of Materials tab with rollup from sub-components](/images/fact-sheet-sbom.png)
 
 - Filter packages, and add entries manually with **Add entry** (`name`, `version`, `package_type`, `vendor`, `license`, `purl`).
-- **Import CycloneDX or SPDX JSON** via the toolbar (choose *Replace BOM* or *Merge into BOM*) or the REST API (`PUT /api/v1/components/{id}/bom/import`).
+- **Import SBOM** (CycloneDX or SPDX as JSON) via the toolbar (choose *Replace BOM* or *Merge into BOM*) or the REST API (`PUT /api/v1/components/{id}/bom/import`).
 
 ### Cross-Inventory SemVer Filtering
 In **Inventory → Advanced Filters**, use `bom:name`, `bom:vendor`, `bom:license`, and SemVer operators (`eq`, `lt`, `lte`, `gt`, `gte`, `prefix`) to answer questions like:

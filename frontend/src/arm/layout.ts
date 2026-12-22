@@ -39,6 +39,11 @@ export interface ArmEdgeData {
   dash?: string;
 }
 
+/** A diagram node; `subtitle` replaces the default `Type · Sourcing · Phase` line. */
+export type LayoutNode = DiagramNodeDTO & { subtitle?: string };
+
+export type DiagramInput = Pick<AutoDiagramDTO, "scope" | "edges"> & { nodes: LayoutNode[] };
+
 export interface LayoutResult {
   nodes: Node<ArmNodeData>[];
   edges: Edge<ArmEdgeData>[];
@@ -96,7 +101,11 @@ function nodeStyle(shape: ShapeStyle, width: number, height: number): Record<str
 }
 
 /** Name and `[Type · Sourcing · Phase]`, wrapped to the node width so ELK knows the real height. */
-function labelLines(node: DiagramNodeDTO): string[] {
+function labelLines(node: LayoutNode, phaseLabel: (phase: string) => string): string[] {
+  const name = wrapText(node.label, MAX_LABEL_WIDTH, NODE_FONT_SIZE);
+  if (node.subtitle !== undefined) {
+    return [...name, ...wrapText(`[${node.subtitle}]`, MAX_LABEL_WIDTH, NODE_FONT_SIZE)];
+  }
   const extras: string[] = [node.entity_type];
   if (node.sourcing) extras.push(node.sourcing);
   if (node.metadata?.service_type) extras.push(String(node.metadata.service_type));
@@ -104,18 +113,19 @@ function labelLines(node: DiagramNodeDTO): string[] {
     extras.push(`Domain: ${String(node.metadata.domain_name)}`);
   }
   return [
-    ...wrapText(node.label, MAX_LABEL_WIDTH, NODE_FONT_SIZE),
-    ...wrapText(`[${extras.join(" · ")} · ${node.lifecycle_phase}]`, MAX_LABEL_WIDTH, NODE_FONT_SIZE),
+    ...name,
+    ...wrapText(`[${extras.join(" · ")} · ${phaseLabel(node.lifecycle_phase)}]`, MAX_LABEL_WIDTH, NODE_FONT_SIZE),
   ];
 }
 
 /**
- * Computes deterministic ELK layout for Product & Domain ARM diagrams,
+ * Computes deterministic ELK layout for ARM diagrams and the capability graph,
  * optionally merging pinned coordinates by entity_id.
  */
 export async function layoutArmDiagram(
-  dto: AutoDiagramDTO,
+  dto: DiagramInput,
   pinnedPositions?: Record<string, NodePositionDTO>,
+  phaseLabel: (phase: string) => string = (phase) => phase,
 ): Promise<LayoutResult> {
   const nodeById = new Map<string, DiagramNodeDTO>();
   const childrenByParent = new Map<string, DiagramNodeDTO[]>();
@@ -130,7 +140,7 @@ export async function layoutArmDiagram(
     childrenByParent.set(parentId, list);
   }
 
-  const linesById = new Map(dto.nodes.map((n) => [n.id, labelLines(n)]));
+  const linesById = new Map(dto.nodes.map((n) => [n.id, labelLines(n, phaseLabel)]));
   const textHeight = (id: string) => (linesById.get(id)?.length ?? 1) * NODE_LINE_HEIGHT;
 
   function isNested(id: string, ancestorId: string): boolean {

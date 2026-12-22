@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watchEffect } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
@@ -17,6 +17,10 @@ const errorMessage = ref("");
 const loading = ref(false);
 
 const sessionExpired = computed(() => route.query.reason === "session_expired");
+
+watchEffect(() => {
+  document.title = `${t("login.submit")} · PanoptiCore`;
+});
 
 function resolveSafeRedirect(): string {
   const raw = route.query.redirect;

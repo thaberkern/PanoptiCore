@@ -642,6 +642,16 @@ code, pre, kbd {
   .mokka-top-bar {
     padding: 0.9rem 1rem 0;
   }
+  .mokka-search-pill {
+    min-width: 0;
+  }
+  .mokka-search-pill input {
+    min-width: 0;
+  }
+  .mokka-search-btn,
+  .mokka-role-pill {
+    display: none;
+  }
   .mokka-workspace-frame {
     padding: 0.9rem 1rem 1.5rem;
   }

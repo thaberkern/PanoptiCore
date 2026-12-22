@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { iconTrash } from "@/assets/icons";
@@ -16,6 +16,8 @@ import {
 } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { confirmDelete } from "@/composables/confirmDelete";
+import { LIFECYCLE_PHASES } from "@/utils/lifecycle";
+import { formatDate } from "@/utils/format";
 
 const props = defineProps<{
   scope: "inventory" | "capabilities";
@@ -30,12 +32,14 @@ const emit = defineEmits<{
   apply: [];
 }>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const authStore = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 
 const expanded = ref(false);
+/** Conditions in the builder; they only become the active filter with "apply". */
+const draft = ref<AdvancedFilterDTO>({ combinator: "AND", rules: [] });
 const savedFilters = ref<SavedFilterDTO[]>([]);
 const selectedPresetId = ref("");
 const showSaveForm = ref(false);
@@ -43,6 +47,16 @@ const saveName = ref("");
 const saveShared = ref(false);
 const statusMessage = ref("");
 const filterUsers = ref<UserSummaryDTO[]>([]);
+
+const VERSION_OPERATORS: Record<string, string> = {
+  eq: "=",
+  neq: "≠",
+  prefix: "Prefix",
+  lt: "<",
+  lte: "≤",
+  gt: ">",
+  gte: "≥",
+};
 
 interface FieldDescriptor {
   id: string;
@@ -76,10 +90,7 @@ const allFields = computed<FieldDescriptor[]>(() => {
       label: t("inventory.colLifecycle"),
       group: "fixed",
       kind: "select",
-      options: ["Plan", "PhaseIn", "Active", "PhaseOut", "EndOfLife"].map((p) => ({
-        value: p,
-        label: p,
-      })),
+      options: LIFECYCLE_PHASES.map((p) => ({ value: p, label: t(`lifecycle.${p}`) })),
     },
     { id: "name", label: t("inventory.colName"), group: "fixed", kind: "text" },
     { id: "description", label: t("inventory.colDescription"), group: "fixed", kind: "text" },
@@ -199,46 +210,48 @@ function syncToUrl(next: AdvancedFilterDTO) {
   void router.replace({ query });
 }
 
-function emitFilter(next: AdvancedFilterDTO, triggerApply = true) {
+watch(
+  () => props.modelValue,
+  (applied) => {
+    draft.value = { combinator: applied.combinator, rules: [...applied.rules] };
+  },
+  { immediate: true },
+);
+
+const hasPendingChanges = computed(() => JSON.stringify(draft.value) !== JSON.stringify(props.modelValue));
+
+function applyFilter(next: AdvancedFilterDTO) {
   emit("update:modelValue", next);
   syncToUrl(next);
-  if (triggerApply) emit("apply");
+  emit("apply");
 }
 
-function setCombinator(comb: "AND" | "OR") {
-  emitFilter({ combinator: comb, rules: [...props.modelValue.rules] });
+function applyDraft() {
+  applyFilter({ combinator: draft.value.combinator, rules: [...draft.value.rules] });
 }
 
 function toggleBuilder() {
-  if (expanded.value) {
-    expanded.value = false;
-    return;
-  }
-  if (props.modelValue.rules.length === 0) {
-    addRule();
-    return;
-  }
-  expanded.value = true;
+  expanded.value = !expanded.value;
+  if (expanded.value && draft.value.rules.length === 0) addRule();
+}
+
+function closeBuilder() {
+  expanded.value = false;
+  draft.value = { combinator: props.modelValue.combinator, rules: [...props.modelValue.rules] };
 }
 
 function addRule() {
-  expanded.value = true;
-  const defaultField = props.attributeDefs[0] ? `attr:${props.attributeDefs[0].key}` : "type";
-  const defaultOp = operatorsForField(defaultField)[0]?.value ?? "eq";
-  const f = fieldById(defaultField);
-  const defaultVal =
-    f?.kind === "checkbox" ? true : f?.options?.[0]?.value ?? "";
-  emitFilter(
-    {
-      combinator: props.modelValue.combinator,
-      rules: [...props.modelValue.rules, { field: defaultField, operator: defaultOp, value: defaultVal }],
-    },
-    false,
-  );
+  const field = props.attributeDefs[0] ? `attr:${props.attributeDefs[0].key}` : "type";
+  const descriptor = fieldById(field);
+  draft.value.rules.push({
+    field,
+    operator: operatorsForField(field)[0]?.value ?? "eq",
+    value: descriptor?.kind === "checkbox" ? true : (descriptor?.options?.[0]?.value ?? ""),
+  });
 }
 
 function updateRule(idx: number, patch: Partial<FilterRuleDTO>) {
-  const rules = props.modelValue.rules.map((r, i) => {
+  draft.value.rules = draft.value.rules.map((r, i) => {
     if (i !== idx) return r;
     const updated = { ...r, ...patch };
     if (patch.field) {
@@ -254,17 +267,23 @@ function updateRule(idx: number, patch: Partial<FilterRuleDTO>) {
     }
     return updated;
   });
-  emitFilter({ combinator: props.modelValue.combinator, rules }, false);
 }
 
-function removeRule(idx: number) {
-  const rules = props.modelValue.rules.filter((_, i) => i !== idx);
-  emitFilter({ combinator: props.modelValue.combinator, rules }, true);
+function removeDraftRule(idx: number) {
+  draft.value.rules = draft.value.rules.filter((_, i) => i !== idx);
+}
+
+function removeActiveRule(idx: number) {
+  applyFilter({
+    combinator: props.modelValue.combinator,
+    rules: props.modelValue.rules.filter((_, i) => i !== idx),
+  });
 }
 
 function clearAll() {
   selectedPresetId.value = "";
-  emitFilter({ combinator: "AND", rules: [] }, true);
+  showSaveForm.value = false;
+  applyFilter({ combinator: "AND", rules: [] });
 }
 
 function bomPackageObj(val: unknown): { name: string; version_op: string; version: string; vendor: string } {
@@ -278,15 +297,24 @@ function bomPackageObj(val: unknown): { name: string; version_op: string; versio
 }
 
 function updateBomPackage(idx: number, patch: Partial<{ name: string; version_op: string; version: string; vendor: string }>) {
-  const current = bomPackageObj(props.modelValue.rules[idx]?.value);
+  const current = bomPackageObj(draft.value.rules[idx]?.value);
   updateRule(idx, { value: { ...current, ...patch } });
+}
+
+function ruleValueLabel(rule: FilterRuleDTO, field: FieldDescriptor | undefined): string {
+  if (typeof rule.value === "boolean") return rule.value ? t("filters.yes") : t("filters.no");
+  const values = Array.isArray(rule.value) ? rule.value : [rule.value ?? ""];
+  if (field?.kind === "date") return formatDate(String(values[0]), locale.value);
+  return values
+    .map((value) => field?.options?.find((o) => o.value === value)?.label ?? String(value))
+    .join(", ");
 }
 
 function chipLabel(rule: FilterRuleDTO): string {
   if (rule.field === "bom:package") {
     const pkg = bomPackageObj(rule.value);
     const parts = [pkg.name || "*"];
-    if (pkg.version) parts.push(`${pkg.version_op} ${pkg.version}`);
+    if (pkg.version) parts.push(`${VERSION_OPERATORS[pkg.version_op] ?? pkg.version_op} ${pkg.version}`);
     if (pkg.vendor) parts.push(`(${pkg.vendor})`);
     return `BOM: ${parts.join(" ")}`;
   }
@@ -294,8 +322,8 @@ function chipLabel(rule: FilterRuleDTO): string {
   const name = f?.label ?? rule.field;
   if (rule.operator === "is_empty") return `${name} ${t("filters.opEmpty")}`;
   if (rule.operator === "is_not_empty") return `${name} ${t("filters.opNotEmpty")}`;
-  const val = Array.isArray(rule.value) ? rule.value.join(", ") : String(rule.value ?? "");
-  return `${name} ${rule.operator} ${val}`;
+  const operator = operatorsForField(rule.field).find((op) => op.value === rule.operator)?.label ?? rule.operator;
+  return `${name} ${operator} ${ruleValueLabel(rule, f)}`;
 }
 
 async function loadSavedFilters() {
@@ -311,7 +339,7 @@ async function loadSavedFilters() {
 function applyPreset() {
   const found = savedFilters.value.find((f) => f.id === selectedPresetId.value);
   if (!found) return;
-  emitFilter(found.filter, true);
+  applyFilter(found.filter);
 }
 
 async function handleSavePreset() {
@@ -336,7 +364,7 @@ async function handleSavePreset() {
 
 async function handleDeletePreset() {
   if (!authStore.accessToken || !selectedPresetId.value) return;
-  if (!(await confirmDelete())) return;
+  if (!(await confirmDelete(savedFilters.value.find((f) => f.id === selectedPresetId.value)?.name))) return;
   try {
     await apiClient.deleteSavedFilter(authStore.accessToken, selectedPresetId.value);
     selectedPresetId.value = "";
@@ -426,7 +454,7 @@ onMounted(() => {
           class="adv-filter__chip-x"
           :aria-label="t('filters.removeRule')"
           :title="t('filters.removeRule')"
-          @click="removeRule(idx)"
+          @click="removeActiveRule(idx)"
         >
           ×
         </button>
@@ -456,20 +484,18 @@ onMounted(() => {
       <div class="adv-filter__comb">
         <span>{{ t("filters.combinatorLabel") }}</span>
         <select
-          :value="modelValue.combinator"
+          v-model="draft.combinator"
           class="pc-input--sm"
-          @change="setCombinator(($event.target as HTMLSelectElement).value as 'AND' | 'OR')"
         >
-          <option value="AND">AND ({{ t("filters.matchAll") }})</option>
-          <option value="OR">OR ({{ t("filters.matchAny") }})</option>
+          <option value="AND">{{ t("filters.combineAnd") }}</option>
+          <option value="OR">{{ t("filters.combineOr") }}</option>
         </select>
       </div>
 
-      <div v-for="(rule, idx) in modelValue.rules" :key="idx" class="adv-filter__rule">
+      <div v-for="(rule, idx) in draft.rules" :key="idx" class="adv-filter__rule">
         <!-- Field selector -->
         <select
           :value="rule.field"
-         
           @change="updateRule(idx, { field: ($event.target as HTMLSelectElement).value })"
         >
           <optgroup :label="t('filters.fixedFields')">
@@ -492,7 +518,6 @@ onMounted(() => {
         <!-- Operator selector -->
         <select
           :value="rule.operator"
-         
           @change="updateRule(idx, { operator: ($event.target as HTMLSelectElement).value })"
         >
           <option v-for="op in operatorsForField(rule.field)" :key="op.value" :value="op.value">
@@ -508,34 +533,24 @@ onMounted(() => {
               type="text"
               :value="bomPackageObj(rule.value).name"
               :placeholder="t('bom.colName')"
-             
               @input="updateBomPackage(idx, { name: ($event.target as HTMLInputElement).value })"
             />
             <select
               :value="bomPackageObj(rule.value).version_op"
-             
               @change="updateBomPackage(idx, { version_op: ($event.target as HTMLSelectElement).value })"
             >
-              <option value="eq">=</option>
-              <option value="neq">≠</option>
-              <option value="prefix">Prefix</option>
-              <option value="lt">&lt;</option>
-              <option value="lte">≤</option>
-              <option value="gt">&gt;</option>
-              <option value="gte">≥</option>
+              <option v-for="(symbol, op) in VERSION_OPERATORS" :key="op" :value="op">{{ symbol }}</option>
             </select>
             <input
               type="text"
               :value="bomPackageObj(rule.value).version"
               placeholder="1.5.19"
-             
               @input="updateBomPackage(idx, { version: ($event.target as HTMLInputElement).value })"
             />
             <input
               type="text"
               :value="bomPackageObj(rule.value).vendor"
               :placeholder="t('bom.colVendor')"
-             
               @input="updateBomPackage(idx, { vendor: ($event.target as HTMLInputElement).value })"
             />
           </div>
@@ -544,7 +559,6 @@ onMounted(() => {
           <select
             v-else-if="fieldById(rule.field)?.kind === 'checkbox'"
             :value="String(Boolean(rule.value))"
-           
             @change="updateRule(idx, { value: ($event.target as HTMLSelectElement).value === 'true' })"
           >
             <option value="true">{{ t("filters.yes") }}</option>
@@ -559,7 +573,6 @@ onMounted(() => {
               rule.operator !== 'not_in'
             "
             :value="String(rule.value ?? '')"
-           
             @change="updateRule(idx, { value: ($event.target as HTMLSelectElement).value })"
           >
             <option value="">—</option>
@@ -574,7 +587,6 @@ onMounted(() => {
             type="text"
             :value="Array.isArray(rule.value) ? rule.value.join(', ') : String(rule.value ?? '')"
             placeholder="Cloud, SaaS"
-           
             @input="
               updateRule(idx, {
                 value: ($event.target as HTMLInputElement).value
@@ -596,7 +608,6 @@ onMounted(() => {
                   : 'text'
             "
             :value="String(rule.value ?? '')"
-           
             @input="updateRule(idx, { value: ($event.target as HTMLInputElement).value })"
           />
         </template>
@@ -605,15 +616,15 @@ onMounted(() => {
           :icon="iconTrash"
           :label="t('filters.removeRule')"
           tone="danger"
-          @click="removeRule(idx)"
+          @click="removeDraftRule(idx)"
         />
       </div>
 
       <div class="adv-filter__footer">
         <HButton :label="t('filters.addRule')" variant="secondary" size="sm" @click="addRule" />
         <span class="pc-toolbar__spacer" />
-        <HButton :label="t('filters.close')" variant="ghost" size="sm" @click="expanded = false" />
-        <HButton :label="t('filters.applyAction')" size="sm" @click="emit('apply')" />
+        <HButton :label="t('filters.close')" variant="ghost" size="sm" @click="closeBuilder" />
+        <HButton :label="t('filters.applyAction')" size="sm" :disabled="!hasPendingChanges" @click="applyDraft" />
       </div>
     </div>
   </div>
@@ -687,8 +698,8 @@ onMounted(() => {
   }
 
   &__chip-x {
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
     padding: 0;
     border: none;
     border-radius: 999px;

@@ -222,13 +222,13 @@ async function handleQuickCreateAndLink() {
   }
 }
 
-async function handleDeleteRelation(relId: string) {
+async function handleDeleteRelation(rel: RelationDTO) {
   if (!authStore.accessToken) return;
-  if (!(await confirmDelete())) return;
+  if (!(await confirmDelete(`${getSmartRelationLabel(rel.relation_type, rowDirection(rel), locale.value)}: ${otherEntity(rel).name}`))) return;
   statusMessage.value = "";
   errorMessage.value = "";
   try {
-    await apiClient.deleteRelation(authStore.accessToken, relId);
+    await apiClient.deleteRelation(authStore.accessToken, rel.id);
     statusMessage.value = t("relationsUi.removedSuccess");
     emit("changed");
   } catch (err) {
@@ -369,7 +369,7 @@ onMounted(loadAllComponents);
           <label class="pc-field">
             <span>{{ t("inventory.lifecycleLabel") }}</span>
             <select v-model="qcLifecycle">
-              <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ lc }}</option>
+              <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ t(`lifecycle.${lc}`) }}</option>
             </select>
           </label>
 
@@ -409,7 +409,7 @@ onMounted(loadAllComponents);
         </td>
         <td>
           <div class="rel-mgr__cell">
-            <RouterLink :to="`/inventory/${otherEntity(rel).id}`" class="pc-name-link">
+            <RouterLink :to="{ path: `/inventory/${otherEntity(rel).id}`, query: { tab: 'relations' } }" class="pc-name-link">
               {{ otherEntity(rel).name }}
             </RouterLink>
             <HTag v-if="otherEntity(rel).type" :label="otherEntity(rel).type" color="neutral" />
@@ -422,7 +422,7 @@ onMounted(loadAllComponents);
               :icon="iconTrash"
               :label="t('admin.delete')"
               tone="danger"
-              @click="handleDeleteRelation(rel.id)"
+              @click="handleDeleteRelation(rel)"
             />
           </div>
         </td>

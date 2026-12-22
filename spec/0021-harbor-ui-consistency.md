@@ -57,14 +57,20 @@ Loaded after `mokka-theme.css` from `main.scss`. It contains:
 7. **Admin as settings.** `AdminView` uses `pc-settings` with sub-navigation groups *Metamodel*, *Governance*, *Data*; the active section is reflected in `?section=` for deep links.
 8. **Full i18n.** All user-facing strings live in `src/i18n/index.ts` (EN + DE), including error fallbacks.
 9. **Shared ADR form.** `AdrForm.vue` is used by the ADR directory and the fact-sheet ADR tab (same fields, incl. decision date and tags).
+10. **No silent data loss.** Pages with an edit form use `useUnsavedChanges()`; leaving with unsaved input asks first. The save bar stays in view.
+11. **Filters apply on demand.** The rule builder edits a draft; URL, chips and counter only show applied conditions.
+12. **Actions stay visible.** `pc-form-actions` stick to the bottom of a `pc-modal`; create buttons sit in the heading row. `confirmDelete()` always receives the name of the entry.
+13. **Readable values.** Enum values are shown via `lifecycle.*`, `roles.*`, `fieldTypes.*`; dates via `formatDate()`.
 
 ---
 
 ## 4. Shared Utilities
 
 - `utils/lifecycle.ts` — `LIFECYCLE_PHASES`, `lifecycleColor()`.
+- `utils/format.ts` — `formatDate()`; `utils/scroll.ts` — `centerInRow()`.
+- `components/DiagramCanvas.vue` — canvas for ARM diagrams and capability graph.
 - `utils/adr.ts` — `ADR_STATUSES`, `adrStatusColor()`.
-- `composables/useConfirm.ts`, `composables/confirmDelete.ts`, `composables/useModal.ts`, `composables/vModalEscape.ts`.
+- `composables/useConfirm.ts`, `composables/confirmDelete.ts`, `composables/useModal.ts`, `composables/vModalEscape.ts`, `composables/useUnsavedChanges.ts`.
 
 ---
 

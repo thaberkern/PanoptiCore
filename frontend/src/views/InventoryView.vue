@@ -19,6 +19,7 @@ import AdvancedFilterBar from "@/components/AdvancedFilterBar.vue";
 import DynamicAttributesForm from "@/components/DynamicAttributesForm.vue";
 import InventoryColumnsEditor from "@/components/InventoryColumnsEditor.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import { formatDate } from "@/utils/format";
 import { LIFECYCLE_PHASES, lifecycleColor } from "@/utils/lifecycle";
 import { vModalEscape } from "@/composables/vModalEscape";
 import { useAuthStore } from "@/stores/auth";
@@ -369,8 +370,11 @@ function cellValue(c: ComponentDTO, colKey: string): string {
     const val = c.attributes?.[colKey.slice(5)];
     if (val === undefined || val === null || val === "") return "—";
     if (typeof val === "boolean") return val ? "✓" : "—";
-    if (Array.isArray(val)) return val.join(", ");
-    return String(val);
+    const def = attributeDefs.value.find((d) => d.key === colKey.slice(5));
+    if (def?.field_type === "date") return formatDate(String(val), locale.value);
+    return (Array.isArray(val) ? val : [val])
+      .map((v) => def?.options.find((o) => o.value === v)?.label ?? String(v))
+      .join(", ");
   }
   switch (colKey) {
     case "element_type":
@@ -384,9 +388,9 @@ function cellValue(c: ComponentDTO, colKey: string): string {
     case "tags":
       return c.tags?.length ? c.tags.join(", ") : "—";
     case "updated_at":
-      return new Date(c.updated_at).toLocaleDateString(locale.value);
+      return formatDate(c.updated_at, locale.value);
     case "created_at":
-      return new Date(c.created_at).toLocaleDateString(locale.value);
+      return formatDate(c.created_at, locale.value);
     case "description":
       return c.description || "—";
     case "type":
@@ -615,7 +619,7 @@ onBeforeUnmount(() => {
             v-for="col in visibleColumns"
             :key="col.key"
             class="inventory__th-sortable"
-            :class="{ 'is-sorted': sortBy === col.key }"
+            :class="[`inventory__col--${col.key}`, { 'is-sorted': sortBy === col.key }]"
             :aria-sort="sortBy === col.key ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'"
           >
             <button type="button" class="inventory__sort-btn" @click="toggleSort(col.key)">
@@ -636,13 +640,13 @@ onBeforeUnmount(() => {
           class="inventory__row"
           @click="router.push(`/inventory/${item.id}`)"
         >
-          <td v-for="col in visibleColumns" :key="col.key" :class="`inventory__td--${col.key}`">
+          <td v-for="col in visibleColumns" :key="col.key" :class="`inventory__col--${col.key}`">
             <RouterLink v-if="col.key === 'name'" :to="`/inventory/${item.id}`" class="pc-name-link" @click.stop>
               {{ item.name }}
             </RouterLink>
             <HTag
               v-else-if="col.key === 'lifecycle_phase'"
-              :label="item.lifecycle_phase"
+              :label="t(`lifecycle.${item.lifecycle_phase}`)"
               :color="lifecycleColor(item.lifecycle_phase)"
             />
             <HTag
@@ -650,7 +654,7 @@ onBeforeUnmount(() => {
               :label="qualitySealLabel(item)"
               :color="qualitySealColor(item)"
             />
-            <span v-else>{{ cellValue(item, col.key) }}</span>
+            <span v-else :title="col.key === 'description' ? item.description : undefined">{{ cellValue(item, col.key) }}</span>
           </td>
         </tr>
       </template>
@@ -663,7 +667,7 @@ onBeforeUnmount(() => {
             class="inventory__row"
             @click="router.push(`/inventory/${row.node.component.id}`)"
           >
-            <td v-for="(col, colIdx) in visibleColumns" :key="col.key">
+            <td v-for="(col, colIdx) in visibleColumns" :key="col.key" :class="`inventory__col--${col.key}`">
               <div
                 v-if="colIdx === 0"
                 class="inventory__tree-cell"
@@ -674,12 +678,16 @@ onBeforeUnmount(() => {
                   type="button"
                   class="inventory__expand-btn"
                   :aria-expanded="expandedIds.has(row.node.component.id)"
+                  :aria-label="t('inventory.showChildren', { name: row.node.component.name })"
                   @click.stop="toggleExpand(row.node)"
                 >
                   {{ expandedIds.has(row.node.component.id) ? "▾" : "▸" }}
                 </button>
                 <span v-else class="inventory__expand-spacer" />
-                <span class="inventory__tree-name">{{ col.key === "name" ? row.node.component.name : cellValue(row.node.component, col.key) }}</span>
+                <RouterLink v-if="col.key === 'name'" :to="`/inventory/${row.node.component.id}`" class="pc-name-link" @click.stop>
+                  {{ row.node.component.name }}
+                </RouterLink>
+                <span v-else>{{ cellValue(row.node.component, col.key) }}</span>
                 <HTag
                   v-if="row.node.has_children"
                   :label="String(row.node.child_count)"
@@ -688,7 +696,7 @@ onBeforeUnmount(() => {
               </div>
               <HTag
                 v-else-if="col.key === 'lifecycle_phase'"
-                :label="row.node.component.lifecycle_phase"
+                :label="t(`lifecycle.${row.node.component.lifecycle_phase}`)"
                 :color="lifecycleColor(row.node.component.lifecycle_phase)"
               />
               <HTag
@@ -696,7 +704,7 @@ onBeforeUnmount(() => {
                 :label="qualitySealLabel(row.node.component)"
                 :color="qualitySealColor(row.node.component)"
               />
-              <span v-else>{{ cellValue(row.node.component, col.key) }}</span>
+              <span v-else :title="col.key === 'description' ? row.node.component.description : undefined">{{ cellValue(row.node.component, col.key) }}</span>
             </td>
           </tr>
 
@@ -782,7 +790,7 @@ onBeforeUnmount(() => {
       <label class="pc-field">
         <span>{{ t("inventory.lifecycleLabel") }}</span>
         <select v-model="newLifecycle">
-          <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ lc }}</option>
+          <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ t(`lifecycle.${lc}`) }}</option>
         </select>
       </label>
       <DynamicAttributesForm
@@ -842,12 +850,32 @@ onBeforeUnmount(() => {
     }
   }
 
-  &__td--name {
-    min-width: 12rem;
+  &__table :deep(td) {
+    white-space: nowrap;
   }
 
-  &__td--description {
-    max-width: 28rem;
+  /* The name stays visible while the other columns scroll. */
+  &__col--name {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    max-width: 20rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: var(--surface);
+    box-shadow: inset -1px 0 var(--border-subtle);
+  }
+
+  th.inventory__col--name {
+    background: var(--surface-2);
+  }
+
+  &__row:hover &__col--name {
+    background: linear-gradient(var(--hover), var(--hover)), var(--surface);
+  }
+
+  &__col--description {
+    max-width: 18rem;
     color: var(--muted);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -860,11 +888,8 @@ onBeforeUnmount(() => {
     gap: 0.35rem;
   }
 
-  &__tree-name {
-    font-weight: 500;
-  }
-
   &__expand-btn {
+    flex: none;
     width: 1.5rem;
     height: 1.5rem;
     border: none;
@@ -884,8 +909,8 @@ onBeforeUnmount(() => {
   }
 
   &__expand-spacer {
+    flex: none;
     width: 1.5rem;
-    display: inline-block;
   }
 
   &__paging-meta {

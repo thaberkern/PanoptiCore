@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { Fragment, isVNode, nextTick, useId, type VNode } from "vue";
+import { Fragment, isVNode, nextTick, onMounted, useId, useTemplateRef, type VNode, watch } from "vue";
+import { centerInRow } from "@/utils/scroll";
 import HTab from "./HTab.vue";
 
 /**
  * Tabs following the WAI-ARIA pattern (roving tabindex, arrow keys, Home/End).
  * Expects `HTab` children; only the panel of the active tab is rendered.
  */
-defineProps<{ modelValue: string; label: string }>();
+const props = defineProps<{ modelValue: string; label: string }>();
 const emit = defineEmits<{ "update:modelValue": [value: string] }>();
 const slots = defineSlots<{ default(): VNode[] }>();
 
@@ -32,9 +33,18 @@ function getTabs(): TabEntry[] {
   return collectTabs(slots.default());
 }
 
+const list = useTemplateRef("list");
+
+/** On narrow screens the tab list scrolls sideways. */
+function revealActiveTab() {
+  const tab = list.value?.querySelector<HTMLElement>("[aria-selected=true]");
+  if (list.value && tab) centerInRow(list.value, tab);
+}
+watch(() => props.modelValue, revealActiveTab, { flush: "post" });
+onMounted(revealActiveTab);
+
 async function onKeydown(event: KeyboardEvent) {
-  const list = event.currentTarget as HTMLElement;
-  const buttons = Array.from(list.querySelectorAll<HTMLButtonElement>("[role=tab]"));
+  const buttons = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>("[role=tab]"));
   const current = buttons.indexOf(event.target as HTMLButtonElement);
   if (current < 0) return;
 
@@ -57,7 +67,7 @@ async function onKeydown(event: KeyboardEvent) {
 
 <template>
   <div class="h-tabs">
-    <div class="h-tabs__list" role="tablist" :aria-label="label" @keydown="onKeydown">
+    <div ref="list" class="h-tabs__list" role="tablist" :aria-label="label" @keydown="onKeydown">
       <button
         v-for="tab in getTabs()"
         :id="`${baseId}-tab-${tab.value}`"
@@ -126,6 +136,17 @@ async function onKeydown(event: KeyboardEvent) {
       border-radius: 6px 6px 0 0;
       box-shadow: inset var(--focus-ring);
     }
+  }
+}
+
+@media (max-width: 640px) {
+  .h-tabs__list {
+    flex-wrap: nowrap;
+    overflow: auto hidden;
+  }
+
+  .h-tabs__tab {
+    margin-bottom: 0;
   }
 }
 </style>

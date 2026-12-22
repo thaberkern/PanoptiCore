@@ -150,6 +150,12 @@
 - [x] Onyx entfernen (Pakete, Token-Brücke, Overrides, Vite-Chunk) & Abnahme hell/dunkel, DE/EN, Tastatur @status("Erledigt") #frontend #qa !high <!-- id: t-hui-05 -->
 - [x] Doku-Screenshots neu aufnehmen, AGENTS.md & ARCHITECTURE.MD abschließen @status("Erledigt") #docs !medium <!-- id: t-hui-06 -->
 
+## UI-Prüfung aller Seiten (SPEC-0021)
+
+- [x] Warnung bei ungespeicherten Änderungen, Filter erst beim Anwenden, feste Dialog-Buttons, Namen in Löschdialogen @status("Erledigt") #frontend #ux !high <!-- id: t-uir-01 -->
+- [x] Inventar-Tabelle & Baum, Capability-Graph mit ARM-Layout, Tabs in der URL, Impact-Analyse @status("Erledigt") #frontend #ux !high <!-- id: t-uir-02 -->
+- [x] Button-Positionen, übersetzte Werte & Datumsformate, CSV-Import, Bedienhilfen, schmale Bildschirme @status("Erledigt") #frontend #i18n !medium <!-- id: t-uir-03 -->
+
 ## Abgeschlossene Meilensteine
 
 - [x] Phase 1: Foundation, Governance, ADRs & Scaffolding (v0.1.0) @status("Erledigt") #phase1 !high <!-- id: t-p1-01 -->

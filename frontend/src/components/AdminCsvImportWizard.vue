@@ -13,6 +13,7 @@ import {
   type ElementTypeDTO,
   type MetaType,
 } from "@/api/client";
+import { LIFECYCLE_PHASES } from "@/utils/lifecycle";
 import { useAuthStore } from "@/stores/auth";
 import { sanitizeCSVCell } from "@/utils/csvSanitize";
 
@@ -108,7 +109,7 @@ const discreteFieldsForPhase3 = computed<DiscreteFieldMeta[]>(() => {
   check(
     "lifecycle_phase",
     t("inventory.colLifecycle"),
-    ["Plan", "PhaseIn", "Active", "PhaseOut", "EndOfLife"].map((p) => ({ value: p, label: p })),
+    LIFECYCLE_PHASES.map((p) => ({ value: p, label: t(`lifecycle.${p}`) })),
   );
 
   if (applicableElementTypes.value.length > 0) {
@@ -128,8 +129,8 @@ const discreteFieldsForPhase3 = computed<DiscreteFieldMeta[]>(() => {
       );
     } else if (attr.field_type === "checkbox") {
       check(`attr:${attr.key}`, attr.label, [
-        { value: "true", label: "True / Ja" },
-        { value: "false", label: "False / Nein" },
+        { value: "true", label: t("filters.yes") },
+        { value: "false", label: t("filters.no") },
       ]);
     }
   }
@@ -498,11 +499,7 @@ onMounted(loadTemplates);
         <label class="pc-field">
           <span>{{ t("csvImport.defaultLifecycle") }}</span>
           <select v-model="defaultValues.lifecycle_phase">
-            <option value="Active">Active</option>
-            <option value="Plan">Plan</option>
-            <option value="PhaseIn">PhaseIn</option>
-            <option value="PhaseOut">PhaseOut</option>
-            <option value="EndOfLife">EndOfLife</option>
+            <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ t(`lifecycle.${lc}`) }}</option>
           </select>
         </label>
       </div>

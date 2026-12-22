@@ -188,16 +188,14 @@ async function removeType(id: string) {
   }
 }
 
+defineExpose({ openCreate });
+
 onMounted(loadAll);
 </script>
 
 <template>
   <div class="pc-page">
-    <div class="pc-toolbar">
-      <p class="pc-hint adr-admin__note">{{ t("adrTypeAdmin.coreNote") }}</p>
-      <span class="pc-toolbar__spacer" />
-      <HButton :label="t('adrTypeAdmin.new')" @click="openCreate" />
-    </div>
+    <p class="pc-hint adr-admin__note">{{ t("adrTypeAdmin.coreNote") }}</p>
 
     <p v-if="statusMsg" class="pc-alert pc-alert--ok" role="status">{{ statusMsg }}</p>
     <p v-if="errorMsg && !showForm" class="pc-alert pc-alert--err" role="alert">{{ errorMsg }}</p>
@@ -233,7 +231,7 @@ onMounted(loadAll);
             <HTag
               v-for="f in tp.custom_fields ?? []"
               :key="f.key"
-              :label="`${f.label} · ${f.field_type}${f.is_required ? ' *' : ''}`"
+              :label="`${f.label} · ${t(`fieldTypes.${f.field_type}`)}${f.is_required ? ' *' : ''}`"
               color="neutral"
             />
           </div>
@@ -304,7 +302,7 @@ onMounted(loadAll);
             <input v-model="fld.label" type="text" :placeholder="t('adrTypeAdmin.labelPlaceholder')" :aria-label="t('adrTypeAdmin.label')" />
             <input v-model="fld.key" type="text" placeholder="risk_level" class="pc-mono" :aria-label="t('admin.attrKey')" />
             <select v-model="fld.field_type" :aria-label="t('admin.attrType')">
-              <option v-for="ft in ['text', 'number', 'select', 'multiselect', 'date', 'checkbox', 'url']" :key="ft" :value="ft">{{ ft }}</option>
+              <option v-for="ft in ['text', 'number', 'select', 'multiselect', 'date', 'checkbox', 'url']" :key="ft" :value="ft">{{ t(`fieldTypes.${ft}`) }}</option>
             </select>
             <label class="pc-check">
               <input v-model="fld.is_required" type="checkbox" />
@@ -353,6 +351,10 @@ onMounted(loadAll);
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem;
+
+  :deep(.h-tag) {
+    white-space: normal;
+  }
 }
 
 .adr-admin__block {

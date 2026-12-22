@@ -139,7 +139,7 @@ onMounted(loadBOM);
           <option value="replace">{{ t("bom.modeReplace") }}</option>
           <option value="merge">{{ t("bom.modeMerge") }}</option>
         </select>
-        <HButton :label="t('bom.importAction')" variant="secondary" @click="fileInput?.click()" />
+        <HButton :label="t('bom.importAction')" :title="t('bom.importFormats')" variant="secondary" @click="fileInput?.click()" />
         <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="handleFileUpload" />
         <HButton :label="t('bom.newEntry')" @click="showAddForm = !showAddForm" />
       </template>

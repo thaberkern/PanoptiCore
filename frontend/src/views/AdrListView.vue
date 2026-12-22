@@ -12,10 +12,11 @@ import {
 } from "@/api/client";
 import AdrForm from "@/components/AdrForm.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import { formatDate } from "@/utils/format";
 import { useAuthStore } from "@/stores/auth";
 import { ADR_STATUSES, adrStatusColor } from "@/utils/adr";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const authStore = useAuthStore();
 
 const adrs = ref<ArchitectureDecisionDTO[]>([]);
@@ -172,7 +173,7 @@ onMounted(loadAll);
             <RouterLink :to="`/inventory/${adr.component_id}`" class="pc-name-link" @click.stop>
               {{ adr.component_name || adr.component_id }}
             </RouterLink>
-            <span v-if="adr.decision_date">· {{ adr.decision_date }}</span>
+            <span v-if="adr.decision_date">· {{ formatDate(adr.decision_date, locale) }}</span>
           </span>
         </button>
 

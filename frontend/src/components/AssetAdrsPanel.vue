@@ -7,6 +7,7 @@ import { HButton, HIconButton, HTag } from "@/components/ui";
 import { apiClient, type ADRTypeDTO, type ArchitectureDecisionDTO } from "@/api/client";
 import AdrForm from "@/components/AdrForm.vue";
 import { confirmDelete } from "@/composables/confirmDelete";
+import { formatDate } from "@/utils/format";
 import { useAuthStore } from "@/stores/auth";
 import { adrStatusColor } from "@/utils/adr";
 
@@ -15,7 +16,7 @@ const props = defineProps<{
   componentType: string;
 }>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const authStore = useAuthStore();
 
 const adrs = ref<ArchitectureDecisionDTO[]>([]);
@@ -162,7 +163,7 @@ onMounted(loadData);
                 <RouterLink :to="`/inventory/${adr.component_id}`" class="pc-name-link" @click.stop>{{ adr.component_name }}</RouterLink>
               </span>
             </span>
-            <span v-if="adr.decision_date" class="pc-list__meta">{{ adr.decision_date }}</span>
+            <span v-if="adr.decision_date" class="pc-list__meta">{{ formatDate(adr.decision_date, locale) }}</span>
           </button>
           <div v-if="canWrite || canDelete" class="pc-row-actions asset-adrs__actions">
             <HIconButton v-if="canWrite" :icon="iconEdit" :label="t('common.edit')" @click="openEditForm(adr)" />

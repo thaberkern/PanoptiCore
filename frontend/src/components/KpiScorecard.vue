@@ -12,11 +12,12 @@ import {
   type KPIScopeType,
   type KPIStatus,
 } from "@/api/client";
+import { formatDate } from "@/utils/format";
 import { useAuthStore } from "@/stores/auth";
 
 const authStore = useAuthStore();
 const router = useRouter();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const scopeType = ref<KPIScopeType>("global");
 const scopeId = ref("");
@@ -332,23 +333,32 @@ onMounted(() => {
   <section class="kpi-scorecard">
     <div class="pc-section__head kpi-scorecard__header">
       <h2 class="kpi-title">{{ t("kpi.title") }}</h2>
-      <div class="pc-seg" role="group" :aria-label="t('kpi.viewMode')">
-        <button
-          type="button"
-          class="pc-seg__btn"
-          :aria-pressed="viewMode === 'rows'"
-          @click="viewMode = 'rows'"
-        >
-          {{ t("kpi.viewRows") }}
-        </button>
-        <button
-          type="button"
-          class="pc-seg__btn"
-          :aria-pressed="viewMode === 'heatmap'"
-          @click="viewMode = 'heatmap'"
-        >
-          {{ t("kpi.viewHeatmap") }}
-        </button>
+      <div class="pc-toolbar">
+        <div class="pc-seg" role="group" :aria-label="t('kpi.viewMode')">
+          <button
+            type="button"
+            class="pc-seg__btn"
+            :aria-pressed="viewMode === 'rows'"
+            @click="viewMode = 'rows'"
+          >
+            {{ t("kpi.viewRows") }}
+          </button>
+          <button
+            type="button"
+            class="pc-seg__btn"
+            :aria-pressed="viewMode === 'heatmap'"
+            @click="viewMode = 'heatmap'"
+          >
+            {{ t("kpi.viewHeatmap") }}
+          </button>
+        </div>
+        <HButton
+          v-if="canManageKPIs"
+          :label="t('kpi.snapshot')"
+          variant="secondary"
+          :loading="recording"
+          @click="recordSnapshotNow"
+        />
       </div>
     </div>
 
@@ -400,15 +410,6 @@ onMounted(() => {
         </button>
       </div>
 
-      <span class="pc-toolbar__spacer" />
-
-      <HButton
-        v-if="canManageKPIs"
-        :label="t('kpi.snapshot')"
-        variant="secondary"
-        :loading="recording"
-        @click="recordSnapshotNow"
-      />
     </div>
 
     <p v-if="statusMessage" class="pc-alert pc-alert--ok">{{ statusMessage }}</p>
@@ -455,7 +456,7 @@ onMounted(() => {
                     <template v-if="item.units_to_target > 0">
                       · <span class="kpi-row__gap">{{ t("kpi.open", { count: item.units_to_target }) }}</span>
                     </template>
-                    <template v-if="item.target_date"> · {{ item.target_date }}</template>
+                    <template v-if="item.target_date"> · {{ formatDate(item.target_date, locale) }}</template>
                   </span>
                   <div
                     class="kpi-bar"
@@ -510,7 +511,7 @@ onMounted(() => {
               >
                 <li v-for="v in item.violating_components.slice(0, 8)" :key="v.component_id">
                   <RouterLink :to="`/inventory/${v.component_id}`" class="pc-name-link">{{ v.name }}</RouterLink>
-                  <span class="kpi-row__vtype">{{ v.type }} · {{ v.lifecycle_phase }}</span>
+                  <span class="kpi-row__vtype">{{ v.type }} · {{ t(`lifecycle.${v.lifecycle_phase}`) }}</span>
                 </li>
               </ul>
             </div>

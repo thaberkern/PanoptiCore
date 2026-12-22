@@ -45,7 +45,9 @@ defineProps<{ striped?: boolean; isEmpty?: boolean }>();
 
   table {
     width: 100%;
-    border-collapse: collapse;
+    /* Collapsed borders vanish behind sticky cells. */
+    border-collapse: separate;
+    border-spacing: 0;
   }
 
   &__empty,

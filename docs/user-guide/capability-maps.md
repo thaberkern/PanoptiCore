@@ -20,7 +20,7 @@ In **Capability Map** (`/capabilities`), use the view switch in the page header 
 1. **Nested Box Map:** Classic EAM capability grid showing L1 pillars and nested L2/L3 capabilities with rolled-up application counts.
 2. **Treemap Heatmap:** Area-weighted view highlighting capability hotspots by selected metric.
 3. **Hierarchical List:** Expandable tabular breakdown with inline rollup metrics and quick-edit actions.
-4. **Vue Flow Graph:** Interactive node-edge topology for exploring cross-level relationships.
+4. **Graph:** Interactive diagram from capability levels to products and applications, laid out like the ARM diagrams. Click a node to open its Fact Sheet.
 
 Use the **Breadcrumb bar** to drill down into any capability subtree and return to higher levels.
 

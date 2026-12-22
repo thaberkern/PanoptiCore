@@ -1,9 +1,6 @@
 <script setup lang="ts">
-import { Background } from "@vue-flow/background";
-import { Controls } from "@vue-flow/controls";
-import { BaseEdge, type Edge, type Node, useVueFlow, VueFlow } from "@vue-flow/core";
-import { MiniMap } from "@vue-flow/minimap";
-import { computed, onMounted, ref, shallowRef, watch } from "vue";
+import type { Edge, Node } from "@vue-flow/core";
+import { onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { HButton, HTag } from "@/components/ui";
@@ -15,8 +12,9 @@ import {
   type PinnedDiagramDTO,
 } from "@/api/client";
 import { buildArmSvg, resolveCssColor } from "@/arm/exportSvg";
-import { type Rect, routeEdges } from "@/arm/geometry";
+import type { Rect } from "@/arm/geometry";
 import { type ArmEdgeData, type ArmNodeData, layoutArmDiagram } from "@/arm/layout";
+import DiagramCanvas from "@/components/DiagramCanvas.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import { useAuthStore } from "@/stores/auth";
 
@@ -38,64 +36,11 @@ const activeDto = ref<AutoDiagramDTO | null>(null);
 // shallowRef: Vue Flow node/edge types are too deep for ref() unwrapping (TS2589) and are replaced wholesale.
 const nodes = shallowRef<Node<ArmNodeData>[]>([]);
 const edges = shallowRef<Edge<ArmEdgeData>[]>([]);
+const bounds = shallowRef<Rect>({ x: 0, y: 0, width: 0, height: 0 });
+const canvas = useTemplateRef("canvas");
 const statusMessage = ref("");
 const newNodesCount = ref(0);
 const errorMessage = ref("");
-
-// The store holds the live positions, also while and after nodes are dragged.
-const { nodes: liveNodes, dimensions, viewport, setViewport } = useVueFlow();
-
-const nodeBoxes = computed(() =>
-  liveNodes.value.map((n) => ({
-    id: n.id,
-    parentId: n.parentNode,
-    x: n.computedPosition.x,
-    y: n.computedPosition.y,
-    width: n.dimensions.width,
-    height: n.dimensions.height,
-  })),
-);
-
-const edgeRoutes = computed(() =>
-  routeEdges(
-    nodeBoxes.value,
-    edges.value.map((e) => ({
-      id: e.id,
-      source: e.source,
-      target: e.target,
-      labelWidth: e.data?.labelWidth ?? 0,
-      planned: e.data?.planned,
-    })),
-  ),
-);
-
-/** The minimap would only cover nodes while the whole diagram is in view. */
-const showMiniMap = computed(() => {
-  const { x, y, zoom } = viewport.value;
-  return nodeBoxes.value.some(
-    (box) =>
-      box.x * zoom + x < 0 ||
-      box.y * zoom + y < 0 ||
-      (box.x + box.width) * zoom + x > dimensions.value.width ||
-      (box.y + box.height) * zoom + y > dimensions.value.height,
-  );
-});
-
-const MIN_ZOOM = 0.2;
-
-/** Centers the area with a margin; independent of when Vue Flow has measured the nodes. */
-function showArea(area: Rect) {
-  const { width, height } = dimensions.value;
-  if (!width || !height || !area.width || !area.height) return;
-  const margin = 24;
-  const fitting = Math.min((width - 2 * margin) / area.width, (height - 2 * margin) / area.height);
-  const zoom = Math.max(MIN_ZOOM, Math.min(1.25, fitting));
-  void setViewport({
-    x: width / 2 - (area.x + area.width / 2) * zoom,
-    y: height / 2 - (area.y + area.height / 2) * zoom,
-    zoom,
-  });
-}
 
 async function loadCandidates() {
   if (!authStore.accessToken) return;
@@ -137,23 +82,19 @@ async function generateLive(pinnedPositions?: Record<string, NodePositionDTO>) {
       show_platforms: showPlatforms.value,
     });
     activeDto.value = dto;
-    const laidOut = await layoutArmDiagram(dto, pinnedPositions);
+    const laidOut = await layoutArmDiagram(dto, pinnedPositions, (phase) => t(`lifecycle.${phase}`));
     nodes.value = laidOut.nodes;
     edges.value = laidOut.edges;
     newNodesCount.value = laidOut.newEntityIds.length;
-    showArea(laidOut.bounds);
+    bounds.value = laidOut.bounds;
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : "Failed to generate ARM diagram";
   }
 }
 
 async function handlePinLayout() {
-  if (!authStore.accessToken || !activeDto.value) return;
-  const positions: Record<string, NodePositionDTO> = {};
-  for (const n of liveNodes.value) {
-    const entityId = String(n.data?.entityId ?? n.id);
-    positions[entityId] = { x: Math.round(n.position.x), y: Math.round(n.position.y) };
-  }
+  if (!authStore.accessToken || !activeDto.value || !canvas.value) return;
+  const positions = canvas.value.positions();
   try {
     const saved = await apiClient.saveDiagram(authStore.accessToken, {
       id: selectedPinnedId.value || undefined,
@@ -189,9 +130,10 @@ async function handleSelectPinned() {
 }
 
 function handleExportSvg() {
-  if (!activeDto.value || nodes.value.length === 0) return;
+  if (!activeDto.value || !canvas.value || nodes.value.length === 0) return;
   const dto = activeDto.value;
-  const boxes = new Map(nodeBoxes.value.map((box) => [box.id, box]));
+  const boxes = new Map(canvas.value.boxes().map((box) => [box.id, box]));
+  const routes = canvas.value.routes();
 
   const svg = buildArmSvg({
     nodes: nodes.value.flatMap((n) => {
@@ -199,7 +141,7 @@ function handleExportSvg() {
       return box && n.data ? [{ ...box, lines: n.data.lines, shape: n.data.shape, isContainer: n.data.isContainer }] : [];
     }),
     edges: edges.value.flatMap((e) => {
-      const route = edgeRoutes.value.get(e.id);
+      const route = routes.get(e.id);
       return route && e.data ? [{ ...e.data, route, label: String(e.label ?? "") }] : [];
     }),
     footer: [
@@ -216,13 +158,6 @@ function handleExportSvg() {
   a.download = `arm-${activeDto.value.scope}-${activeDto.value.root_name.toLowerCase().replace(/\s+/g, "-")}.svg`;
   a.click();
   URL.revokeObjectURL(url);
-}
-
-function onNodeClick(event: { node: Node }) {
-  const entityId = event.node.data?.entityId;
-  if (typeof entityId === "string" && entityId) {
-    void router.push(`/inventory/${entityId}`);
-  }
 }
 
 watch(scope, () => {
@@ -304,42 +239,12 @@ onMounted(loadCandidates);
     <p v-if="newNodesCount > 0" class="pc-alert pc-alert--warn">{{ t("arm.newNodesNotice", { count: newNodesCount }) }}</p>
     <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
 
-    <div class="arm-canvas">
-      <VueFlow :nodes="nodes" :edges="edges" :nodes-connectable="false" :min-zoom="MIN_ZOOM" @node-click="onNodeClick">
-        <template #edge-arm="{ id, label, data }">
-          <BaseEdge
-            v-if="edgeRoutes.get(id)"
-            :id="id"
-            :path="edgeRoutes.get(id)!.path"
-            :label="label"
-            :label-x="edgeRoutes.get(id)!.label.x"
-            :label-y="edgeRoutes.get(id)!.label.y"
-            label-show-bg
-            :label-bg-padding="[6, 3]"
-            :label-bg-border-radius="4"
-            :style="{ stroke: data.stroke, strokeWidth: data.strokeWidth, strokeDasharray: data.dash }"
-          />
-        </template>
-        <Background />
-        <Controls />
-        <MiniMap v-if="showMiniMap" pannable zoomable />
-      </VueFlow>
-    </div>
+    <DiagramCanvas
+      ref="canvas"
+      :nodes="nodes"
+      :edges="edges"
+      :bounds="bounds"
+      @open="(id) => router.push(`/inventory/${id}`)"
+    />
   </div>
 </template>
-
-<style scoped lang="scss">
-.arm-canvas {
-  height: max(32rem, calc(100vh - 16rem));
-  border: 1px solid var(--border);
-  border-radius: var(--pc-radius-lg);
-  background: var(--surface);
-  overflow: hidden;
-
-  /* Edges end at the node border, the default connection dots have no function here. */
-  :deep(.vue-flow__handle) {
-    opacity: 0;
-    pointer-events: none;
-  }
-}
-</style>

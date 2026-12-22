@@ -34,10 +34,10 @@ Under **Admin → Custom Attributes** (`?section=attributes`):
 Under **Admin → CSV Import** (`?section=csv-import`):
 
 ![CSV import wizard, step 1](/images/admin-csv-import-wizard.png)
-1. **Upload:** Upload `.csv` files (automatic delimiter & UTF-8 BOM detection). Supports **Capability Map Wide** (L1/L2/L3 columns) and **Parent-Ref** hierarchies.
+1. **Upload:** Upload `.csv` files (automatic delimiter & UTF-8 BOM detection). Capability hierarchies can use **One column per level** (L1/L2/L3) or a **Column with parent**.
 2. **Column Mapping:** Map CSV headers to core fields, `level_number`, or `attr:<key>`.
 3. **Value Mapping:** Inspect distinct CSV values with occurrence counts, use smart DE/EN auto-matching (`Aktiv → Active`, `Ja → true`, `L1 → 1`), and map values to valid PanoptiCore options.
-4. **Dry-Run & Import:** Preview validation errors, choose `Upsert` or `Skip` strategy, and save reusable **Import Templates**.
+4. **Dry-Run & Import:** Preview validation errors, choose whether to update or skip existing entries, and save reusable **Import Templates**.
 
 ## 5. Data-Driven EAM KPIs & Targets
 

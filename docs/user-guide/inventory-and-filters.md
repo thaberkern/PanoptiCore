@@ -33,11 +33,12 @@ Click **Filter** to open the visual **AND / OR Rule Builder**:
    - **Custom attributes:** `attr:<key>` (with operators `eq`, `neq`, `in`, `contains`, `gt`, `lt`, `is_empty`, `is_not_empty`)
    - **Software BOM:** `bom:name`, `bom:package`, `bom:vendor`, `bom:license` with SemVer operators
 3. **Save Presets:** Store frequently used filter combinations as personal or shared **Saved Filters**.
-4. **URL Sharing:** Active filter rules are synchronized to the browser URL so you can bookmark or share exact views with colleagues.
+4. **Apply:** Conditions take effect with **Apply filter**; active conditions appear as removable chips.
+5. **URL Sharing:** Active filter rules are synchronized to the browser URL so you can bookmark or share exact views with colleagues.
 
 ## Fact Sheet Detail & Versioning
 
-Clicking any row opens its **Fact Sheet** (`/inventory/:id`) with dedicated tabs:
+Clicking any row opens its **Fact Sheet** (`/inventory/:id`) with dedicated tabs. The open tab is part of the URL (`?tab=`), and leaving with unsaved changes asks for confirmation:
 
 ![Fact Sheet overview with master data, quality seal and metadata](/images/fact-sheet-overview.png)
 - **Overview & Attributes:** Core metadata, `Element Type`, dynamic `Attribute Sets`, and `Owner` / `Quality Seal` panel.

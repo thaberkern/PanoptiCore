@@ -1,13 +1,19 @@
 <script setup lang="ts">
+import { watchEffect } from "vue";
+
 /**
  * Harbor page header (SPEC-0021): optional breadcrumb, title with count,
  * subtitle, meta badges and right-aligned primary actions.
  */
-defineProps<{
+const props = defineProps<{
   title: string;
   subtitle?: string;
   count?: number | string | null;
 }>();
+
+watchEffect(() => {
+  document.title = `${props.title} · PanoptiCore`;
+});
 </script>
 
 <template>

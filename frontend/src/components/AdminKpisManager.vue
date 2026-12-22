@@ -10,12 +10,19 @@ import {
   type KPIDefinitionDTO,
   type KPIDirection,
   type KPIScopeType,
+  type KPITargetDTO,
 } from "@/api/client";
+import { formatDate } from "@/utils/format";
 import { useAuthStore } from "@/stores/auth";
 import { confirmDelete } from "@/composables/confirmDelete";
 import { vModalEscape } from "@/composables/vModalEscape";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+
+const CATEGORIES = ["strategy", "lifecycle", "portfolio", "governance", "arm", "custom"];
+function categoryLabel(category: string): string {
+  return CATEGORIES.includes(category) ? t(`kpi.topics.${category}`) : category;
+}
 const authStore = useAuthStore();
 
 const dialog = ref<"" | "target" | "kpi">("");
@@ -119,13 +126,13 @@ async function saveTarget() {
   }
 }
 
-async function removeTarget(kpiId: string, targetId: string) {
-  if (!authStore.accessToken) return;
-  if (!(await confirmDelete())) return;
+async function removeTarget(kpi: KPIDefinitionDTO, target: KPITargetDTO) {
+  if (!authStore.accessToken || !target.id) return;
+  if (!(await confirmDelete(`${kpi.name} · ${scopeEntityName(target.scope_type, target.scope_id)}`))) return;
   statusMsg.value = "";
   errorMsg.value = "";
   try {
-    await apiClient.deleteKPITarget(authStore.accessToken, kpiId, targetId);
+    await apiClient.deleteKPITarget(authStore.accessToken, kpi.id, target.id);
     statusMsg.value = t("kpiAdmin.targetRemoved");
     await loadAll();
   } catch (err) {
@@ -184,13 +191,13 @@ async function createCustomKPI() {
   }
 }
 
-async function removeKPI(id: string) {
+async function removeKPI(kpi: KPIDefinitionDTO) {
   if (!authStore.accessToken) return;
-  if (!(await confirmDelete())) return;
+  if (!(await confirmDelete(kpi.name))) return;
   statusMsg.value = "";
   errorMsg.value = "";
   try {
-    await apiClient.deleteKPI(authStore.accessToken, id);
+    await apiClient.deleteKPI(authStore.accessToken, kpi.id);
     statusMsg.value = t("kpiAdmin.deleted");
     await loadAll();
   } catch (err) {
@@ -198,17 +205,13 @@ async function removeKPI(id: string) {
   }
 }
 
+defineExpose({ openTargetDialog, openKpiDialog });
+
 onMounted(loadAll);
 </script>
 
 <template>
   <div class="pc-page">
-    <div class="pc-toolbar">
-      <span class="pc-toolbar__spacer" />
-      <HButton :label="t('kpiAdmin.setTarget')" variant="secondary" @click="openTargetDialog()" />
-      <HButton :label="t('kpiAdmin.newKpi')" @click="openKpiDialog" />
-    </div>
-
     <p v-if="statusMsg" class="pc-alert pc-alert--ok" role="status">{{ statusMsg }}</p>
     <p v-if="errorMsg && !dialog" class="pc-alert pc-alert--err" role="alert">{{ errorMsg }}</p>
 
@@ -227,14 +230,17 @@ onMounted(loadAll);
           <div class="kpi-admin__name">{{ k.name }}</div>
           <div class="pc-mono pc-muted kpi-admin__key">{{ k.key }}</div>
         </td>
-        <td><HTag :label="k.category" color="info" /></td>
-        <td class="pc-mono">{{ k.calculation_type }} {{ k.direction === "higher_is_better" ? "↑" : "↓" }}</td>
+        <td><HTag :label="categoryLabel(k.category)" color="info" /></td>
+        <td>
+          {{ k.calculation_type === "ratio_pct" ? t("kpiAdmin.calcRatio") : t("kpiAdmin.calcCount") }}
+          <span class="pc-muted">· {{ k.direction === "higher_is_better" ? t("kpiAdmin.higherBetter") : t("kpiAdmin.lowerBetter") }}</span>
+        </td>
         <td>
           <div v-for="tgt in k.targets ?? []" :key="tgt.id" class="kpi-admin__target">
             <span>
               <span class="kpi-admin__scope">{{ scopeEntityName(tgt.scope_type, tgt.scope_id) }}</span>
               {{ t("kpiAdmin.targetSummary", { target: `${tgt.target_value}${k.unit === "percent" ? "%" : ""}`, warn: `${tgt.warning_threshold}${k.unit === "percent" ? "%" : ""}` }) }}
-              <span v-if="tgt.target_date" class="pc-muted"> · {{ tgt.target_date }}</span>
+              <span v-if="tgt.target_date" class="pc-muted"> · {{ formatDate(tgt.target_date, locale) }}</span>
             </span>
             <button
               v-if="tgt.scope_type !== 'global' && tgt.id"
@@ -242,7 +248,7 @@ onMounted(loadAll);
               class="pc-icon-btn pc-icon-btn--ghost kpi-admin__remove"
               :aria-label="t('kpiAdmin.removeTarget')"
               :title="t('kpiAdmin.removeTarget')"
-              @click="removeTarget(k.id, tgt.id)"
+              @click="removeTarget(k, tgt)"
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
             </button>
@@ -250,7 +256,7 @@ onMounted(loadAll);
         </td>
         <td class="pc-row-actions">
           <HIconButton :icon="iconTarget" :label="t('kpiAdmin.setTarget')" @click="openTargetDialog(k.id)" />
-          <HIconButton :icon="iconTrash" :label="t('common.delete')" tone="danger" @click="removeKPI(k.id)" />
+          <HIconButton :icon="iconTrash" :label="t('common.delete')" tone="danger" @click="removeKPI(k)" />
         </td>
       </tr>
     </HTable>
@@ -334,7 +340,7 @@ onMounted(loadAll);
           <label class="pc-field">
             <span>{{ t("kpiAdmin.colCategory") }}</span>
             <select v-model="newCategory">
-              <option v-for="c in ['strategy', 'lifecycle', 'portfolio', 'governance', 'arm', 'custom']" :key="c" :value="c">{{ c }}</option>
+              <option v-for="c in CATEGORIES" :key="c" :value="c">{{ categoryLabel(c) }}</option>
             </select>
           </label>
           <label class="pc-field">

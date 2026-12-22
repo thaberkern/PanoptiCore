@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-22
+
+### Added
+- **Unsaved changes:** Leaving a fact sheet with unsaved input asks for confirmation; the save bar stays visible and shows the unsaved state.
+- **Links to tabs:** The open fact sheet tab is part of the URL (`?tab=`) and survives a reload.
+- Browser tab titles per page, accessible names for the diagram controls.
+
+### Changed
+- **Advanced filter:** Conditions become active only with *Apply filter*. Chips show readable operators and values.
+- **Dialogs:** Cancel and save stay visible in long dialogs; delete dialogs name the entry.
+- **Inventory:** The name column stays in place while scrolling, rows are single-line, tree levels are evenly indented.
+- **Capability graph:** Uses the layout and connection routing of the ARM diagrams (`DiagramCanvas.vue`).
+- **Impact analysis:** Full-width tables with readable relation names.
+- Lifecycle phases, roles, field types and KPI categories are translated; dates follow the selected language.
+- Primary buttons of KPIs, ADR types and snapshots sit in the heading row like everywhere else; shorter labels for SBOM and CSV import.
+- **Narrow screens:** ADR titles use the full width, tabs and admin sections scroll sideways with the active one in view, dialogs no longer overlap.
+
+### Fixed
+- Adding or removing a relation discarded unsaved master data.
+- Row lines and icons in the action column of tables were misaligned.
+
 ## [0.17.0] - 2026-12-22
 
 ### Added
