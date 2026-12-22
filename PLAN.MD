@@ -72,3 +72,8 @@
 - [x] **Harbor UI Consistency & Usability (`SPEC-0021`, v0.16.0):** Shared `harbor-ui.css` layer with `pc-*` primitives and `PageHeader`, single-row toolbars with live search, dialogs for create/edit, confirmed deletes, Admin settings navigation with deep links, shared ADR form, complete DE/EN i18n and a working `vue-tsc` typecheck.
 - [x] **Harbor Vue Component Library & Onyx Removal (`SPEC-0022`, `ADR-0006`, v0.17.0):** Own `H*` components with unit tests, all views migrated, `sit-onyx` and its overrides removed.
 - [x] **UI Review Follow-up (`SPEC-0021`, v0.18.0):** Guard for unsaved changes, filters active only on apply, fixed dialog actions, sticky inventory names, shared diagram canvas for the capability graph, translated values, narrow-screen fixes.
+
+---
+
+## User Management (`SPEC-0023`)
+- [x] **Local User Management & Roles (`SPEC-0023`, v0.19.0):** Admin section for users, one-time passwords, deactivation with immediate effect on sessions and PATs, role-aware UI.

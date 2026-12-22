@@ -58,9 +58,14 @@ func (h *apiHandler) handleCreateAPIToken(w http.ResponseWriter, r *http.Request
 	roles := req.Roles
 	if len(roles) == 0 {
 		roles = slices.Clone(principal.Roles)
-	} else if !principal.HasAnyRole(domain.RoleAdmin) {
+	} else {
+		own := domain.HighestRole(principal.Roles).Rank()
 		for _, requested := range roles {
-			if !slices.Contains(principal.Roles, requested) {
+			if requested.Rank() == 0 {
+				writeError(r.Context(), h.logger, w, http.StatusBadRequest, "unknown role")
+				return
+			}
+			if requested.Rank() > own {
 				writeError(r.Context(), h.logger, w, http.StatusForbidden, "cannot grant roles exceeding your own permissions")
 				return
 			}

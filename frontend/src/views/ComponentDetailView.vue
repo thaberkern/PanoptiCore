@@ -25,6 +25,7 @@ import DynamicAttributesForm from "@/components/DynamicAttributesForm.vue";
 import AssetAdrsPanel from "@/components/AssetAdrsPanel.vue";
 import EntityRelationsManager from "@/components/EntityRelationsManager.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import { useUserLabel } from "@/composables/useUserLabel";
 import { useAuthStore } from "@/stores/auth";
 import { formatDate } from "@/utils/format";
 import { LIFECYCLE_PHASES, lifecycleColor } from "@/utils/lifecycle";
@@ -36,6 +37,7 @@ const route = useRoute();
 const router = useRouter();
 
 const authStore = useAuthStore();
+const userLabel = useUserLabel();
 
 const component = ref<ComponentDTO | null>(null);
 const elementTypes = ref<ElementTypeDTO[]>([]);
@@ -113,8 +115,7 @@ const isQualitySealEligible = computed(() =>
 const canConfirmQualitySeal = computed(() => {
   if (!component.value || !isQualitySealEligible.value || !component.value.owner_user_id) return false;
   const uid = authStore.principal?.userId;
-  const isAdmin = authStore.principal?.roles.includes("Admin") ?? false;
-  return isAdmin || component.value.owner_user_id === uid;
+  return authStore.isAdmin || (authStore.canEdit && component.value.owner_user_id === uid);
 });
 const selectedOwnerLabel = computed(() => {
   if (!editOwnerUserId.value) return "";
@@ -123,7 +124,8 @@ const selectedOwnerLabel = computed(() => {
     ownerSearchResults.value.find((u) => u.id === editOwnerUserId.value);
   if (found) return `${found.display_name} (${found.email})`;
   if (component.value?.owner_user && component.value.owner_user.id === editOwnerUserId.value) {
-    return `${component.value.owner_user.display_name} (${component.value.owner_user.email})`;
+    const owner = component.value.owner_user;
+    return userLabel(`${owner.display_name} (${owner.email})`, owner.inactive);
   }
   return editOwnerUserId.value;
 });
@@ -374,82 +376,88 @@ onMounted(loadAll);
               <h2 class="pc-section__title">{{ t("detail.masterData") }}</h2>
             </div>
 
-            <div class="pc-field-row">
-              <HInput v-model="editName" :label="t('detail.nameLabel')" required />
-              <label v-if="availableElementTypes.length > 0" class="pc-field">
-                <span>{{ t("admin.tabElementTypes") }} <span class="detail__req">*</span></span>
-                <select v-model="editElementTypeId" required>
-                  <option v-for="et in availableElementTypes" :key="et.id" :value="et.id">
-                    {{ et.label }}
-                  </option>
-                </select>
-              </label>
-            </div>
+            <fieldset class="detail__fields" :disabled="!authStore.canEdit">
+              <div class="pc-field-row">
+                <HInput v-model="editName" :label="t('detail.nameLabel')" required />
+                <label v-if="availableElementTypes.length > 0" class="pc-field">
+                  <span>{{ t("admin.tabElementTypes") }} <span class="detail__req">*</span></span>
+                  <select v-model="editElementTypeId" required>
+                    <option v-for="et in availableElementTypes" :key="et.id" :value="et.id">
+                      {{ et.label }}
+                    </option>
+                  </select>
+                </label>
+              </div>
 
-            <HInput v-model="editDescription" :label="t('detail.descriptionLabel')" />
+              <HInput v-model="editDescription" :label="t('detail.descriptionLabel')" />
 
-            <div class="pc-field-row">
-              <label class="pc-field">
-                <span>{{ t("detail.lifecycleLabel") }}</span>
-                <select v-model="editLifecycle">
-                  <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ t(`lifecycle.${lc}`) }}</option>
-                </select>
-              </label>
+              <div class="pc-field-row">
+                <label class="pc-field">
+                  <span>{{ t("detail.lifecycleLabel") }}</span>
+                  <select v-model="editLifecycle">
+                    <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ t(`lifecycle.${lc}`) }}</option>
+                  </select>
+                </label>
 
-              <div class="pc-field">
-                <span class="pc-field-label">{{ t("detail.ownerLabel") }}</span>
-                <div v-if="editOwnerUserId" class="detail__owner-chip">
-                  <span class="detail__avatar" aria-hidden="true">{{ initials(selectedOwnerLabel) }}</span>
-                  <span class="detail__owner-name">{{ selectedOwnerLabel }}</span>
-                  <button
-                    type="button"
-                    class="pc-icon-btn pc-icon-btn--ghost"
-                    :title="t('detail.ownerClear')"
-                    :aria-label="t('detail.ownerClear')"
-                    @click="editOwnerUserId = null"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
-                  </button>
-                </div>
-                <div v-else class="detail__owner-search">
-                  <div class="pc-search detail__owner-input">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <circle cx="11" cy="11" r="8" />
-                      <line x1="21" y1="21" x2="16.65" y2="16.65" stroke-linecap="round" />
-                    </svg>
-                    <input
-                      v-model="ownerSearchQuery"
-                      type="search"
-                      :placeholder="t('detail.ownerSearchPlaceholder')"
-                      :aria-label="t('detail.ownerLabel')"
-                      @input="searchOwners"
-                    />
+                <div class="pc-field">
+                  <span class="pc-field-label">{{ t("detail.ownerLabel") }}</span>
+                  <div v-if="editOwnerUserId" class="detail__owner-chip">
+                    <span class="detail__avatar" aria-hidden="true">{{ initials(selectedOwnerLabel) }}</span>
+                    <span class="detail__owner-name">{{ selectedOwnerLabel }}</span>
+                    <button
+                      v-if="authStore.canEdit"
+                      type="button"
+                      class="pc-icon-btn pc-icon-btn--ghost"
+                      :title="t('detail.ownerClear')"
+                      :aria-label="t('detail.ownerClear')"
+                      @click="editOwnerUserId = null"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                    </button>
                   </div>
-                  <ul v-if="ownerSearchQuery && ownerSearchResults.length > 0" class="detail__owner-results" role="listbox">
-                    <li v-for="u in ownerSearchResults" :key="u.id">
-                      <button type="button" class="detail__owner-option" @click="pickOwner(u)">
-                        <span class="detail__avatar" aria-hidden="true">{{ initials(u.display_name) }}</span>
-                        <span>
-                          <strong>{{ u.display_name }}</strong>
-                          <small>{{ u.email }}</small>
-                        </span>
-                      </button>
-                    </li>
-                  </ul>
-                  <p v-else class="pc-hint">{{ t("detail.ownerNone") }}</p>
+                  <p v-else-if="!authStore.canEdit" class="pc-hint">{{ t("detail.ownerNone") }}</p>
+                  <div v-else class="detail__owner-search">
+                    <div class="pc-search detail__owner-input">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" stroke-linecap="round" />
+                      </svg>
+                      <input
+                        v-model="ownerSearchQuery"
+                        type="search"
+                        :placeholder="t('detail.ownerSearchPlaceholder')"
+                        :aria-label="t('detail.ownerLabel')"
+                        @input="searchOwners"
+                      />
+                    </div>
+                    <ul v-if="ownerSearchQuery && ownerSearchResults.length > 0" class="detail__owner-results" role="listbox">
+                      <li v-for="u in ownerSearchResults" :key="u.id">
+                        <button type="button" class="detail__owner-option" @click="pickOwner(u)">
+                          <span class="detail__avatar" aria-hidden="true">{{ initials(u.display_name) }}</span>
+                          <span>
+                            <strong>{{ u.display_name }}</strong>
+                            <small>{{ u.email }}</small>
+                            <small v-if="!u.can_confirm_seal">{{ t("detail.ownerCannotConfirm") }}</small>
+                          </span>
+                        </button>
+                      </li>
+                    </ul>
+                    <p v-else class="pc-hint">{{ t("detail.ownerNone") }}</p>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <DynamicAttributesForm
-              v-model="editAttributes"
-              :meta-type="component.type"
-              :element-type-id="editElementTypeId || undefined"
-              :definitions="attributeDefs"
-              :attribute-sets="attributeSets"
-            />
+              <DynamicAttributesForm
+                v-model="editAttributes"
+                :meta-type="component.type"
+                :element-type-id="editElementTypeId || undefined"
+                :definitions="attributeDefs"
+                :attribute-sets="attributeSets"
+              />
 
-            <div class="detail__save-bar">
+            </fieldset>
+
+            <div v-if="authStore.canEdit" class="detail__save-bar">
               <HInput
                 v-model="changeReason"
                 class="detail__reason"
@@ -487,12 +495,13 @@ onMounted(loadAll);
                 </template>
               </dl>
               <HButton
+                v-if="authStore.canEdit"
                 :label="t('detail.qualitySealConfirmAction')"
                 :disabled="!canConfirmQualitySeal"
                 @click="handleConfirmQualitySeal"
               />
-              <p v-if="!component.owner_user_id" class="pc-hint">{{ t("detail.qualitySealAssignOwnerHint") }}</p>
-              <p v-else-if="!canConfirmQualitySeal" class="pc-hint">{{ t("detail.qualitySealOwnerOnlyHint") }}</p>
+              <p v-if="authStore.canEdit && !component.owner_user_id" class="pc-hint">{{ t("detail.qualitySealAssignOwnerHint") }}</p>
+              <p v-else-if="authStore.canEdit && !canConfirmQualitySeal" class="pc-hint">{{ t("detail.qualitySealOwnerOnlyHint") }}</p>
             </section>
 
             <section class="pc-section pc-section--tinted">
@@ -579,7 +588,7 @@ onMounted(loadAll);
 
       <HTab value="subscriptions" :label="t('subscriptions.tabTitle', { count: subscriptions.length })">
         <div class="pc-page">
-          <form class="pc-toolbar" @submit.prevent="handleAddSubscription">
+          <form v-if="authStore.canEdit" class="pc-toolbar" @submit.prevent="handleAddSubscription">
             <select v-model="newSubUserId" required :aria-label="t('subscriptions.userLabel')">
               <option value="" disabled>{{ t("subscriptions.userLabel") }}…</option>
               <option v-for="u in users" :key="u.id" :value="u.id">
@@ -602,7 +611,7 @@ onMounted(loadAll);
               </tr>
             </template>
             <tr v-for="sub in subscriptions" :key="sub.id">
-              <td><strong>{{ sub.user_display_name || sub.user_email }}</strong></td>
+              <td><strong>{{ userLabel(sub.user_display_name || sub.user_email, sub.user_inactive) }}</strong></td>
               <td class="pc-muted">{{ sub.user_email }}</td>
               <td>
                 <HTag
@@ -613,6 +622,7 @@ onMounted(loadAll);
               <td>
                 <div class="pc-row-actions">
                   <HIconButton
+                    v-if="authStore.canEdit"
                     :icon="iconTrash"
                     :label="t('admin.delete')"
                     tone="danger"
@@ -677,6 +687,10 @@ onMounted(loadAll);
 
   &__form {
     gap: 1rem;
+  }
+
+  &__fields {
+    display: contents;
   }
 
   &__req {

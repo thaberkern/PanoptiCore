@@ -31,16 +31,6 @@ const expandedId = ref("");
 const showForm = ref(false);
 const editing = ref<ArchitectureDecisionDTO | null>(null);
 
-const canWrite = computed(() => {
-  const roles = authStore.principal?.roles ?? [];
-  return roles.includes("Contributor") || roles.includes("Architect") || roles.includes("Admin");
-});
-
-const canDelete = computed(() => {
-  const roles = authStore.principal?.roles ?? [];
-  return roles.includes("Architect") || roles.includes("Admin");
-});
-
 const allowedTypes = computed(() =>
   adrTypes.value.filter(
     (tp) => !tp.allowed_meta_types?.length || tp.allowed_meta_types.includes(props.componentType),
@@ -135,7 +125,7 @@ onMounted(loadData);
         <span>{{ t("adr.includeDescendants") }}</span>
       </label>
       <span class="pc-toolbar__spacer" />
-      <HButton v-if="canWrite" :label="t('adr.newAction')" @click="openCreateForm" />
+      <HButton v-if="authStore.canEdit" :label="t('adr.newAction')" @click="openCreateForm" />
     </div>
 
     <p v-if="statusMsg" class="pc-alert pc-alert--ok" role="status">{{ statusMsg }}</p>
@@ -165,9 +155,9 @@ onMounted(loadData);
             </span>
             <span v-if="adr.decision_date" class="pc-list__meta">{{ formatDate(adr.decision_date, locale) }}</span>
           </button>
-          <div v-if="canWrite || canDelete" class="pc-row-actions asset-adrs__actions">
-            <HIconButton v-if="canWrite" :icon="iconEdit" :label="t('common.edit')" @click="openEditForm(adr)" />
-            <HIconButton v-if="canDelete" :icon="iconTrash" :label="t('common.delete')" tone="danger" @click="removeADR(adr)" />
+          <div v-if="authStore.canEdit || authStore.canDelete" class="pc-row-actions asset-adrs__actions">
+            <HIconButton v-if="authStore.canEdit" :icon="iconEdit" :label="t('common.edit')" @click="openEditForm(adr)" />
+            <HIconButton v-if="authStore.canDelete" :icon="iconTrash" :label="t('common.delete')" tone="danger" @click="removeADR(adr)" />
           </div>
         </div>
 

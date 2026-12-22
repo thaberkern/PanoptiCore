@@ -50,7 +50,16 @@ flowchart TB
 | :--- | :--- | :--- |
 | `AUTH_PROVIDER` | `local` | `local` (JWT + bcrypt) or `oidc` (Company IdP / SIAM). |
 | `JWT_SECRET` | *(dev only)* | Signing key for local JWTs. **Required `>= 32` random characters when `APP_ENV=production`.** |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | — | Initial local Admin bootstrap credentials. |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | — | Credentials of the first admin. Only used while no active admin exists; later changes have no effect. |
+
+#### Recovering Admin Access
+If no admin can sign in, issue a new one-time password on the server. The account must have the Admin role; it is reactivated and all its sessions end.
+
+```bash
+docker compose -f deploy/docker-compose.yml exec backend /panopticore-api -reset-admin admin@example.com
+```
+
+On other platforms, run `panopticore-api -reset-admin <email>` with the same `DATABASE_URL` as the API. All other accounts are managed under [Admin → Users](/admin-guide/#users-roles).
 
 ### Quality Seal & SMTP (`SPEC-0018`)
 | Variable | Default | Description |

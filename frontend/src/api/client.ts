@@ -105,7 +105,27 @@ export interface UserSummaryDTO {
   id: string;
   email: string;
   display_name: string;
-  roles: string[];
+  /** False for viewers, they cannot confirm a quality seal as owner. */
+  can_confirm_seal: boolean;
+}
+
+export type UserRoleKey = "Viewer" | "Contributor" | "Architect" | "Admin";
+export type UserStatus = "active" | "password_pending" | "inactive";
+
+export interface ManagedUserDTO {
+  id: string;
+  email: string;
+  display_name: string;
+  role: UserRoleKey;
+  status: UserStatus;
+  last_login_at?: string;
+  owned_components: number;
+}
+
+export interface OneTimePasswordDTO {
+  user_id: string;
+  one_time_password: string;
+  expires_at: string;
 }
 
 export interface SubscriptionDTO {
@@ -115,6 +135,7 @@ export interface SubscriptionDTO {
   user_id?: string;
   user_email: string;
   user_display_name: string;
+  user_inactive?: boolean;
   role: SubscriptionRole;
   created_at: string;
 }
@@ -152,6 +173,7 @@ export interface OwnerUserSummaryDTO {
   id: string;
   display_name: string;
   email: string;
+  inactive?: boolean;
 }
 
 export interface QualitySealTypeIntervalDTO {
@@ -236,7 +258,8 @@ export interface LoginResponseDTO {
     user_id: string;
     email: string;
     display_name: string;
-    roles: ("Viewer" | "Contributor" | "Architect" | "Admin")[];
+    roles: UserRoleKey[];
+    must_change_password?: boolean;
   };
 }
 
@@ -618,9 +641,12 @@ export interface CSVImportTemplateDTO {
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** Machine-readable problem code, e.g. `EMAIL_TAKEN`. */
+  code: string;
+  constructor(status: number, message: string, code = "") {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -672,15 +698,17 @@ async function request<T>(
     }
 
     let msg = res.statusText;
+    let code = "";
     try {
-      const body = (await res.json()) as { detail?: string; error?: string; title?: string };
+      const body = (await res.json()) as { detail?: string; error?: string; title?: string; code?: string };
+      code = body.code ?? "";
       if (body.detail) msg = body.detail;
       else if (body.error) msg = body.error;
       else if (body.title) msg = body.title;
     } catch {
       // ignore non-json error body
     }
-    throw new ApiError(res.status, msg);
+    throw new ApiError(res.status, msg, code);
   }
   if (res.status === 204) {
     return undefined as T;
@@ -700,6 +728,60 @@ export const apiClient = {
     return request<LoginResponseDTO>("/api/v1/auth/refresh", {
       method: "POST",
       body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+  },
+
+  getMe(token: string) {
+    return request<{ provider: string; principal: LoginResponseDTO["principal"] }>("/api/v1/auth/me", { token });
+  },
+
+  changePassword(token: string, currentPassword: string, newPassword: string) {
+    return request<LoginResponseDTO>("/api/v1/auth/password", {
+      method: "PUT",
+      token,
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    });
+  },
+
+  listManagedUsers(
+    token: string,
+    params: { q?: string; role?: string; status?: string; limit: number; offset: number },
+  ) {
+    const query = new URLSearchParams({ limit: String(params.limit), offset: String(params.offset) });
+    if (params.q?.trim()) query.set("q", params.q.trim());
+    if (params.role) query.set("role", params.role);
+    if (params.status) query.set("status", params.status);
+    return request<{ items: ManagedUserDTO[]; total: number }>(`/api/v1/admin/users?${query}`, { token });
+  },
+
+  createUser(token: string, payload: { email: string; display_name: string; role: UserRoleKey }) {
+    return request<OneTimePasswordDTO>("/api/v1/admin/users", { method: "POST", token, body: JSON.stringify(payload) });
+  },
+
+  updateUser(token: string, id: string, payload: { display_name: string; role: UserRoleKey }) {
+    return request<void>(`/api/v1/admin/users/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      token,
+      body: JSON.stringify(payload),
+    });
+  },
+
+  resetUserPassword(token: string, id: string, revokeTokens: boolean) {
+    return request<OneTimePasswordDTO>(`/api/v1/admin/users/${encodeURIComponent(id)}/reset-password`, {
+      method: "POST",
+      token,
+      body: JSON.stringify({ revoke_tokens: revokeTokens }),
+    });
+  },
+
+  deactivateUser(token: string, id: string) {
+    return request<void>(`/api/v1/admin/users/${encodeURIComponent(id)}/deactivate`, { method: "POST", token });
+  },
+
+  reactivateUser(token: string, id: string) {
+    return request<OneTimePasswordDTO>(`/api/v1/admin/users/${encodeURIComponent(id)}/reactivate`, {
+      method: "POST",
+      token,
     });
   },
 

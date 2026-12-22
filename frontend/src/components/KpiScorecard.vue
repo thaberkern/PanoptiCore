@@ -49,11 +49,6 @@ const TOPIC_META: Record<string, { order: number }> = {
   custom: { order: 6 },
 };
 
-const canManageKPIs = computed(() => {
-  const roles = authStore.principal?.roles ?? [];
-  return roles.includes("Admin") || roles.includes("Architect");
-});
-
 const categories = computed(() => {
   const set = new Set<string>();
   for (const e of evaluations.value) set.add(e.category);
@@ -353,7 +348,7 @@ onMounted(() => {
           </button>
         </div>
         <HButton
-          v-if="canManageKPIs"
+          v-if="authStore.canManageKpis"
           :label="t('kpi.snapshot')"
           variant="secondary"
           :loading="recording"

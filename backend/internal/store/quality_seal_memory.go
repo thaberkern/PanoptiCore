@@ -17,6 +17,7 @@ func (m *MemoryStore) enrichComponentLocked(c domain.Component, now time.Time) d
 				ID:          u.ID,
 				DisplayName: u.DisplayName,
 				Email:       u.Email,
+				Inactive:    !u.IsActive,
 			}
 		}
 	}
@@ -26,6 +27,7 @@ func (m *MemoryStore) enrichComponentLocked(c domain.Component, now time.Time) d
 				ID:          u.ID,
 				DisplayName: u.DisplayName,
 				Email:       u.Email,
+				Inactive:    !u.IsActive,
 			}
 		}
 	}
@@ -60,6 +62,9 @@ func (m *MemoryStore) SearchUsers(_ context.Context, query string, limit, offset
 	q := strings.ToLower(strings.TrimSpace(query))
 	matched := make([]domain.User, 0, len(m.usersByID))
 	for _, u := range m.usersByID {
+		if !u.IsActive {
+			continue
+		}
 		if q != "" {
 			if !strings.Contains(strings.ToLower(u.DisplayName), q) && !strings.Contains(strings.ToLower(u.Email), q) {
 				continue

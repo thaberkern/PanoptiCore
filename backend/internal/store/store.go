@@ -15,6 +15,14 @@ type Repository interface {
 	GetUserByEmail(ctx context.Context, email string) (domain.User, error)
 	GetUserByID(ctx context.Context, id domain.UserID) (domain.User, error)
 
+	// Local user management (SPEC-0023)
+	CreateUser(ctx context.Context, user domain.User) (domain.User, error)
+	ListManagedUsers(ctx context.Context, filter domain.UserFilter) ([]domain.ManagedUser, int, error)
+	UpdateUserProfile(ctx context.Context, id domain.UserID, displayName string, role domain.Role) (domain.User, error)
+	SetUserPassword(ctx context.Context, id domain.UserID, upd domain.PasswordUpdate) (domain.User, error)
+	DeactivateUser(ctx context.Context, id domain.UserID) (domain.User, error)
+	RecordUserLogin(ctx context.Context, id domain.UserID, at time.Time) error
+
 	// API Tokens (Personal Access Tokens / M2M)
 	CreateAPIToken(ctx context.Context, tok domain.APIToken) (domain.APIToken, error)
 	ListAPITokens(ctx context.Context, ownerUserID domain.UserID, includeAll bool) ([]domain.APIToken, error)
@@ -122,7 +130,7 @@ type Repository interface {
 	UpdateADR(ctx context.Context, adr domain.ArchitectureDecision, expectedVersion int64, actor string) (domain.ArchitectureDecision, error)
 	DeleteADR(ctx context.Context, id string) error
 
-	// Quality Seal & Asset Ownership (SPEC-0018)
+	// Quality Seal & Asset Ownership (SPEC-0018); SearchUsers finds active users only
 	SearchUsers(ctx context.Context, query string, limit, offset int) ([]domain.User, int, error)
 	GetQualitySealSettings(ctx context.Context) (domain.QualitySealSettings, error)
 	UpdateQualitySealSettings(ctx context.Context, settings domain.QualitySealSettings) (domain.QualitySealSettings, error)

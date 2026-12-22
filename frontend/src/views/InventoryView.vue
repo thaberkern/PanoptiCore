@@ -22,10 +22,12 @@ import PageHeader from "@/components/PageHeader.vue";
 import { formatDate } from "@/utils/format";
 import { LIFECYCLE_PHASES, lifecycleColor } from "@/utils/lifecycle";
 import { vModalEscape } from "@/composables/vModalEscape";
+import { useUserLabel } from "@/composables/useUserLabel";
 import { useAuthStore } from "@/stores/auth";
 
 const { t, locale } = useI18n();
 const authStore = useAuthStore();
+const userLabel = useUserLabel();
 const route = useRoute();
 const router = useRouter();
 
@@ -380,7 +382,8 @@ function cellValue(c: ComponentDTO, colKey: string): string {
     case "element_type":
       return (c.element_type_id && elementTypeLabelById.value.get(c.element_type_id)) || "—";
     case "owner":
-      return c.owner_user?.display_name || c.owner_user?.email || "—";
+      if (!c.owner_user) return "—";
+      return userLabel(c.owner_user.display_name || c.owner_user.email, c.owner_user.inactive);
     case "quality_seal":
       return qualitySealLabel(c);
     case "version":
@@ -563,7 +566,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <HButton :label="t('inventory.newAction')" @click="openCreate" />
+        <HButton v-if="authStore.canEdit" :label="t('inventory.newAction')" @click="openCreate" />
       </template>
     </PageHeader>
 

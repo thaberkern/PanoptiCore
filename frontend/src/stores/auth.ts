@@ -1,15 +1,29 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
-import { apiClient } from "@/api/client";
+import { apiClient, type LoginResponseDTO, type UserRoleKey } from "@/api/client";
 
 export type AuthProviderMode = "local" | "oidc";
-export type UserRole = "Viewer" | "Contributor" | "Architect" | "Admin";
+export type UserRole = UserRoleKey;
+/** Ordered by rank, each role includes the ones before. */
+export const USER_ROLES: UserRole[] = ["Viewer", "Contributor", "Architect", "Admin"];
 
 export interface AuthPrincipal {
   userId: string;
   email: string;
   displayName: string;
   roles: UserRole[];
+  /** Signed in with a one-time password. */
+  mustChangePassword?: boolean;
+}
+
+function toPrincipal(source: LoginResponseDTO["principal"]): AuthPrincipal {
+  return {
+    userId: source.user_id,
+    email: source.email,
+    displayName: source.display_name,
+    roles: source.roles,
+    mustChangePassword: source.must_change_password ?? false,
+  };
 }
 
 const STORAGE_KEY = "panopticore_session";
@@ -81,18 +95,28 @@ export const useAuthStore = defineStore("auth", () => {
     }
   }
 
+  function applyLogin(res: LoginResponseDTO) {
+    setSession(res.access_token, toPrincipal(res.principal), res.refresh_token);
+  }
+
   async function loginLocal(email: string, password: string) {
-    const res = await apiClient.login(email, password);
-    setSession(
-      res.access_token,
-      {
-        userId: res.principal.user_id,
-        email: res.principal.email,
-        displayName: res.principal.display_name,
-        roles: res.principal.roles,
-      },
-      res.refresh_token,
-    );
+    applyLogin(await apiClient.login(email, password));
+  }
+
+  async function changePassword(current: string, next: string) {
+    if (!accessToken.value) return;
+    applyLogin(await apiClient.changePassword(accessToken.value, current, next));
+  }
+
+  /** Picks up a role or name that an admin changed since the last login. */
+  async function syncPrincipal() {
+    if (!accessToken.value) return;
+    try {
+      const { principal: current } = await apiClient.getMe(accessToken.value);
+      if (accessToken.value) setSession(accessToken.value, toPrincipal(current), refreshToken.value);
+    } catch {
+      // An ended session is handled by the 401 interceptor.
+    }
   }
 
   async function refreshSession(): Promise<string | null> {
@@ -101,25 +125,20 @@ export const useAuthStore = defineStore("auth", () => {
     }
     try {
       const res = await apiClient.refresh(refreshToken.value);
-      setSession(
-        res.access_token,
-        {
-          userId: res.principal.user_id,
-          email: res.principal.email,
-          displayName: res.principal.display_name,
-          roles: res.principal.roles,
-        },
-        res.refresh_token,
-      );
+      applyLogin(res);
       return res.access_token;
     } catch {
       return null;
     }
   }
 
-  function hasRole(role: UserRole): boolean {
-    return principal.value?.roles.includes(role) ?? false;
-  }
+  const rank = computed(() => Math.max(-1, ...(principal.value?.roles ?? []).map((r) => USER_ROLES.indexOf(r))));
+  const role = computed<UserRole | "">(() => USER_ROLES[rank.value] ?? "");
+  const atLeast = (needed: UserRole) => computed(() => rank.value >= USER_ROLES.indexOf(needed));
+  const canEdit = atLeast("Contributor");
+  const canDelete = atLeast("Architect");
+  const canManageKpis = atLeast("Architect");
+  const isAdmin = atLeast("Admin");
 
   return {
     provider,
@@ -132,6 +151,12 @@ export const useAuthStore = defineStore("auth", () => {
     restoreSession,
     loginLocal,
     refreshSession,
-    hasRole,
+    changePassword,
+    syncPrincipal,
+    role,
+    canEdit,
+    canDelete,
+    canManageKpis,
+    isAdmin,
   };
 });

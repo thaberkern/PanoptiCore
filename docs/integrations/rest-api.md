@@ -22,6 +22,11 @@ For CI/CD pipelines, SBOM uploads, and external integrations:
    ```
 4. Revoke tokens anytime via `DELETE /api/v1/auth/tokens/{id}`.
 
+A token never has more rights than its owner: if the owner's role is lowered, the token follows at once, and deactivating the owner blocks it.
+
+### Managing Users
+Admins manage local users through `/api/v1/admin/users`. Creating, resetting or reactivating a user returns a `one_time_password` once. Until the user has set an own password via `PUT /api/v1/auth/password`, all other calls return `403` with the code `PASSWORD_CHANGE_REQUIRED`.
+
 ## Key API Patterns
 
 | Pattern | Endpoint / Header | Description |

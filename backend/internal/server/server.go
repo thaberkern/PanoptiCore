@@ -106,11 +106,22 @@ func NewHandlerWithMiddleware(
 	archRoles := []domain.Role{domain.RoleArchitect, domain.RoleAdmin}
 	adminRoles := []domain.Role{domain.RoleAdmin}
 
-	mux.Handle("GET /api/v1/auth/me", protect(nil, h.handleMe))
+	mux.Handle("GET /api/v1/auth/me", auth.RequireAuthAllowPending(authenticator, http.HandlerFunc(h.handleMe)))
+	mux.Handle("PUT /api/v1/auth/password", withAuthRateLimit(
+		auth.RequireAuthAllowPending(authenticator, h.localOnly(h.handleChangeOwnPassword)).ServeHTTP))
 	mux.Handle("GET /api/v1/auth/tokens", protect(nil, h.handleListAPITokens))
 	mux.Handle("POST /api/v1/auth/tokens", protect(nil, h.handleCreateAPIToken))
 	mux.Handle("DELETE /api/v1/auth/tokens/{id}", protect(nil, h.handleRevokeAPIToken))
 	mux.Handle("GET /api/v1/users", protect(readRoles, h.handleListUsers))
+
+	// Local user management (SPEC-0023)
+	mux.Handle("GET /api/v1/admin/users", protect(adminRoles, h.localOnly(h.handleListManagedUsers)))
+	mux.Handle("POST /api/v1/admin/users", protect(adminRoles, h.localOnly(h.handleCreateUser)))
+	mux.Handle("PATCH /api/v1/admin/users/{id}", protect(adminRoles, h.localOnly(h.handleUpdateUser)))
+	mux.Handle("POST /api/v1/admin/users/{id}/reset-password", protect(adminRoles, h.localOnly(h.handleResetUserPassword)))
+	mux.Handle("POST /api/v1/admin/users/{id}/deactivate", protect(adminRoles, h.localOnly(h.handleDeactivateUser)))
+	mux.Handle("POST /api/v1/admin/users/{id}/reactivate", protect(adminRoles, h.localOnly(h.handleReactivateUser)))
+
 	mux.Handle("GET /api/v1/metamodel", protect(readRoles, h.handleGetMetaModel))
 
 	mux.Handle("GET /api/v1/subscriptions", protect(readRoles, h.handleListSubscriptions))
@@ -289,6 +300,7 @@ func (h *apiHandler) handleLogin(w http.ResponseWriter, r *http.Request) {
 		h.handleDomainError(r.Context(), w, err)
 		return
 	}
+	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(r.Context(), h.logger, w, http.StatusOK, pair)
 }
 
@@ -305,6 +317,7 @@ func (h *apiHandler) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		h.handleDomainError(r.Context(), w, err)
 		return
 	}
+	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(r.Context(), h.logger, w, http.StatusOK, pair)
 }
 
@@ -1110,8 +1123,17 @@ func (h *apiHandler) handleListUsers(w http.ResponseWriter, r *http.Request) {
 		h.handleDomainError(r.Context(), w, err)
 		return
 	}
+	items := make([]map[string]any, len(users))
+	for i, u := range users {
+		items[i] = map[string]any{
+			"id":               u.ID,
+			"email":            u.Email,
+			"display_name":     u.DisplayName,
+			"can_confirm_seal": u.Role().Rank() >= domain.RoleContributor.Rank(),
+		}
+	}
 	writeJSON(r.Context(), h.logger, w, http.StatusOK, map[string]any{
-		"items":  users,
+		"items":  items,
 		"total":  total,
 		"limit":  limit,
 		"offset": offset,
@@ -1372,6 +1394,12 @@ func (h *apiHandler) handleDomainError(ctx context.Context, w http.ResponseWrite
 		writeProblem(ctx, h.logger, w, http.StatusForbidden, "FORBIDDEN", "Forbidden", err.Error())
 	case errors.Is(err, domain.ErrNotFound):
 		writeProblem(ctx, h.logger, w, http.StatusNotFound, "NOT_FOUND", "Not Found", err.Error())
+	case errors.Is(err, domain.ErrEmailTaken):
+		writeProblem(ctx, h.logger, w, http.StatusConflict, "EMAIL_TAKEN", "Conflict", err.Error())
+	case errors.Is(err, domain.ErrLastAdmin):
+		writeProblem(ctx, h.logger, w, http.StatusConflict, "LAST_ADMIN", "Conflict", err.Error())
+	case errors.Is(err, domain.ErrSelfChange):
+		writeProblem(ctx, h.logger, w, http.StatusConflict, "SELF_CHANGE_FORBIDDEN", "Conflict", err.Error())
 	case errors.Is(err, domain.ErrVersionConflict):
 		writeProblem(ctx, h.logger, w, http.StatusConflict, "VERSION_CONFLICT", "Conflict", err.Error())
 	default:

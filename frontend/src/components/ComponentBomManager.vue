@@ -34,10 +34,6 @@ const newPurl = ref("");
 const statusMessage = ref("");
 const errorMessage = ref("");
 
-const canWrite = computed(
-  () => authStore.hasRole("Contributor") || authStore.hasRole("Architect") || authStore.hasRole("Admin"),
-);
-
 const filteredEntries = computed(() => {
   const q = query.value.trim().toLowerCase();
   if (!q) return entries.value;
@@ -134,7 +130,7 @@ onMounted(loadBOM);
         <span>{{ t("bom.includeChildren") }}</span>
       </label>
       <span class="pc-toolbar__spacer" />
-      <template v-if="canWrite">
+      <template v-if="authStore.canEdit">
         <select v-model="importMode" :aria-label="t('bom.importHint')">
           <option value="replace">{{ t("bom.modeReplace") }}</option>
           <option value="merge">{{ t("bom.modeMerge") }}</option>
@@ -145,7 +141,7 @@ onMounted(loadBOM);
       </template>
     </div>
 
-    <form v-if="canWrite && showAddForm" class="pc-section pc-section--tinted pc-form" @submit.prevent="handleAdd">
+    <form v-if="authStore.canEdit && showAddForm" class="pc-section pc-section--tinted pc-form" @submit.prevent="handleAdd">
       <div class="pc-section__head">
         <h3 class="pc-section__title">{{ t("bom.newEntryTitle") }}</h3>
       </div>
@@ -203,7 +199,7 @@ onMounted(loadBOM);
           <th>{{ t("bom.colLicense") }}</th>
           <th>{{ t("bom.colSource") }}</th>
           <th v-if="includeChildren">{{ t("bom.colOrigin") }}</th>
-          <th v-if="canWrite"><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
+          <th v-if="authStore.canEdit"><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
         </tr>
       </template>
 
@@ -224,7 +220,7 @@ onMounted(loadBOM);
           </RouterLink>
           <span v-else class="pc-muted">{{ t("bom.directOrigin") }}</span>
         </td>
-        <td v-if="canWrite" class="pc-row-actions">
+        <td v-if="authStore.canEdit" class="pc-row-actions">
           <HIconButton
             v-if="entry.component_id === componentId"
             :icon="iconTrash"

@@ -156,6 +156,16 @@
 - [x] Inventar-Tabelle & Baum, Capability-Graph mit ARM-Layout, Tabs in der URL, Impact-Analyse @status("Erledigt") #frontend #ux !high <!-- id: t-uir-02 -->
 - [x] Button-Positionen, übersetzte Werte & Datumsformate, CSV-Import, Bedienhilfen, schmale Bildschirme @status("Erledigt") #frontend #i18n !medium <!-- id: t-uir-03 -->
 
+## Lokale User-Verwaltung & Rollen (SPEC-0023)
+
+- [x] Migration 0015, Domänenmodell, Stores, Bootstrap-Regel & `-reset-admin` @status("Erledigt") #backend #auth !high <!-- id: t-usr-01 -->
+  Gemäß spec/0023-local-user-management.md; PostgresStore und MemoryStore.
+- [x] Sitzungen: Prüfung je Request, `session_version`, PAT-Rollengrenze, erzwungener Passwortwechsel @status("Erledigt") #backend #auth !high <!-- id: t-usr-02 -->
+- [x] REST-Endpunkte, OpenAPI & Idempotency-Anpassung @status("Erledigt") #backend #api !high <!-- id: t-usr-03 -->
+- [x] Rollenabhängige Oberfläche & Route-Guard @status("Erledigt") #frontend #auth !high <!-- id: t-usr-04 -->
+- [x] Admin-Bereich „Benutzer“, erster Login & Konto-Menü @status("Erledigt") #frontend #admin !high <!-- id: t-usr-05 -->
+- [x] Rollen-Routentest, Integrationstests & Anleitungen @status("Erledigt") #qa #docs !medium <!-- id: t-usr-06 -->
+
 ## Abgeschlossene Meilensteine
 
 - [x] Phase 1: Foundation, Governance, ADRs & Scaffolding (v0.1.0) @status("Erledigt") #phase1 !high <!-- id: t-p1-01 -->

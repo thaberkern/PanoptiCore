@@ -120,6 +120,7 @@ func (m *MemoryStore) EnsureUser(_ context.Context, user domain.User) error {
 	}
 	now := time.Now().UTC()
 	user.Email = email
+	user.IsActive = true
 	user.CreatedAt = now
 	user.UpdatedAt = now
 	m.usersByID[user.ID] = user
@@ -176,6 +177,10 @@ func (m *MemoryStore) ListSubscriptions(_ context.Context, filter domain.Subscri
 		if filter.CapabilityLevelNumber > 0 && (s.CapabilityLevelNumber == nil || *s.CapabilityLevelNumber != filter.CapabilityLevelNumber) {
 			continue
 		}
+		if s.UserID != nil {
+			u, ok := m.usersByID[*s.UserID]
+			s.UserInactive = ok && !u.IsActive
+		}
 		out = append(out, s)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
@@ -193,6 +198,9 @@ func (m *MemoryStore) CreateSubscription(_ context.Context, sub domain.Subscript
 		return domain.Subscription{}, fmt.Errorf("%w: invalid subscription role %q", domain.ErrValidation, sub.Role)
 	}
 	if sub.UserID != nil && *sub.UserID != "" {
+		if err := m.checkAssignableLocked("user_id", *sub.UserID); err != nil {
+			return domain.Subscription{}, err
+		}
 		if u, ok := m.usersByID[*sub.UserID]; ok {
 			sub.UserEmail = u.Email
 			sub.UserDisplayName = u.DisplayName
@@ -1018,8 +1026,8 @@ func (m *MemoryStore) CreateComponent(_ context.Context, comp domain.Component, 
 		comp.Attributes = map[string]any{}
 	}
 	if comp.OwnerUserID != nil && *comp.OwnerUserID != "" {
-		if _, exists := m.usersByID[*comp.OwnerUserID]; !exists {
-			return domain.Component{}, fmt.Errorf("%w: owner_user_id not found", domain.ErrValidation)
+		if err := m.checkAssignableLocked("owner_user_id", *comp.OwnerUserID); err != nil {
+			return domain.Component{}, err
 		}
 	} else {
 		comp.OwnerUserID = nil
@@ -1076,8 +1084,11 @@ func (m *MemoryStore) UpdateComponent(_ context.Context, comp domain.Component, 
 	existing.ParentID = comp.ParentID
 	existing.OwnerTeamID = comp.OwnerTeamID
 	if comp.OwnerUserID != nil && *comp.OwnerUserID != "" {
-		if _, exists := m.usersByID[*comp.OwnerUserID]; !exists {
-			return domain.Component{}, fmt.Errorf("%w: owner_user_id not found", domain.ErrValidation)
+		// An inactive owner may stay, but cannot be newly assigned.
+		if existing.OwnerUserID == nil || *existing.OwnerUserID != *comp.OwnerUserID {
+			if err := m.checkAssignableLocked("owner_user_id", *comp.OwnerUserID); err != nil {
+				return domain.Component{}, err
+			}
 		}
 		uid := *comp.OwnerUserID
 		existing.OwnerUserID = &uid

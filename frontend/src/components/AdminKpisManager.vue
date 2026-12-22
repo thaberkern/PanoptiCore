@@ -256,7 +256,7 @@ onMounted(loadAll);
         </td>
         <td class="pc-row-actions">
           <HIconButton :icon="iconTarget" :label="t('kpiAdmin.setTarget')" @click="openTargetDialog(k.id)" />
-          <HIconButton :icon="iconTrash" :label="t('common.delete')" tone="danger" @click="removeKPI(k)" />
+          <HIconButton v-if="authStore.isAdmin" :icon="iconTrash" :label="t('common.delete')" tone="danger" @click="removeKPI(k)" />
         </td>
       </tr>
     </HTable>

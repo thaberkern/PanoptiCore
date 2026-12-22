@@ -552,58 +552,6 @@ td.pc-row-actions {
   cursor: pointer;
 }
 
-/* Settings layout: sub navigation left, content right (Admin) */
-.pc-settings {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  gap: 1.5rem;
-  align-items: start;
-}
-.pc-subnav {
-  position: sticky;
-  top: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-.pc-subnav__label {
-  padding: 0.6rem 0.75rem 0.3rem;
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.pc-subnav__item {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  width: 100%;
-  padding: 0.45rem 0.75rem;
-  border: none;
-  border-radius: var(--pc-radius);
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 0.15s, color 0.15s;
-}
-.pc-subnav__item:hover {
-  background: var(--hover);
-  color: var(--foreground);
-}
-.pc-subnav__item.is-active {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-.pc-subnav__item:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
 /* Modal */
 .pc-modal-backdrop {
   position: fixed;
@@ -671,23 +619,6 @@ td.pc-row-actions {
 }
 
 @media (max-width: 960px) {
-  .pc-settings {
-    grid-template-columns: 1fr;
-  }
-  .pc-subnav {
-    position: static;
-    flex-direction: row;
-    overflow-x: auto;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 0.5rem;
-  }
-  .pc-subnav__label {
-    display: none;
-  }
-  .pc-subnav__item {
-    width: auto;
-    white-space: nowrap;
-  }
   .pc-grid-2 {
     grid-template-columns: 1fr;
   }

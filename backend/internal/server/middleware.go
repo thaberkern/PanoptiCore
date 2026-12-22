@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"io"
 	"math"
@@ -271,7 +272,9 @@ func withIdempotency(next http.Handler) http.Handler {
 			return
 		}
 
-		cacheKey := r.URL.Path + "|" + key
+		// The caller is part of the key, so nobody can replay another user's response.
+		caller := sha256.Sum256([]byte(r.Header.Get("Authorization")))
+		cacheKey := r.URL.Path + "|" + hex.EncodeToString(caller[:]) + "|" + key
 		now := time.Now()
 
 		mu.Lock()
@@ -293,7 +296,8 @@ func withIdempotency(next http.Handler) http.Handler {
 		rec := &idempotencyRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
 
-		if rec.status >= 200 && rec.status < 300 {
+		// Responses with secrets are marked no-store and must not be kept.
+		if rec.status >= 200 && rec.status < 300 && w.Header().Get("Cache-Control") != "no-store" {
 			mu.Lock()
 			entries[cacheKey] = idempotencyEntry{
 				status:      rec.status,

@@ -15,6 +15,8 @@ tags:
     description: Liveness, readiness, and OpenAPI contract discovery
   - name: Auth
     description: Authentication and principal inspection
+  - name: Users
+    description: Local user management (SPEC-0023)
   - name: MetaModel
     description: Self-describing EAM/ARM types, relation types, and attributes
   - name: Components
@@ -199,10 +201,196 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /auth/password:
+    put:
+      tags: [Auth]
+      summary: Change your own password
+      description: Ends all other sessions. Only available with the local auth provider.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "200":
+          description: New token pair
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /admin/users:
+    get:
+      tags: [Users]
+      summary: List users with role, status and number of owned Fact Sheets
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: role, in: query, schema: { $ref: "#/components/schemas/Role" } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/UserStatus" } }
+        - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 200 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        "200":
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ManagedUser"
+                  total: { type: integer }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Users]
+      summary: Create a user with a one-time password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "201":
+          description: One-time password, shown only in this response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OneTimePassword"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /admin/users/{id}:
+    patch:
+      tags: [Users]
+      summary: Change name and role
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+      responses:
+        "200":
+          description: Changed user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedUserSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /admin/users/{id}/reset-password:
+    post:
+      tags: [Users]
+      summary: Issue a new one-time password and end all sessions
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                revoke_tokens: { type: boolean, default: false }
+      responses:
+        "200":
+          description: One-time password, shown only in this response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OneTimePassword"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /admin/users/{id}/deactivate:
+    post:
+      tags: [Users]
+      summary: Deactivate a user, end all sessions and revoke all tokens
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Deactivated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedUserSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /admin/users/{id}/reactivate:
+    post:
+      tags: [Users]
+      summary: Reactivate a user with a new one-time password
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: One-time password, shown only in this response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OneTimePassword"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /users:
     get:
-      tags: [Auth]
-      summary: List users
+      tags: [Users]
+      summary: Find active users, for example as asset owner
       responses:
         "200":
           description: List of users
@@ -215,7 +403,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: "#/components/schemas/User"
+                      $ref: "#/components/schemas/UserReference"
 
   /metamodel:
     get:
@@ -1439,6 +1627,9 @@ components:
         roles:
           type: array
           items: { $ref: "#/components/schemas/Role" }
+        must_change_password:
+          type: boolean
+          description: The session may only change the one-time password
 
     TokenPair:
       type: object
@@ -1449,18 +1640,68 @@ components:
         expires_in: { type: integer, format: int64 }
         principal: { $ref: "#/components/schemas/Principal" }
 
-    User:
+    UserReference:
       type: object
-      required: [id, email, display_name, roles, created_at, updated_at]
+      required: [id, email, display_name, can_confirm_seal]
       properties:
         id: { type: string }
         email: { type: string, format: email }
         display_name: { type: string }
-        roles:
-          type: array
-          items: { $ref: "#/components/schemas/Role" }
-        created_at: { type: string, format: date-time }
-        updated_at: { type: string, format: date-time }
+        can_confirm_seal: { type: boolean, description: False for viewers }
+
+    UserStatus:
+      type: string
+      enum: [active, password_pending, inactive]
+
+    ManagedUserSummary:
+      type: object
+      required: [id, email, display_name, role, status]
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        display_name: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        status: { $ref: "#/components/schemas/UserStatus" }
+
+    ManagedUser:
+      allOf:
+        - $ref: "#/components/schemas/ManagedUserSummary"
+        - type: object
+          required: [owned_components, created_at, updated_at]
+          properties:
+            last_login_at: { type: string, format: date-time }
+            owned_components: { type: integer }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+
+    CreateUserRequest:
+      type: object
+      required: [email, display_name, role]
+      properties:
+        email: { type: string, format: email }
+        display_name: { type: string, maxLength: 200 }
+        role: { $ref: "#/components/schemas/Role" }
+
+    UpdateUserRequest:
+      type: object
+      properties:
+        display_name: { type: string, maxLength: 200 }
+        role: { $ref: "#/components/schemas/Role" }
+
+    OneTimePassword:
+      type: object
+      required: [user_id, one_time_password, expires_at]
+      properties:
+        user_id: { type: string }
+        one_time_password: { type: string }
+        expires_at: { type: string, format: date-time }
+
+    ChangePasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password: { type: string }
+        new_password: { type: string, minLength: 12, description: At most 72 bytes }
 
     Component:
       type: object

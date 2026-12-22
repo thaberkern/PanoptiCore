@@ -103,21 +103,21 @@ func (s *PostgresStore) EnsureUser(ctx context.Context, user domain.User) error 
 
 func (s *PostgresStore) GetUserByEmail(ctx context.Context, email string) (domain.User, error) {
 	return s.scanUser(s.pool.QueryRow(ctx, `
-		SELECT id, email, display_name, password_hash, roles, created_at, updated_at
+		SELECT `+userSelectCols+`
 		FROM users WHERE email = $1
 	`, strings.ToLower(strings.TrimSpace(email))))
 }
 
 func (s *PostgresStore) GetUserByID(ctx context.Context, id domain.UserID) (domain.User, error) {
 	return s.scanUser(s.pool.QueryRow(ctx, `
-		SELECT id, email, display_name, password_hash, roles, created_at, updated_at
+		SELECT `+userSelectCols+`
 		FROM users WHERE id = $1
 	`, string(id)))
 }
 
 func (s *PostgresStore) ListUsers(ctx context.Context) ([]domain.User, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, email, display_name, password_hash, roles, created_at, updated_at
+		SELECT `+userSelectCols+`
 		FROM users ORDER BY display_name ASC
 	`)
 	if err != nil {
@@ -156,7 +156,8 @@ func (s *PostgresStore) ListSubscriptions(ctx context.Context, filter domain.Sub
 	}
 
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, component_id, capability_level_number, user_id, external_subject, user_email, user_display_name, role, created_at
+		SELECT id, component_id, capability_level_number, user_id, external_subject, user_email, user_display_name, role, created_at,
+		       EXISTS(SELECT 1 FROM users u WHERE u.id = subscriptions.user_id AND NOT u.is_active)
 		FROM subscriptions WHERE `+strings.Join(where, " AND ")+` ORDER BY created_at DESC
 	`, args...)
 	if err != nil {
@@ -183,6 +184,9 @@ func (s *PostgresStore) CreateSubscription(ctx context.Context, sub domain.Subsc
 		return domain.Subscription{}, fmt.Errorf("%w: invalid subscription role %q", domain.ErrValidation, sub.Role)
 	}
 	if sub.UserID != nil && *sub.UserID != "" {
+		if err := s.checkAssignable(ctx, "user_id", *sub.UserID); err != nil {
+			return domain.Subscription{}, err
+		}
 		if u, err := s.GetUserByID(ctx, *sub.UserID); err == nil {
 			sub.UserEmail = u.Email
 			sub.UserDisplayName = u.DisplayName
@@ -199,7 +203,7 @@ func (s *PostgresStore) CreateSubscription(ctx context.Context, sub domain.Subsc
 	row := s.pool.QueryRow(ctx, `
 		INSERT INTO subscriptions (id, component_id, capability_level_number, user_id, external_subject, user_email, user_display_name, role)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		RETURNING id, component_id, capability_level_number, user_id, external_subject, user_email, user_display_name, role, created_at
+		RETURNING id, component_id, capability_level_number, user_id, external_subject, user_email, user_display_name, role, created_at, FALSE
 	`, sub.ID, nullableComponentID(sub.ComponentID), sub.CapabilityLevelNumber, uid, sub.ExternalSubject, sub.UserEmail, sub.UserDisplayName, string(sub.Role))
 	return scanSubscription(row)
 }
@@ -222,7 +226,7 @@ func scanSubscription(row scannable) (domain.Subscription, error) {
 		uid   *string
 		role  string
 	)
-	if err := row.Scan(&sub.ID, &cid, &sub.CapabilityLevelNumber, &uid, &sub.ExternalSubject, &sub.UserEmail, &sub.UserDisplayName, &role, &sub.CreatedAt); err != nil {
+	if err := row.Scan(&sub.ID, &cid, &sub.CapabilityLevelNumber, &uid, &sub.ExternalSubject, &sub.UserEmail, &sub.UserDisplayName, &role, &sub.CreatedAt, &sub.UserInactive); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Subscription{}, domain.ErrNotFound
 		}
@@ -238,26 +242,6 @@ func scanSubscription(row scannable) (domain.Subscription, error) {
 	}
 	sub.Role = domain.SubscriptionRole(role)
 	return sub, nil
-}
-
-func (s *PostgresStore) scanUser(row pgx.Row) (domain.User, error) {
-	var (
-		u     domain.User
-		id    string
-		roles []string
-	)
-	if err := row.Scan(&id, &u.Email, &u.DisplayName, &u.PasswordHash, &roles, &u.CreatedAt, &u.UpdatedAt); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.User{}, domain.ErrNotFound
-		}
-		return domain.User{}, fmt.Errorf("scanning user: %w", err)
-	}
-	u.ID = domain.UserID(id)
-	u.Roles = make([]domain.Role, len(roles))
-	for i, r := range roles {
-		u.Roles[i] = domain.Role(r)
-	}
-	return u, nil
 }
 
 func (s *PostgresStore) GetMetaModel(ctx context.Context) (domain.MetaModel, error) {
@@ -1550,6 +1534,11 @@ func (s *PostgresStore) CreateComponent(ctx context.Context, comp domain.Compone
 			return domain.Component{}, valErr
 		}
 	}
+	if comp.OwnerUserID != nil && *comp.OwnerUserID != "" {
+		if err := s.checkAssignable(ctx, "owner_user_id", *comp.OwnerUserID); err != nil {
+			return domain.Component{}, err
+		}
+	}
 	if comp.ID == "" {
 		comp.ID = domain.ComponentID(uuid.NewString())
 	}
@@ -1608,6 +1597,21 @@ func (s *PostgresStore) UpdateComponent(ctx context.Context, comp domain.Compone
 		return domain.Component{}, fmt.Errorf("starting tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
+	if comp.OwnerUserID != nil && *comp.OwnerUserID != "" {
+		// An inactive owner may stay, but cannot be newly assigned.
+		var unchanged bool
+		if err := tx.QueryRow(ctx, `
+			SELECT EXISTS(SELECT 1 FROM components WHERE id = $1 AND owner_user_id::text = $2)
+		`, string(comp.ID), string(*comp.OwnerUserID)).Scan(&unchanged); err != nil {
+			return domain.Component{}, fmt.Errorf("checking owner: %w", err)
+		}
+		if !unchanged {
+			if err := s.checkAssignable(ctx, "owner_user_id", *comp.OwnerUserID); err != nil {
+				return domain.Component{}, err
+			}
+		}
+	}
 
 	datesJSON, _ := json.Marshal(comp.LifecycleDates)
 	attrsJSON, _ := json.Marshal(comp.Attributes)

@@ -1,8 +1,21 @@
 # Admin Configuration Guide
 
-Users with the **`Admin`** role access the administration workspace at **`/admin`**. All meta-model changes take effect immediately across the Web UI, REST API, and MCP server.
+Users with the **`Admin`** role access the administration workspace at **`/admin`**. Architects see only *KPIs & targets* there. All meta-model changes take effect immediately across the Web UI, REST API, and MCP server.
 
-The left sub-navigation groups the settings into **Metamodel**, **Governance**, and **Data**. Each section has its own deep link (`/admin?section=<key>`, e.g. `/admin?section=kpis`). New entries and edits open in a dialog; deletions always ask for confirmation.
+The tabs **Users**, **Metamodel**, **Governance**, and **Data** group the settings; the switch below the tabs selects a section. Each section has its own deep link (`/admin?section=<key>`, e.g. `/admin?section=kpis`). New entries and edits open in a dialog; deletions always ask for confirmation.
+
+## Users & Roles
+
+Under **Admin → Users** (`?section=users`), available with `AUTH_PROVIDER=local`:
+
+![Admin users](/images/admin-users.png)
+- **Create:** Enter name, email and role. PanoptiCore shows a one-time password once; hand it over to the user. It expires after 7 days and must be replaced at the first login.
+- **Edit:** Change name and role. The email is fixed because the version history refers to it. A new role applies with the user's next request.
+- **Reset password:** Ends all sessions of the user and shows a new one-time password. Optionally revokes the user's API tokens.
+- **Deactivate:** Blocks sign-in, sessions and API tokens at once. Ownership and history stay; affected Fact Sheets show the owner as *inactive* and count as Fact Sheets without owner in KPIs. The number in the *Fact Sheets* column opens them in the inventory.
+- **Reactivate:** Restores the account with a new one-time password. Revoked API tokens stay revoked.
+
+You cannot deactivate yourself or change your own role, and at least one active admin always remains. The permissions of each role are listed in the [User Guide](/user-guide/#roles-permissions). To recover a lost admin account, see the [Operator Guide](/operator-guide/#recovering-admin-access).
 
 ## 1. Capability Levels & Reordering
 

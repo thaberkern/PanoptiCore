@@ -29,6 +29,7 @@ type UserSummary struct {
 	ID          UserID `json:"id"`
 	DisplayName string `json:"display_name"`
 	Email       string `json:"email"`
+	Inactive    bool   `json:"inactive,omitempty"`
 }
 
 // QualitySealTypeInterval configures the default confirmation interval for an Asset Type or Capability Level.

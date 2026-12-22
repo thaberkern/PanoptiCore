@@ -7,6 +7,7 @@ export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: "/login", name: "login", component: LoginView, meta: { public: true } },
+    { path: "/password", name: "password", component: () => import("@/views/ChangePasswordView.vue") },
     { path: "/", name: "dashboard", component: DashboardView },
     {
       path: "/inventory",
@@ -45,6 +46,7 @@ router.beforeEach(async (to) => {
   const authStore = useAuthStore();
   if (!authStore.isAuthenticated) {
     authStore.restoreSession();
+    if (!isTokenExpired(authStore.accessToken)) void authStore.syncPrincipal();
   }
   if (!to.meta.public) {
     if (!authStore.isAuthenticated) {
@@ -59,6 +61,12 @@ router.beforeEach(async (to) => {
           query: { reason: "session_expired", redirect: to.fullPath },
         };
       }
+    }
+    if (authStore.principal?.mustChangePassword && to.name !== "password") {
+      return { name: "password", query: { redirect: to.fullPath } };
+    }
+    if (to.name === "admin" && !authStore.canManageKpis) {
+      return { name: "dashboard" };
     }
   }
   return true;

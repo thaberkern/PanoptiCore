@@ -179,7 +179,7 @@ onMounted(loadCandidates);
       </template>
       <template #actions>
         <HButton :label="t('arm.exportSvgAction')" variant="secondary" @click="handleExportSvg" />
-        <HButton :label="t('arm.pinAction')" @click="handlePinLayout" />
+        <HButton v-if="authStore.canEdit" :label="t('arm.pinAction')" @click="handlePinLayout" />
       </template>
     </PageHeader>
 

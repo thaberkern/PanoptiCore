@@ -59,14 +59,6 @@ const statusMessage = ref("");
 const errorMessage = ref("");
 const saving = ref(false);
 
-const canWrite = computed(
-  () =>
-    authStore.hasRole("Contributor") ||
-    authStore.hasRole("Architect") ||
-    authStore.hasRole("Admin"),
-);
-const canDelete = computed(() => authStore.hasRole("Architect") || authStore.hasRole("Admin"));
-
 const smartOptions = computed<SmartRelationOption[]>(() =>
   buildSmartRelationOptions(props.component.type, props.metaRelationTypes, locale.value),
 );
@@ -260,7 +252,7 @@ onMounted(loadAllComponents);
 
 <template>
   <div class="pc-page rel-mgr">
-    <div v-if="canWrite && smartOptions.length > 0" class="pc-toolbar">
+    <div v-if="authStore.canEdit && smartOptions.length > 0" class="pc-toolbar">
       <span class="pc-hint">{{ t("relationsUi.hint") }}</span>
       <span class="pc-toolbar__spacer" />
       <HButton
@@ -270,7 +262,7 @@ onMounted(loadAllComponents);
       />
     </div>
 
-    <div v-if="canWrite && smartOptions.length > 0 && showAddForm" class="pc-section pc-section--tinted">
+    <div v-if="authStore.canEdit && smartOptions.length > 0 && showAddForm" class="pc-section pc-section--tinted">
       <form class="rel-mgr__form" @submit.prevent="handleAddRelation">
         <div class="rel-mgr__row">
           <label class="pc-field">
@@ -390,7 +382,7 @@ onMounted(loadAllComponents);
           <th>{{ t("relationsUi.relationType") }}</th>
           <th>{{ t("relationsUi.linkedEntity") }}</th>
           <th>{{ t("detail.colVersion") }}</th>
-          <th v-if="canDelete" class="rel-mgr__th-actions"><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
+          <th v-if="authStore.canDelete" class="rel-mgr__th-actions"><span class="pc-sr-only">{{ t("admin.colActions") }}</span></th>
         </tr>
       </template>
 
@@ -416,7 +408,7 @@ onMounted(loadAllComponents);
           </div>
         </td>
         <td class="pc-muted">v{{ rel.version }}</td>
-        <td v-if="canDelete">
+        <td v-if="authStore.canDelete">
           <div class="pc-row-actions">
             <HIconButton
               :icon="iconTrash"

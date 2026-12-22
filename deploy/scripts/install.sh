@@ -103,7 +103,7 @@ if [[ ! -f "${ENV_FILE}" ]]; then
   gen_admin_pw="$(openssl rand -hex 16)"
 
   if [[ "${NON_INTERACTIVE}" != "true" ]]; then
-    read -r -p "Admin Email [[EMAIL_REDACTED]]: " input_email || true
+    read -r -p "Admin Email [admin@panopticore.local]: " input_email || true
     read -r -p "Public App Base URL [http://localhost:5173]: " input_base_url || true
     if [[ -n "${input_email:-}" ]]; then
       set_env_var "${ENV_FILE}" "ADMIN_EMAIL" "${input_email}"
@@ -120,7 +120,7 @@ if [[ ! -f "${ENV_FILE}" ]]; then
 
   log_info "Generated secure secrets in ${ENV_FILE} (chmod 600)."
   if [[ -z "${ADMIN_PASSWORD:-}" ]]; then
-    log_info "Initial Admin Password: ${gen_admin_pw} (please change after first login)"
+    log_info "Initial Admin Password: ${gen_admin_pw} (change it after the first login: avatar menu, "Change password")"
   fi
 else
   log_info "Existing ${ENV_FILE} found; preserving configuration."
@@ -136,5 +136,6 @@ compose_cmd "${APP_DIR}" up -d --remove-orphans
 wait_for_health "${API_PORT:-8080}" 45
 
 log_info "Installation complete."
+log_info "Add more users in the web UI under Admin > Users."
 log_info "Frontend: http://127.0.0.1:${FRONTEND_PORT:-5173}"
 log_info "Backend:  http://127.0.0.1:${API_PORT:-8080}"

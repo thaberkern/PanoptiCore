@@ -33,7 +33,7 @@ func RunOnce(ctx context.Context, logger *slog.Logger, repo store.Repository, ma
 	}
 
 	for _, comp := range due {
-		if comp.OwnerUser == nil || strings.TrimSpace(comp.OwnerUser.Email) == "" || comp.QualitySealExpiresAt == nil {
+		if comp.OwnerUser == nil || comp.OwnerUser.Inactive || strings.TrimSpace(comp.OwnerUser.Email) == "" || comp.QualitySealExpiresAt == nil {
 			continue
 		}
 		factSheetURL := fmt.Sprintf("%s/components/%s?action=confirm-seal", baseURL, comp.ID)

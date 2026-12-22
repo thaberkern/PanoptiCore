@@ -52,16 +52,18 @@ func (s *PostgresStore) enrichComponents(ctx context.Context, items []domain.Com
 		for id := range userIDSet {
 			ids = append(ids, id)
 		}
-		rows, qErr := s.pool.Query(ctx, `SELECT id::text, display_name, email FROM users WHERE id = ANY($1::uuid[])`, ids)
+		rows, qErr := s.pool.Query(ctx, `SELECT id::text, display_name, email, NOT is_active FROM users WHERE id = ANY($1::uuid[])`, ids)
 		if qErr == nil {
 			defer rows.Close()
 			for rows.Next() {
 				var uid, name, email string
-				if scanErr := rows.Scan(&uid, &name, &email); scanErr == nil {
+				var inactive bool
+				if scanErr := rows.Scan(&uid, &name, &email, &inactive); scanErr == nil {
 					u := domain.UserSummary{
 						ID:          domain.UserID(uid),
 						DisplayName: name,
 						Email:       email,
+						Inactive:    inactive,
 					}
 					usersByID[u.ID] = u
 				}
@@ -119,23 +121,24 @@ func (s *PostgresStore) SearchUsers(ctx context.Context, query string, limit, of
 	var err error
 	if q != "" {
 		like := "%" + q + "%"
-		if err = s.pool.QueryRow(ctx, `SELECT COUNT(*) FROM users WHERE display_name ILIKE $1 OR email ILIKE $1`, like).Scan(&total); err != nil {
+		if err = s.pool.QueryRow(ctx, `SELECT COUNT(*) FROM users WHERE is_active AND (display_name ILIKE $1 OR email ILIKE $1)`, like).Scan(&total); err != nil {
 			return nil, 0, fmt.Errorf("counting users: %w", err)
 		}
 		rows, err = s.pool.Query(ctx, `
-			SELECT id, email, display_name, password_hash, roles, created_at, updated_at
+			SELECT `+userSelectCols+`
 			FROM users
-			WHERE display_name ILIKE $1 OR email ILIKE $1
+			WHERE is_active AND (display_name ILIKE $1 OR email ILIKE $1)
 			ORDER BY LOWER(display_name) ASC
 			LIMIT $2 OFFSET $3
 		`, like, limit, offset)
 	} else {
-		if err = s.pool.QueryRow(ctx, `SELECT COUNT(*) FROM users`).Scan(&total); err != nil {
+		if err = s.pool.QueryRow(ctx, `SELECT COUNT(*) FROM users WHERE is_active`).Scan(&total); err != nil {
 			return nil, 0, fmt.Errorf("counting users: %w", err)
 		}
 		rows, err = s.pool.Query(ctx, `
-			SELECT id, email, display_name, password_hash, roles, created_at, updated_at
+			SELECT `+userSelectCols+`
 			FROM users
+			WHERE is_active
 			ORDER BY LOWER(display_name) ASC
 			LIMIT $1 OFFSET $2
 		`, limit, offset)

@@ -24,4 +24,5 @@ func TestPostgresStoreIntegration(t *testing.T) {
 	defer pgStore.Close()
 
 	RunRepositoryContractSuite(t, pgStore)
+	RunUserContractSuite(t, pgStore)
 }

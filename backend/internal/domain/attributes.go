@@ -115,6 +115,7 @@ type Subscription struct {
 	ExternalSubject       string           `json:"external_subject,omitempty"`
 	UserEmail             string           `json:"user_email"`
 	UserDisplayName       string           `json:"user_display_name"`
+	UserInactive          bool             `json:"user_inactive,omitempty"`
 	Role                  SubscriptionRole `json:"role"`
 	CreatedAt             time.Time        `json:"created_at"`
 }

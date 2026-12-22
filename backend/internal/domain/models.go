@@ -42,17 +42,6 @@ var (
 	ErrForbidden       = errors.New("forbidden")
 )
 
-// User represents a local user record (Phase 1 auth).
-type User struct {
-	ID           UserID    `json:"id"`
-	Email        string    `json:"email"`
-	DisplayName  string    `json:"display_name"`
-	PasswordHash string    `json:"-"`
-	Roles        []Role    `json:"roles"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
-}
-
 // MetaType defines a Fact Sheet node class in the meta-model.
 type MetaType struct {
 	Key         string         `json:"key"`

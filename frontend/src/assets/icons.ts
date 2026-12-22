@@ -23,3 +23,21 @@ export const iconTarget: IconPaths = [
   "M2 12h4",
   "M18 12h4",
 ];
+export const iconKey: IconPaths = [
+  "M12 15.5a4.5 4.5 0 1 1-9 0a4.5 4.5 0 1 1 9 0",
+  "m10.7 12.3 8.8-8.8",
+  "m16 7 3 3",
+];
+
+export const iconUserOff: IconPaths = [
+  "M13 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0",
+  "M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2",
+  "m17 8 5 5",
+  "m22 8-5 5",
+];
+
+export const iconUserOn: IconPaths = [
+  "M13 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0",
+  "M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2",
+  "m16 11 2 2 4-4",
+];

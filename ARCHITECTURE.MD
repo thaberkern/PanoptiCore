@@ -66,6 +66,7 @@ PanoptiCore is an Enterprise Architecture Management (EAM) platform inspired by 
 | [SPEC-0020](./spec/0020-operator-and-user-documentation.md) | Operator & User Documentation: English VitePress portal in Harbor Mint design hosted on GitHub Pages, covering End-User, Admin, Operator (Docker Compose, Kubernetes, Cloud Foundry), and REST/MCP Integration guides |
 | [SPEC-0021](./spec/0021-harbor-ui-consistency.md) | Harbor UI Consistency & Usability: shared `harbor-ui.css` layer and `pc-*` primitives, PageHeader, single-row toolbars, dialogs for create/edit, confirmed deletes, Admin settings navigation, complete DE/EN i18n |
 | [SPEC-0022](./spec/0022-harbor-vue-component-library.md) | Harbor Vue Component Library & Onyx Removal: own `H*` components modeled on StockHarbor, Harbor tokens and local icons, migration of all views, removal of `sit-onyx` |
+| [SPEC-0023](./spec/0023-local-user-management.md) | Local User Management & Roles: four roles, one-time passwords, deactivation with immediate effect, role-aware UI |
 
 ## Integration & Developer Guides
 

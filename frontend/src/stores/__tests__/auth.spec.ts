@@ -26,7 +26,8 @@ describe("useAuthStore", () => {
     const store = useAuthStore();
     expect(store.provider).toBe("local");
     expect(store.isAuthenticated).toBe(false);
-    expect(store.hasRole("Architect")).toBe(false);
+    expect(store.role).toBe("");
+    expect(store.canEdit).toBe(false);
   });
 
   it("sets and clears session with role checks", () => {
@@ -39,10 +40,19 @@ describe("useAuthStore", () => {
     });
 
     expect(store.isAuthenticated).toBe(true);
-    expect(store.hasRole("Architect")).toBe(true);
-    expect(store.hasRole("Admin")).toBe(false);
+    expect(store.role).toBe("Architect");
+    expect(store.canEdit).toBe(true);
+    expect(store.canManageKpis).toBe(true);
+    expect(store.isAdmin).toBe(false);
 
     store.clearSession();
     expect(store.isAuthenticated).toBe(false);
+  });
+
+  it("uses the highest of several roles", () => {
+    const store = useAuthStore();
+    store.setSession("jwt", { userId: "u", email: "a@example.org", displayName: "A", roles: ["Viewer", "Admin", "Contributor"] });
+    expect(store.role).toBe("Admin");
+    expect(store.isAdmin).toBe(true);
   });
 });

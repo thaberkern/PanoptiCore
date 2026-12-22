@@ -41,7 +41,6 @@ Loaded after `mokka-theme.css` from `main.scss`. It contains:
 | `pc-list` | Expandable record lists (ADRs) |
 | `pc-modal-backdrop`/`pc-modal` | Create/edit dialogs |
 | `pc-alert`, `pc-badge`, `pc-empty`, `pc-hint`, `pc-muted`, `pc-mono` | Feedback and text |
-| `pc-settings`/`pc-subnav` | Settings layout with grouped left navigation |
 | `pc-row-actions`, `pc-icon-btn` | Icon-only row actions |
 
 ---
@@ -54,7 +53,7 @@ Loaded after `mokka-theme.css` from `main.scss`. It contains:
 4. **Icon row actions.** Edit/delete/move in tables are `OnyxIconButton`s with accessible labels.
 5. **Confirm destructive actions.** All delete actions go through `confirmDelete()` (`composables/confirmDelete.ts`), rendered once by `ConfirmDialog.vue` in `App.vue`.
 6. **Router links.** Internal navigation uses `RouterLink` (`/inventory/:id`), never `OnyxLink`/`href`.
-7. **Admin as settings.** `AdminView` uses `pc-settings` with sub-navigation groups *Metamodel*, *Governance*, *Data*; the active section is reflected in `?section=` for deep links.
+7. **Admin as settings.** `AdminView` has one tab each for *Users*, *Metamodel*, *Governance* and *Data* and a `pc-seg` switch for the sections of the active tab; the active section is reflected in `?section=` for deep links.
 8. **Full i18n.** All user-facing strings live in `src/i18n/index.ts` (EN + DE), including error fallbacks.
 9. **Shared ADR form.** `AdrForm.vue` is used by the ADR directory and the fact-sheet ADR tab (same fields, incl. decision date and tags).
 10. **No silent data loss.** Pages with an edit form use `useUnsavedChanges()`; leaving with unsaved input asks first. The save bar stays in view.

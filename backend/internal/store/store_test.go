@@ -24,6 +24,11 @@ func RunRepositoryContractSuite(t *testing.T, repo store.Repository) {
 	require.NoError(t, err)
 	require.NotEmpty(t, users)
 	admin := users[0]
+	for _, u := range users {
+		if u.IsActive && u.Role() == domain.RoleAdmin {
+			admin = u
+		}
+	}
 
 	byID, err := repo.GetUserByID(ctx, admin.ID)
 	require.NoError(t, err)

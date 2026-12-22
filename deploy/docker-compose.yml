@@ -29,7 +29,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       AUTH_PROVIDER: ${AUTH_PROVIDER:-local}
       JWT_SECRET: ${JWT_SECRET:-panopticore-dev-secret-change-in-production}
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-[EMAIL_REDACTED]}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@panopticore.local}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:5173}
@@ -39,7 +39,7 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_FROM: ${SMTP_FROM:-[EMAIL_REDACTED]}
+      SMTP_FROM: ${SMTP_FROM:-noreply@example.com}
       SMTP_TLS: ${SMTP_TLS:-true}
       GOMEMLIMIT: "400MiB"
       DB_MAX_CONNS: "25"

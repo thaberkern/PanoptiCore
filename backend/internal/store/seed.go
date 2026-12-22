@@ -19,18 +19,23 @@ func SeedDefaults(ctx context.Context, repo Repository, adminEmail, adminPasswor
 		adminPassword = "admin123"
 	}
 
-	hash, err := auth.HashPassword(adminPassword)
+	adminExists, err := hasActiveAdmin(ctx, repo)
 	if err != nil {
-		return fmt.Errorf("hashing seed admin password: %w", err)
+		return fmt.Errorf("checking for an active admin: %w", err)
 	}
-
-	if err := repo.EnsureUser(ctx, domain.User{
-		Email:        adminEmail,
-		DisplayName:  "PanoptiCore Admin",
-		PasswordHash: hash,
-		Roles:        []domain.Role{domain.RoleAdmin, domain.RoleArchitect},
-	}); err != nil {
-		return fmt.Errorf("seeding admin user: %w", err)
+	if !adminExists {
+		hash, err := auth.HashPassword(adminPassword)
+		if err != nil {
+			return fmt.Errorf("hashing seed admin password: %w", err)
+		}
+		if err := repo.EnsureUser(ctx, domain.User{
+			Email:        adminEmail,
+			DisplayName:  "PanoptiCore Admin",
+			PasswordHash: hash,
+			Roles:        []domain.Role{domain.RoleAdmin},
+		}); err != nil {
+			return fmt.Errorf("seeding admin user: %w", err)
+		}
 	}
 
 	if err := seedDefaultKPIs(ctx, repo); err != nil {

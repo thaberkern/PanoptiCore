@@ -32,11 +32,6 @@ const formError = ref("");
 const expandedId = ref("");
 const showCreate = ref(false);
 
-const canWrite = computed(() => {
-  const roles = authStore.principal?.roles ?? [];
-  return roles.includes("Contributor") || roles.includes("Architect") || roles.includes("Admin");
-});
-
 const filteredAdrs = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   return adrs.value.filter((a) => {
@@ -104,7 +99,7 @@ onMounted(loadAll);
   <div class="pc-page">
     <PageHeader :title="t('adr.pageTitle')" :count="adrs.length">
       <template #actions>
-        <HButton v-if="canWrite" :label="t('adr.newAction')" @click="openCreate" />
+        <HButton v-if="authStore.canEdit" :label="t('adr.newAction')" @click="openCreate" />
       </template>
     </PageHeader>
 
@@ -156,7 +151,7 @@ onMounted(loadAll);
       </span>
       <p class="pc-empty__title">{{ t("adr.emptyTitle") }}</p>
       <p class="pc-empty__text">{{ t("adr.emptyText") }}</p>
-      <HButton v-if="canWrite && adrs.length === 0" :label="t('adr.newAction')" @click="openCreate" />
+      <HButton v-if="authStore.canEdit && adrs.length === 0" :label="t('adr.newAction')" @click="openCreate" />
     </div>
 
     <div v-else class="pc-list">

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { RouterLink } from "vue-router";
 import { HButton } from "@/components/ui";
 import { confirmState, settleConfirm } from "@/composables/useConfirm";
 import { vModalEscape } from "@/composables/vModalEscape";
@@ -35,6 +36,9 @@ watch(
         <div>
           <h2 class="pc-modal__title">{{ confirmState.title }}</h2>
           <p v-if="confirmState.message" class="confirm-dialog__msg">{{ confirmState.message }}</p>
+          <RouterLink v-if="confirmState.link" :to="confirmState.link.to" class="pc-name-link confirm-dialog__link" @click="settleConfirm(false)">
+            {{ confirmState.link.label }}
+          </RouterLink>
         </div>
       </div>
       <div class="pc-form-actions">
@@ -83,6 +87,12 @@ watch(
     font-size: 0.875rem;
     line-height: 1.5;
     color: var(--muted);
+  }
+
+  &__link {
+    display: inline-block;
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
   }
 }
 </style>

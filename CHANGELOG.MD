@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-22
+
+### Added
+- **User management (`SPEC-0023`):** Admins create, edit, deactivate and reactivate users under *Admin → Users*, with search, filters, last login and number of owned Fact Sheets.
+- **One-time passwords:** New and reset accounts get a password that is shown once, expires after 7 days and must be replaced at the first login.
+- **Own account:** *Change password* in the avatar menu.
+- **Recovery:** `panopticore-api -reset-admin <email>` issues a new one-time password for an admin.
+- Migration `0015_user_management`.
+
+### Changed
+- **Admin navigation:** Tabs for users, metamodel, governance and data with a switch for their sections replace the long side list; tables use the full width.
+- **Role-aware UI:** Every role sees only the actions it may use; viewers get read-only Fact Sheets. Architects can open *KPIs & targets*.
+- Role changes and deactivation apply with the next request, also to existing sessions and Personal Access Tokens. A token never has more rights than its owner.
+- `GET /api/v1/users` returns active users only and `can_confirm_seal` instead of `roles`.
+- Inactive users are marked, cannot be assigned, receive no reminders and do not count as owners in KPIs.
+- The bootstrap admin is created only if there is no active admin.
+- The sign-in form is prefilled in development builds only.
+
+### Fixed
+- `Idempotency-Key` responses are bound to the caller, so nobody receives another user's response.
+- The Compose stack and `install.sh` used a placeholder instead of a valid default for `ADMIN_EMAIL` and `SMTP_FROM`.
+
 ## [0.18.0] - 2026-12-22
 
 ### Added

@@ -48,7 +48,7 @@ Set production secrets via `cf set-env` (never commit secrets into `manifest.yml
 
 ```bash
 cf set-env panopticore-api JWT_SECRET "$(openssl rand -hex 32)"
-cf set-env panopticore-api ADMIN_EMAIL "[EMAIL_REDACTED]"
+cf set-env panopticore-api ADMIN_EMAIL "admin@example.com"
 cf set-env panopticore-api ADMIN_PASSWORD "<STRONG_ADMIN_PASSWORD>"
 cf set-env panopticore-api APP_BASE_URL "https://panopticore.apps.example.com"
 
@@ -61,7 +61,7 @@ cf set-env panopticore-api REDIS_URL "redis://:<pass>@<host>:<port>"
 ```bash
 cf set-env panopticore-api SMTP_HOST "smtp.example.com"
 cf set-env panopticore-api SMTP_PORT "587"
-cf set-env panopticore-api SMTP_FROM "[EMAIL_REDACTED]"
+cf set-env panopticore-api SMTP_FROM "noreply@example.com"
 ```
 
 ### 5. Map API & MCP Routes and Start

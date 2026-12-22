@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	appVersion      = "0.18.0"
+	appVersion      = "0.19.0"
 	shutdownTimeout = 10 * time.Second
 )
 
@@ -46,6 +46,13 @@ func main() {
 		}
 		os.Exit(0)
 	}
+	if len(os.Args) > 1 && os.Args[1] == "-reset-admin" {
+		if err := resetAdmin(context.Background(), os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "reset-admin:", err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 
 	logger := log.New(
 		log.WithLevel(os.Getenv("LOG_LEVEL")),
@@ -56,6 +63,29 @@ func main() {
 		logger.ErrorContext(context.Background(), "server stopped with error", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
+}
+
+// resetAdmin prints a one-time password for an existing admin (SPEC-0023).
+func resetAdmin(ctx context.Context, args []string) error {
+	if len(args) != 1 {
+		return errors.New("usage: panopticore-api -reset-admin <email>")
+	}
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" {
+		return errors.New("DATABASE_URL is not set")
+	}
+	repo, err := store.NewPostgresStore(ctx, dbURL)
+	if err != nil {
+		return fmt.Errorf("connecting to the database: %w", err)
+	}
+	defer repo.Close()
+
+	password, err := store.ResetAdmin(ctx, repo, args[0])
+	if err != nil {
+		return err
+	}
+	fmt.Printf("One-time password (valid for 7 days): %s\n", password)
+	return nil
 }
 
 func run(logger *slog.Logger) error {

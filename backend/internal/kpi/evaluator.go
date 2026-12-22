@@ -67,7 +67,7 @@ func buildEvalContext(ctx context.Context, repo store.Repository) (*evalContext,
 		ec.relationsByComp[r.TargetID] = append(ec.relationsByComp[r.TargetID], r)
 	}
 	for _, s := range subs {
-		if s.ComponentID != nil && (s.Role == domain.SubRoleResponsible || s.Role == domain.SubRoleAccountable) {
+		if s.ComponentID != nil && !s.UserInactive && (s.Role == domain.SubRoleResponsible || s.Role == domain.SubRoleAccountable) {
 			ec.ownerSubsByComp[*s.ComponentID] = true
 		}
 	}
@@ -409,7 +409,8 @@ func (ec *evalContext) evalMetaRule(c domain.Component, rule domain.FilterRule) 
 	op := strings.ToLower(strings.TrimSpace(rule.Operator))
 	switch rule.Field {
 	case "meta:has_owner":
-		hasOwner := (c.OwnerUserID != nil && *c.OwnerUserID != "") || (c.OwnerTeamID != nil && *c.OwnerTeamID != "") || ec.ownerSubsByComp[c.ID]
+		ownerActive := c.OwnerUser == nil || !c.OwnerUser.Inactive
+		hasOwner := (c.OwnerUserID != nil && *c.OwnerUserID != "" && ownerActive) || (c.OwnerTeamID != nil && *c.OwnerTeamID != "") || ec.ownerSubsByComp[c.ID]
 		expected := toBool(rule.Value)
 		if op == "neq" {
 			return hasOwner != expected

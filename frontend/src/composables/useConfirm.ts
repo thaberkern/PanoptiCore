@@ -1,4 +1,5 @@
 import { reactive } from "vue";
+import type { RouteLocationRaw } from "vue-router";
 
 export interface ConfirmOptions {
   title: string;
@@ -6,6 +7,8 @@ export interface ConfirmOptions {
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
+  /** Leads to more information; following it cancels the dialog. */
+  link?: { to: RouteLocationRaw; label: string };
 }
 
 interface ConfirmState extends ConfirmOptions {
@@ -33,6 +36,7 @@ export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
       confirmLabel: "",
       cancelLabel: "",
       danger: false,
+      link: undefined,
       ...options,
       open: true,
       resolve,

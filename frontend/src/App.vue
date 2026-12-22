@@ -24,7 +24,8 @@ const profileMenuOpen = ref(false);
 const globalSearch = ref("");
 const appVersion = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev";
 
-const isLoginRoute = computed(() => route.name === "login");
+/** Pages without navigation. */
+const isBareRoute = computed(() => route.name === "login" || route.name === "password");
 
 const userDisplayName = computed(
   () => authStore.principal?.displayName ?? t("nav.guestUser"),
@@ -40,7 +41,7 @@ const userInitials = computed(() => {
   return name.slice(0, 2).toUpperCase();
 });
 
-const primaryRole = computed(() => authStore.principal?.roles?.[0] ?? "");
+const roleLabel = computed(() => (authStore.role ? t(`userRoles.${authStore.role}`) : ""));
 
 const themeLabel = computed(() => {
   if (preferences.colorScheme === "dark") return t("nav.themeDark");
@@ -91,7 +92,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <RouterView v-if="isLoginRoute" />
+  <RouterView v-if="isBareRoute" />
 
   <div v-else class="mokka-app">
     <aside class="mokka-side" :class="{ open: mobileMenuOpen }">
@@ -172,7 +173,7 @@ onBeforeUnmount(() => {
           </RouterLink>
         </nav>
 
-        <template v-if="authStore.hasRole('Admin')">
+        <template v-if="authStore.canManageKpis">
           <hr class="mokka-nav-sep" />
           <div class="mokka-nav-label">{{ t("nav.governance") }}</div>
           <nav class="mokka-nav-list" :aria-label="t('nav.governance')">
@@ -239,11 +240,13 @@ onBeforeUnmount(() => {
         </form>
 
         <div class="mokka-top-actions">
-          <span v-if="primaryRole" class="mokka-role-pill">{{ primaryRole }}</span>
+          <span v-if="roleLabel" class="mokka-role-pill">{{ roleLabel }}</span>
           <button
             type="button"
             class="mokka-avatar"
             :title="userDisplayName"
+            :aria-label="t('nav.account', { name: userDisplayName })"
+            :aria-expanded="profileMenuOpen"
             @click.stop="profileMenuOpen = !profileMenuOpen"
           >
             {{ userInitials }}
@@ -253,7 +256,16 @@ onBeforeUnmount(() => {
             <div class="mokka-profile-header">
               <strong>{{ userDisplayName }}</strong>
               <span v-if="authStore.principal">{{ authStore.principal.email }}</span>
+              <span>{{ roleLabel }}</span>
             </div>
+            <RouterLink
+              v-if="authStore.provider === 'local'"
+              :to="{ name: 'password', query: { redirect: route.fullPath } }"
+              class="mokka-menu-item"
+              @click="profileMenuOpen = false"
+            >
+              {{ t("password.title") }}
+            </RouterLink>
             <button type="button" class="mokka-menu-item" @click="cycleTheme">
               {{ t("nav.theme") }}: {{ themeLabel }}
             </button>

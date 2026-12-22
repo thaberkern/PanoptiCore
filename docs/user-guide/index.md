@@ -9,9 +9,15 @@ PanoptiCore enforces Role-Based Access Control (RBAC) across the Web UI, REST AP
 | Role | Capabilities |
 | :--- | :--- |
 | **Viewer** | Read-only access to Dashboard, Inventory, Capability Maps, ARM Diagrams, ADRs, and SBOMs. |
-| **Contributor** | Create and update Fact Sheets, Relations, ADRs, and SBOMs; confirm Quality Seals for owned assets. |
-| **Architect** | Full modeling permissions including pinned ARM diagrams, impact analysis, and cross-domain architecture governance. |
-| **Admin** | Meta-model administration (`/admin`), Capability Levels, Element Types, Custom Attributes, KPIs, ADR Types, Quality Seal intervals, and CSV imports. |
+| **Contributor** | Additionally create and edit Fact Sheets, Relations, SBOMs, ADRs, responsibilities and pinned diagrams; confirm Quality Seals for owned assets. |
+| **Architect** | Additionally delete Fact Sheets, Relations, ADRs and diagrams; maintain KPIs and targets. |
+| **Admin** | Additionally manage [users](/admin-guide/#users-roles), the meta-model, ADR Types, Quality Seal intervals and CSV imports; delete KPIs; confirm any Quality Seal. |
+
+Each user has one role, and the UI shows only the actions that role allows.
+
+### Signing In & Password
+
+An admin creates your account and gives you a one-time password. At the first login you set your own password with at least 12 characters. To change it later, open the menu behind your initials and choose **Change password**; this ends all your other sessions. If you forgot your password, ask an admin to reset it.
 
 ## Navigation & Workspace
 
@@ -24,7 +30,7 @@ PanoptiCore uses a persistent **left vertical sidebar** (`Harbor Mint` navy rail
 - **Capability Map** — Interactive L1–LX hierarchy with Nested Box, Treemap Heatmap, List, and Graph views.
 - **ARM Diagrams** — Auto-generated Operational (`Product`) and Scaled (`Domain`) architecture diagrams.
 - **ADRs** — Global Architecture Decision Record directory (`/adrs`) with full-text search and status filters.
-- **Admin** — Meta-model, KPIs, CSV Import Wizard, ADR Types, and Quality Seal settings (Admin role only).
+- **Admin** — Users, meta-model, KPIs, CSV Import Wizard, ADR Types, and Quality Seal settings (Admins; Architects see KPIs only).
 
 Every page follows the same layout: a page header with the primary actions on the right, a single toolbar row with live search, selects and filters, and compact icon buttons for row actions. Create and edit forms open in dialogs (`Esc` closes them), and every delete asks for confirmation.
 

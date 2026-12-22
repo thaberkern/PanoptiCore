@@ -2,6 +2,8 @@
 import { computed, ref, watchEffect } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import { ApiError } from "@/api/client";
+import { safeRedirect } from "@/utils/redirect";
 import { useAuthStore } from "@/stores/auth";
 import { usePreferencesStore } from "@/stores/preferences";
 
@@ -11,8 +13,9 @@ const preferences = usePreferencesStore();
 const route = useRoute();
 const router = useRouter();
 
-const email = ref("admin" + "@" + "panopticore.local");
-const password = ref("admin123");
+// The seeded development account, never offered in production builds.
+const email = ref(import.meta.env.DEV ? "admin" + "@" + "panopticore.local" : "");
+const password = ref(import.meta.env.DEV ? "admin123" : "");
 const errorMessage = ref("");
 const loading = ref(false);
 
@@ -22,22 +25,14 @@ watchEffect(() => {
   document.title = `${t("login.submit")} · PanoptiCore`;
 });
 
-function resolveSafeRedirect(): string {
-  const raw = route.query.redirect;
-  if (typeof raw === "string" && raw.startsWith("/") && !raw.startsWith("//") && !raw.startsWith("/login")) {
-    return raw;
-  }
-  return "/inventory";
-}
-
 async function handleSubmit() {
   errorMessage.value = "";
   loading.value = true;
   try {
     await authStore.loginLocal(email.value, password.value);
-    await router.replace(resolveSafeRedirect());
+    await router.replace(safeRedirect(route.query.redirect, "/inventory"));
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : t("login.failed");
+    errorMessage.value = err instanceof ApiError && err.status === 401 ? t("login.invalid") : t("login.failed");
   } finally {
     loading.value = false;
   }

@@ -14,6 +14,7 @@ import {
   type SavedFilterDTO,
   type UserSummaryDTO,
 } from "@/api/client";
+import { encodeFilter } from "@/utils/filterUrl";
 import { useAuthStore } from "@/stores/auth";
 import { confirmDelete } from "@/composables/confirmDelete";
 import { LIFECYCLE_PHASES } from "@/utils/lifecycle";
@@ -200,7 +201,7 @@ function syncToUrl(next: AdvancedFilterDTO) {
   const query = { ...route.query };
   if (next.rules.length > 0) {
     try {
-      query.filter = btoa(unescape(encodeURIComponent(JSON.stringify(next))));
+      query.filter = encodeFilter(next);
     } catch {
       // ignore encoding error
     }
@@ -306,7 +307,7 @@ function ruleValueLabel(rule: FilterRuleDTO, field: FieldDescriptor | undefined)
   const values = Array.isArray(rule.value) ? rule.value : [rule.value ?? ""];
   if (field?.kind === "date") return formatDate(String(values[0]), locale.value);
   return values
-    .map((value) => field?.options?.find((o) => o.value === value)?.label ?? String(value))
+    .map((value) => field?.options?.find((o) => o.value === value)?.label ?? (rule.field === "owner_user_id" && filterUsers.value.length > 0 ? t("filters.unknownUser") : String(value)))
     .join(", ");
 }
 
