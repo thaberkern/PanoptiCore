@@ -39,6 +39,7 @@ PanoptiCore is an Enterprise Architecture Management (EAM) platform inspired by 
 | [ADR-0004](./adr/0004-native-mcp-server.md) | Native MCP Server Support in the Go Backend | Accepted |
 | [ADR-0005](./adr/0005-graph-visualization-vue-flow.md) | Graph Visualization with Vue Flow, `elkjs`, and Onyx Design Tokens | Accepted |
 | [ADR-0006](./adr/0006-harbor-vue-components-replace-onyx.md) | Own Harbor Vue Components Replace the Onyx Design System | Accepted |
+| [ADR-0007](./adr/0007-employees-outside-the-fact-sheet-model.md) | Employees Are Stored Outside the Fact Sheet Model | Accepted |
 
 ## Technical & Functional Specifications
 
@@ -67,6 +68,7 @@ PanoptiCore is an Enterprise Architecture Management (EAM) platform inspired by 
 | [SPEC-0021](./spec/0021-harbor-ui-consistency.md) | Harbor UI Consistency & Usability: shared `harbor-ui.css` layer and `pc-*` primitives, PageHeader, single-row toolbars, dialogs for create/edit, confirmed deletes, Admin settings navigation, complete DE/EN i18n |
 | [SPEC-0022](./spec/0022-harbor-vue-component-library.md) | Harbor Vue Component Library & Onyx Removal: own `H*` components modeled on StockHarbor, Harbor tokens and local icons, migration of all views, removal of `sit-onyx` |
 | [SPEC-0023](./spec/0023-local-user-management.md) | Local User Management & Roles: four roles, one-time passwords, deactivation with immediate effect, role-aware UI |
+| [SPEC-0024](./spec/0024-teams-employees-and-org-chart.md) | Teams, Employees & Organization Chart: employees with tags and locations, team membership and lead, line and product organization charts with filters, CSV import and bulk API |
 
 ## Integration & Developer Guides
 

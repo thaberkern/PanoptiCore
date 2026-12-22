@@ -104,6 +104,11 @@ func extractFieldValue(c domain.Component, field string) (any, bool) {
 		return c.Description, c.Description != ""
 	case "lifecycle_phase":
 		return string(c.LifecyclePhase), c.LifecyclePhase != ""
+	case "owner_team_id":
+		if c.OwnerTeamID == nil {
+			return nil, false
+		}
+		return string(*c.OwnerTeamID), *c.OwnerTeamID != ""
 	case "owner_user_id":
 		if c.OwnerUserID == nil {
 			return nil, false

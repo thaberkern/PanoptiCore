@@ -25,4 +25,6 @@ func TestPostgresStoreIntegration(t *testing.T) {
 
 	RunRepositoryContractSuite(t, pgStore)
 	RunUserContractSuite(t, pgStore)
+	RunOrganizationContractSuite(t, pgStore)
+	RunLargeInventoryContractSuite(t, pgStore)
 }

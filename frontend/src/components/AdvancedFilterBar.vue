@@ -14,6 +14,7 @@ import {
   type SavedFilterDTO,
   type UserSummaryDTO,
 } from "@/api/client";
+import { orgApi, type RefDTO } from "@/api/organization";
 import { encodeFilter } from "@/utils/filterUrl";
 import { useAuthStore } from "@/stores/auth";
 import { confirmDelete } from "@/composables/confirmDelete";
@@ -48,6 +49,7 @@ const saveName = ref("");
 const saveShared = ref(false);
 const statusMessage = ref("");
 const filterUsers = ref<UserSummaryDTO[]>([]);
+const filterTeams = ref<RefDTO[]>([]);
 
 const VERSION_OPERATORS: Record<string, string> = {
   eq: "=",
@@ -104,6 +106,13 @@ const allFields = computed<FieldDescriptor[]>(() => {
         value: u.id,
         label: `${u.display_name} (${u.email})`,
       })),
+    },
+    {
+      id: "owner_team_id",
+      label: t("inventory.colOwnerTeam"),
+      group: "fixed",
+      kind: "select",
+      options: filterTeams.value.map((team) => ({ value: team.id, label: team.name })),
     },
     {
       id: "quality_seal_status",
@@ -396,6 +405,9 @@ onMounted(() => {
   if (authStore.accessToken) {
     void apiClient.listUsers(authStore.accessToken, undefined, 200).then((res) => {
       filterUsers.value = res.items ?? [];
+    }).catch(() => {});
+    void orgApi.listTeams(authStore.accessToken).then((res) => {
+      filterTeams.value = res.items;
     }).catch(() => {});
   }
 });

@@ -149,6 +149,7 @@ func SeedDefaults(ctx context.Context, repo Repository, adminEmail, adminPasswor
 		Type:           "Product",
 		ElementTypeID:  findET("Product", "digital"),
 		Name:           "Retail Catalog Suite",
+		OwnerTeamID:    &team.ID,
 		Description:    "Unified product covering article master data and catalog APIs",
 		LifecyclePhase: domain.LifecycleActive,
 		Tags:           []string{"core-product"},
@@ -318,6 +319,10 @@ func SeedDefaults(ctx context.Context, repo Repository, adminEmail, adminPasswor
 		if _, err := repo.CreateRelation(ctx, rel, adminEmail, "initial ARM seed"); err != nil {
 			return err
 		}
+	}
+
+	if err := seedOrganization(ctx, repo, team.ID, checkoutTeam.ID); err != nil {
+		return fmt.Errorf("seeding organization: %w", err)
 	}
 
 	// Seed default admin as Accountable owner of Level 2 Capability "Merchandising"

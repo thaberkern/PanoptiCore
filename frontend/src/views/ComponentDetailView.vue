@@ -24,8 +24,10 @@ import ComponentBomManager from "@/components/ComponentBomManager.vue";
 import DynamicAttributesForm from "@/components/DynamicAttributesForm.vue";
 import AssetAdrsPanel from "@/components/AssetAdrsPanel.vue";
 import EntityRelationsManager from "@/components/EntityRelationsManager.vue";
+import TeamMembersPanel from "@/components/organization/TeamMembersPanel.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import { useUserLabel } from "@/composables/useUserLabel";
+import { orgApi, type RefDTO } from "@/api/organization";
 import { useAuthStore } from "@/stores/auth";
 import { formatDate } from "@/utils/format";
 import { LIFECYCLE_PHASES, lifecycleColor } from "@/utils/lifecycle";
@@ -60,6 +62,8 @@ const editElementTypeId = ref("");
 const editDescription = ref("");
 const editLifecycle = ref<LifecyclePhase>("Active");
 const editOwnerUserId = ref<string | null>(null);
+const editOwnerTeamId = ref("");
+const teams = ref<RefDTO[]>([]);
 const ownerSearchQuery = ref("");
 const ownerSearchResults = ref<UserSummaryDTO[]>([]);
 const editAttributes = ref<Record<string, unknown>>({});
@@ -72,6 +76,7 @@ const formState = computed(() =>
     editDescription.value,
     editLifecycle.value,
     editOwnerUserId.value,
+    editOwnerTeamId.value,
     editAttributes.value,
     changeReason.value,
   ]),
@@ -84,11 +89,13 @@ const hasBom = computed(() =>
   ["Application", "SoftwareComponent", "MicroComponent"].includes(component.value?.type ?? ""),
 );
 
+const isTeam = computed(() => component.value?.type === "Team");
+
 /** The open tab is part of the URL, so it survives a reload and can be linked. */
 const activeTab = computed({
   get() {
     const tab = String(route.query.tab ?? "");
-    const tabs = ["relations", "adrs", "impact", "subscriptions", "versions", ...(hasBom.value ? ["bom"] : [])];
+    const tabs = ["relations", "adrs", "impact", "subscriptions", "versions", ...(hasBom.value ? ["bom"] : []), ...(isTeam.value ? ["members"] : [])];
     return tabs.includes(tab) ? tab : "overview";
   },
   set(tab: string) {
@@ -172,6 +179,7 @@ function resetForm(source: ComponentDTO) {
   editDescription.value = source.description;
   editLifecycle.value = source.lifecycle_phase;
   editOwnerUserId.value = source.owner_user_id ?? null;
+  editOwnerTeamId.value = source.owner_team_id ?? "";
   editAttributes.value = { ...(source.attributes ?? {}) };
   changeReason.value = "";
   savedState.value = formState.value;
@@ -219,6 +227,7 @@ async function loadAll() {
 
     ownerSearchResults.value = userRes.items;
     resetForm(detail.component);
+    if (detail.component.type === "Product") teams.value = (await orgApi.listTeams(authStore.accessToken)).items;
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : t("detail.errors.load");
   }
@@ -238,6 +247,9 @@ async function handleSave() {
         name: editName.value.trim(),
         description: editDescription.value.trim(),
         lifecycle_phase: editLifecycle.value,
+        parent_id: component.value.parent_id,
+        lifecycle_dates: component.value.lifecycle_dates,
+        owner_team_id: editOwnerTeamId.value || null,
         owner_user_id: editOwnerUserId.value,
         tags: component.value.tags,
         attributes: editAttributes.value,
@@ -447,6 +459,17 @@ onMounted(loadAll);
                 </div>
               </div>
 
+              <label v-if="component.type === 'Product'" class="pc-field">
+                <span>{{ t("inventory.colOwnerTeam") }}</span>
+                <select v-model="editOwnerTeamId">
+                  <option value="">{{ t("org.notSet") }}</option>
+                  <option v-if="editOwnerTeamId && !teams.some((team) => team.id === editOwnerTeamId)" :value="editOwnerTeamId">
+                    {{ component.owner_team_name || t("org.deletedTeam") }}
+                  </option>
+                  <option v-for="team in teams" :key="team.id" :value="team.id">{{ team.name }}</option>
+                </select>
+              </label>
+
               <DynamicAttributesForm
                 v-model="editAttributes"
                 :meta-type="component.type"
@@ -521,6 +544,10 @@ onMounted(loadAll);
             </section>
           </aside>
         </div>
+      </HTab>
+
+      <HTab v-if="isTeam" value="members" :label="t('org.members')">
+        <TeamMembersPanel :team-id="component.id" />
       </HTab>
 
       <HTab value="relations" :label="t('detail.tabRelations', { count: relations.length })">

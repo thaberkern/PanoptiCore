@@ -30,6 +30,11 @@ export const router = createRouter({
       component: () => import("@/views/CapabilityMapView.vue"),
     },
     {
+      path: "/organization",
+      name: "organization",
+      component: () => import("@/views/OrganizationView.vue"),
+    },
+    {
       path: "/adrs",
       name: "adrs",
       component: () => import("@/views/AdrListView.vue"),

@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-22
+
+### Added
+- **Organization (`SPEC-0024`, `ADR-0007`):** New page with employees, teams and organization charts. Employees have tags, a location, a freely named role and several teams, and need no user account.
+- **Organization chart:** Line organization by reporting line and product organization by domain or capability, with filters for name, tag, location and country, expandable levels, list view, details and SVG export.
+- **Teams and products:** Tab *Members* with the team lead on team Fact Sheets, field *Responsible team* on product Fact Sheets, also as inventory column and filter. `BELONGS_TO_DOMAIN` accepts products.
+- **Import and synchronization:** CSV import with preview and column mapping, CSV export, `POST /api/v1/employees/bulk` with `dry_run` and `remove_missing`.
+- *Admin → Organization* for tags, locations and roles.
+- Migration `0016_organization`.
+
+### Changed
+- `owner_team_id` must refer to a team Fact Sheet. Responses contain `owner_team_name`.
+
+### Fixed
+- Saving a Fact Sheet in the UI no longer clears its parent, lifecycle dates and responsible team.
+- The inventory column settings show the names of the owner and Quality Seal columns.
+- KPIs, ARM diagrams, capability maps, impact analysis, BOM roll-up, ADRs of child assets and the duplicate check of the CSV import now consider all Fact Sheets. Before, they saw at most 50 or 200.
+
 ## [0.19.0] - 2026-12-22
 
 ### Added

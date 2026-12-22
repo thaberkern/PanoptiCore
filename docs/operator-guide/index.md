@@ -73,6 +73,17 @@ On other platforms, run `panopticore-api -reset-admin <email>` with the same `DA
 
 ---
 
+## Employee Data & Privacy (`SPEC-0024`)
+
+If you use the [organization chart](/user-guide/organization), PanoptiCore stores personal data of people who may not have an account: name, email, location, tags, role, teams, supervisor and optionally an external ID.
+
+- **Visibility:** All signed-in users can see this data. Clarify this with the people responsible for data protection before you import employees.
+- **Language models:** The MCP server provides no tools or resources for employee data.
+- **Logs:** Changes are logged with the ID of the user and of the employee, without name or email.
+- **Deletion:** Deleting an employee removes the data from the database at once. Existing backups still contain it until they expire, and restoring an older backup brings it back. Delete the person again after a restore.
+
+---
+
 ## Health, Readiness & Observability
 
 - **Liveness:** `GET /api/v1/health` → `200 OK`

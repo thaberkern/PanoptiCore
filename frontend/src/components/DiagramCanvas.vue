@@ -9,7 +9,7 @@ import type { NodePositionDTO } from "@/api/client";
 import { type EdgeRoute, type NodeBox, type Rect, routeEdges } from "@/arm/geometry";
 import type { ArmEdgeData, ArmNodeData } from "@/arm/layout";
 
-/** Interactive canvas for diagrams laid out by `layoutArmDiagram` (ARM diagrams, capability graph). */
+/** Interactive canvas for diagrams with computed positions (ARM diagrams, capability graph, organization chart). */
 const props = defineProps<{
   nodes: Node<ArmNodeData>[];
   edges: Edge<ArmEdgeData>[];
@@ -18,6 +18,9 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ open: [entityId: string] }>();
+
+/** Content of nodes with the type `custom`. */
+defineSlots<{ node?(props: { id: string; data: ArmNodeData }): unknown }>();
 
 const { t } = useI18n();
 
@@ -127,6 +130,9 @@ defineExpose({
           :label-bg-border-radius="4"
           :style="{ stroke: data.stroke, strokeWidth: data.strokeWidth, strokeDasharray: data.dash }"
         />
+      </template>
+      <template v-if="$slots.node" #node-custom="{ id, data }">
+        <slot name="node" :id="id" :data="data" />
       </template>
       <Background />
       <Controls :show-zoom="false" :show-fit-view="false" :show-interactive="false">

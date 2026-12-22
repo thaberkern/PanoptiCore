@@ -20,6 +20,7 @@ import (
 	"github.com/panopticore/panopticore/backend/internal/csvimport"
 	"github.com/panopticore/panopticore/backend/internal/domain"
 	"github.com/panopticore/panopticore/backend/internal/mcp"
+	"github.com/panopticore/panopticore/backend/internal/org"
 	"github.com/panopticore/panopticore/backend/internal/store"
 )
 
@@ -235,6 +236,31 @@ func NewHandlerWithMiddleware(
 	mcpSrv := mcp.NewServer(logger, version, repo)
 	mux.Handle("GET /mcp", protect(readRoles, mcpSrv.ServeHTTP))
 	mux.Handle("POST /mcp", protect(readRoles, mcpSrv.ServeHTTP))
+
+	// Teams, employees and organization chart (SPEC-0024)
+	mux.Handle("GET /api/v1/employees", protect(readRoles, h.handleListEmployees))
+	mux.Handle("POST /api/v1/employees", protect(writeRoles, h.handleCreateEmployee))
+	mux.Handle("GET /api/v1/employees/{id}", protect(readRoles, h.handleGetEmployee))
+	mux.Handle("PATCH /api/v1/employees/{id}", protect(writeRoles, h.handleUpdateEmployee))
+	mux.Handle("DELETE /api/v1/employees/{id}", protect(archRoles, h.deleteEntry(org.DeleteEmployee)))
+	mux.Handle("POST /api/v1/employees/bulk", protect(writeRoles, h.handleBulkEmployees))
+	mux.Handle("POST /api/v1/employees/import/csv", protect(writeRoles, h.handleImportEmployees))
+	mux.Handle("GET /api/v1/teams/{id}/members", protect(readRoles, h.handleGetTeamMembers))
+	mux.Handle("PUT /api/v1/teams/{id}/members", protect(writeRoles, h.handleSetTeamMembers))
+	mux.Handle("GET /api/v1/organization/teams", protect(readRoles, h.handleListOrgTeams))
+	mux.Handle("GET /api/v1/organization/chart", protect(readRoles, h.handleOrgChart))
+	mux.Handle("GET /api/v1/organization/tags", protect(readRoles, h.handleListEmployeeTags))
+	mux.Handle("GET /api/v1/organization/locations", protect(readRoles, h.handleListLocations))
+	mux.Handle("GET /api/v1/organization/roles", protect(readRoles, h.handleListOrgRoles))
+	mux.Handle("POST /api/v1/admin/organization/tags", protect(adminRoles, saveListEntry(h, org.SaveTag, tagAccess)))
+	mux.Handle("PATCH /api/v1/admin/organization/tags/{id}", protect(adminRoles, saveListEntry(h, org.SaveTag, tagAccess)))
+	mux.Handle("DELETE /api/v1/admin/organization/tags/{id}", protect(adminRoles, h.deleteEntry(org.DeleteTag)))
+	mux.Handle("POST /api/v1/admin/organization/locations", protect(adminRoles, saveListEntry(h, org.SaveLocation, locationAccess)))
+	mux.Handle("PATCH /api/v1/admin/organization/locations/{id}", protect(adminRoles, saveListEntry(h, org.SaveLocation, locationAccess)))
+	mux.Handle("DELETE /api/v1/admin/organization/locations/{id}", protect(adminRoles, h.deleteEntry(org.DeleteLocation)))
+	mux.Handle("POST /api/v1/admin/organization/roles", protect(adminRoles, saveListEntry(h, org.SaveRole, roleAccess)))
+	mux.Handle("PATCH /api/v1/admin/organization/roles/{id}", protect(adminRoles, saveListEntry(h, org.SaveRole, roleAccess)))
+	mux.Handle("DELETE /api/v1/admin/organization/roles/{id}", protect(adminRoles, h.deleteEntry(org.DeleteRole)))
 
 	// Asynchronous Background Jobs (SPEC-0013)
 	mux.Handle("POST /api/v1/jobs/export", protect(readRoles, h.handleStartExportJob))
@@ -1396,6 +1422,12 @@ func (h *apiHandler) handleDomainError(ctx context.Context, w http.ResponseWrite
 		writeProblem(ctx, h.logger, w, http.StatusNotFound, "NOT_FOUND", "Not Found", err.Error())
 	case errors.Is(err, domain.ErrEmailTaken):
 		writeProblem(ctx, h.logger, w, http.StatusConflict, "EMAIL_TAKEN", "Conflict", err.Error())
+	case errors.Is(err, domain.ErrNameTaken):
+		writeProblem(ctx, h.logger, w, http.StatusConflict, "NAME_TAKEN", "Conflict", err.Error())
+	case errors.Is(err, domain.ErrInUse):
+		writeProblem(ctx, h.logger, w, http.StatusConflict, "IN_USE", "Conflict", err.Error())
+	case errors.Is(err, domain.ErrReportingCycle):
+		writeProblem(ctx, h.logger, w, http.StatusConflict, "REPORTING_CYCLE", "Conflict", err.Error())
 	case errors.Is(err, domain.ErrLastAdmin):
 		writeProblem(ctx, h.logger, w, http.StatusConflict, "LAST_ADMIN", "Conflict", err.Error())
 	case errors.Is(err, domain.ErrSelfChange):

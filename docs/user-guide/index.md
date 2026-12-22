@@ -8,10 +8,10 @@ PanoptiCore enforces Role-Based Access Control (RBAC) across the Web UI, REST AP
 
 | Role | Capabilities |
 | :--- | :--- |
-| **Viewer** | Read-only access to Dashboard, Inventory, Capability Maps, ARM Diagrams, ADRs, and SBOMs. |
-| **Contributor** | Additionally create and edit Fact Sheets, Relations, SBOMs, ADRs, responsibilities and pinned diagrams; confirm Quality Seals for owned assets. |
-| **Architect** | Additionally delete Fact Sheets, Relations, ADRs and diagrams; maintain KPIs and targets. |
-| **Admin** | Additionally manage [users](/admin-guide/#users-roles), the meta-model, ADR Types, Quality Seal intervals and CSV imports; delete KPIs; confirm any Quality Seal. |
+| **Viewer** | Read-only access to Dashboard, Inventory, Capability Maps, ARM Diagrams, Organization, ADRs, and SBOMs. |
+| **Contributor** | Additionally create and edit Fact Sheets, Relations, SBOMs, ADRs, responsibilities, employees, team members and pinned diagrams; confirm Quality Seals for owned assets. |
+| **Architect** | Additionally delete Fact Sheets, Relations, ADRs, diagrams and employees; maintain KPIs and targets. |
+| **Admin** | Additionally manage [users](/admin-guide/#users-roles), the meta-model, employee tags, locations and roles, ADR Types, Quality Seal intervals and CSV imports; delete KPIs; confirm any Quality Seal. |
 
 Each user has one role, and the UI shows only the actions that role allows.
 
@@ -29,6 +29,7 @@ PanoptiCore uses a persistent **left vertical sidebar** (`Harbor Mint` navy rail
 - **Inventory** — Flat list and hierarchical tree across all Fact Sheets with Infinite Scroll and boolean rule filtering.
 - **Capability Map** — Interactive L1–LX hierarchy with Nested Box, Treemap Heatmap, List, and Graph views.
 - **ARM Diagrams** — Auto-generated Operational (`Product`) and Scaled (`Domain`) architecture diagrams.
+- **Organization** — Employees, teams, and [organization charts](/user-guide/organization) by reporting line or by product.
 - **ADRs** — Global Architecture Decision Record directory (`/adrs`) with full-text search and status filters.
 - **Admin** — Users, meta-model, KPIs, CSV Import Wizard, ADR Types, and Quality Seal settings (Admins; Architects see KPIs only).
 

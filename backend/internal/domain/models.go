@@ -81,6 +81,7 @@ type Component struct {
 	LifecyclePhase                   LifecyclePhase    `json:"lifecycle_phase"`
 	LifecycleDates                   map[string]string `json:"lifecycle_dates"`
 	OwnerTeamID                      *ComponentID      `json:"owner_team_id,omitempty"`
+	OwnerTeamName                    string            `json:"owner_team_name,omitempty"`
 	OwnerUserID                      *UserID           `json:"owner_user_id,omitempty"`
 	OwnerUser                        *UserSummary      `json:"owner_user,omitempty"`
 	QualitySealStatus                QualitySealStatus `json:"quality_seal_status,omitempty"`

@@ -140,6 +140,12 @@ type Repository interface {
 	ProcessQualitySealExpirations(ctx context.Context, now time.Time) ([]domain.Component, error)
 	ListQualitySealRemindersDue(ctx context.Context, now time.Time) ([]domain.Component, error)
 	MarkQualitySealReminderSent(ctx context.Context, id domain.ComponentID, sentAt time.Time) error
+
+	// Organization (SPEC-0024); the rules live in internal/org
+	LoadOrganization(ctx context.Context) (*domain.Organization, error)
+	// ChangeOrganization runs change on a snapshot and saves the result, one change at a time.
+	// Nothing is saved if change returns an error.
+	ChangeOrganization(ctx context.Context, change func(*domain.Organization) error) error
 }
 
 // DefaultCapabilityLevels returns the default global Level 1..3 hierarchy.
@@ -310,7 +316,7 @@ func DefaultMetaModel() domain.MetaModel {
 		},
 		RelationTypes: []domain.MetaRelationType{
 			{Key: "OWNS_APP", Label: "Owns Application", SourceTypes: []string{"Team"}, TargetTypes: []string{"Application"}, Description: "1 Team accountable for an Application"},
-			{Key: "BELONGS_TO_DOMAIN", Label: "Belongs to Domain", SourceTypes: []string{"Team", "Application"}, TargetTypes: []string{"Domain"}, Description: "Organizational domain membership"},
+			{Key: "BELONGS_TO_DOMAIN", Label: "Belongs to Domain", SourceTypes: []string{"Team", "Application", "Product"}, TargetTypes: []string{"Domain"}, Description: "Organizational domain membership"},
 			{Key: "SUPPORTS_CAPABILITY", Label: "Supports Capability", SourceTypes: []string{"Product"}, TargetTypes: []string{"Capability", "BusinessFunction"}, Description: "Product realizing or supporting a Capability"},
 			{Key: "CONTAINS_APPLICATION", Label: "Contains Application", SourceTypes: []string{"Product"}, TargetTypes: []string{"Application"}, Description: "Product grouping one or more Applications"},
 			{Key: "IMPLEMENTS_SERVICE", Label: "Implements Service", SourceTypes: []string{"Application"}, TargetTypes: []string{"Service"}, Description: "Application exposes a UI, API, or Event Service"},

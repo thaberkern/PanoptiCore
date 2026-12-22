@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/csv"
+	"errors"
 	"fmt"
+	"io"
 	"sort"
 	"strconv"
 	"strings"
@@ -40,45 +42,70 @@ func NewEngine() *Engine {
 	}
 }
 
-// ParseCSV auto-detects delimiter (comma, semicolon, tab), strips UTF-8 BOM, and stores a session.
-func (e *Engine) ParseCSV(filename string, raw []byte) (domain.CSVParseResponse, error) {
-	// Strip UTF-8 BOM if present
+// Table is the content of a CSV file without blank rows.
+type Table struct {
+	Delimiter rune
+	Headers   []string
+	Rows      [][]string
+	// Lines holds the line in the file where each row starts.
+	Lines []int
+}
+
+// Parse auto-detects the delimiter (comma, semicolon, tab) and strips a UTF-8 BOM.
+func Parse(raw []byte) (Table, error) {
 	raw = bytes.TrimPrefix(raw, []byte{0xEF, 0xBB, 0xBF})
-	raw = bytes.TrimSpace(raw)
-	if len(raw) == 0 {
-		return domain.CSVParseResponse{}, fmt.Errorf("%w: CSV file is empty", domain.ErrValidation)
+	trimmed := bytes.TrimLeft(raw, "\r\n")
+	skippedLines := bytes.Count(raw[:len(raw)-len(trimmed)], []byte("\n"))
+	raw = trimmed
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return Table{}, fmt.Errorf("%w: CSV file is empty", domain.ErrValidation)
 	}
 
-	delim := detectDelimiter(raw)
+	table := Table{Delimiter: detectDelimiter(raw)}
 	reader := csv.NewReader(bytes.NewReader(raw))
-	reader.Comma = delim
+	reader.Comma = table.Delimiter
 	reader.LazyQuotes = true
 	reader.FieldsPerRecord = -1
 
-	records, err := reader.ReadAll()
-	if err != nil {
-		return domain.CSVParseResponse{}, fmt.Errorf("%w: parsing CSV: %v", domain.ErrValidation, err)
-	}
-	if len(records) < 2 {
-		return domain.CSVParseResponse{}, fmt.Errorf("%w: CSV must contain a header row and at least one data row", domain.ErrValidation)
-	}
-
-	headers := make([]string, len(records[0]))
-	for i, h := range records[0] {
-		headers[i] = strings.TrimSpace(h)
-	}
-
-	rows := make([][]string, 0, len(records)-1)
-	for _, r := range records[1:] {
-		if isBlankRow(r) {
+	for {
+		record, err := reader.Read()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return Table{}, fmt.Errorf("%w: parsing CSV: %v", domain.ErrValidation, err)
+		}
+		if table.Headers == nil {
+			table.Headers = make([]string, len(record))
+			for i, h := range record {
+				table.Headers[i] = strings.TrimSpace(h)
+			}
 			continue
 		}
-		norm := make([]string, len(headers))
-		for i := 0; i < len(headers) && i < len(r); i++ {
-			norm[i] = strings.TrimSpace(r[i])
+		if isBlankRow(record) {
+			continue
 		}
-		rows = append(rows, norm)
+		row := make([]string, len(table.Headers))
+		for i := 0; i < len(row) && i < len(record); i++ {
+			row[i] = strings.TrimSpace(record[i])
+		}
+		line, _ := reader.FieldPos(0)
+		table.Rows = append(table.Rows, row)
+		table.Lines = append(table.Lines, line+skippedLines)
 	}
+	if len(table.Rows) == 0 {
+		return Table{}, fmt.Errorf("%w: CSV must contain a header row and at least one data row", domain.ErrValidation)
+	}
+	return table, nil
+}
+
+// ParseCSV parses an uploaded file and stores a session.
+func (e *Engine) ParseCSV(filename string, raw []byte) (domain.CSVParseResponse, error) {
+	table, err := Parse(raw)
+	if err != nil {
+		return domain.CSVParseResponse{}, err
+	}
+	delim, headers, rows := table.Delimiter, table.Headers, table.Rows
 
 	if filename == "" {
 		filename = "upload.csv"
@@ -219,7 +246,7 @@ func (e *Engine) Run(
 	if err != nil {
 		return domain.CSVImportReport{}, err
 	}
-	page, err := repo.ListComponents(ctx, domain.ComponentFilter{Type: cfg.MetaTypeKey, Limit: 100000})
+	components, err := store.AllComponentsOfType(ctx, repo, cfg.MetaTypeKey)
 	if err != nil {
 		return domain.CSVImportReport{}, err
 	}
@@ -229,7 +256,7 @@ func (e *Engine) Run(
 	// For flat types: key = "<lowerName>"
 	existingByKey := map[string]domain.Component{}
 	existingByName := map[string]domain.Component{}
-	for _, c := range page.Items {
+	for _, c := range components {
 		pID := ""
 		if c.ParentID != nil {
 			pID = string(*c.ParentID)

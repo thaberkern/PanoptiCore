@@ -110,6 +110,10 @@ func SortComponents(items []domain.Component, etLabels map[string]string, sortBy
 		if cmp == 0 {
 			cmp = strings.Compare(strings.ToLower(items[i].Name), strings.ToLower(items[j].Name))
 		}
+		if cmp == 0 {
+			// Paging needs a stable order for equal names.
+			cmp = strings.Compare(string(items[i].ID), string(items[j].ID))
+		}
 		if desc {
 			return cmp > 0
 		}
@@ -163,6 +167,8 @@ func compareComponents(a, b domain.Component, etLabels map[string]string, sortBy
 		return strings.Compare(strings.ToLower(al), strings.ToLower(bl))
 	case "lifecycle_phase":
 		return strings.Compare(strings.ToLower(string(a.LifecyclePhase)), strings.ToLower(string(b.LifecyclePhase)))
+	case "owner_team", "owner_team_id":
+		return strings.Compare(strings.ToLower(a.OwnerTeamName), strings.ToLower(b.OwnerTeamName))
 	case "owner", "owner_user_id":
 		ao, bo := "", ""
 		if a.OwnerUser != nil {

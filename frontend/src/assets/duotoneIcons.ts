@@ -9,6 +9,13 @@ export const iconDashboardDuotone = `<svg xmlns="http://www.w3.org/2000/svg" vie
   <rect x="3" y="13" width="8" height="8" rx="2" fill="#2563EB" fill-opacity="0.28" stroke="currentColor" stroke-width="1.8" />
 </svg>`;
 
+export const iconOrganizationDuotone = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <path d="M12 8.5V12M6 16V12H18V16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="8.5" y="3" width="7" height="5.5" rx="1.8" fill="#0F766E" fill-opacity="0.32" stroke="currentColor" stroke-width="1.8" />
+  <rect x="2.5" y="15.5" width="7" height="5.5" rx="1.8" fill="#2563EB" fill-opacity="0.28" stroke="currentColor" stroke-width="1.8" />
+  <rect x="14.5" y="15.5" width="7" height="5.5" rx="1.8" fill="#2563EB" fill-opacity="0.28" stroke="currentColor" stroke-width="1.8" />
+</svg>`;
+
 export const iconInventoryDuotone = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <rect x="4" y="4" width="16" height="5" rx="1.5" fill="#0F766E" fill-opacity="0.3" stroke="currentColor" stroke-width="1.8" />
   <rect x="4" y="11" width="16" height="4" rx="1.5" fill="#2563EB" fill-opacity="0.25" stroke="currentColor" stroke-width="1.8" />

@@ -350,6 +350,8 @@ function columnLabel(key: string): string {
       return t("inventory.colLifecycle");
     case "owner":
       return t("inventory.colOwner");
+    case "owner_team":
+      return t("inventory.colOwnerTeam");
     case "quality_seal":
       return t("inventory.colQualitySeal");
     case "version":
@@ -384,6 +386,8 @@ function cellValue(c: ComponentDTO, colKey: string): string {
     case "owner":
       if (!c.owner_user) return "—";
       return userLabel(c.owner_user.display_name || c.owner_user.email, c.owner_user.inactive);
+    case "owner_team":
+      return c.owner_team_name || "—";
     case "quality_seal":
       return qualitySealLabel(c);
     case "version":

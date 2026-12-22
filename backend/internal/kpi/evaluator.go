@@ -32,7 +32,7 @@ type evalContext struct {
 }
 
 func buildEvalContext(ctx context.Context, repo store.Repository) (*evalContext, error) {
-	page, err := repo.ListComponents(ctx, domain.ComponentFilter{Limit: 100000, Offset: 0})
+	components, err := store.AllComponents(ctx, repo)
 	if err != nil {
 		return nil, fmt.Errorf("loading components: %w", err)
 	}
@@ -51,15 +51,15 @@ func buildEvalContext(ctx context.Context, repo store.Repository) (*evalContext,
 
 	ec := &evalContext{
 		now:                time.Now().UTC(),
-		components:         page.Items,
-		compByID:           make(map[domain.ComponentID]domain.Component, len(page.Items)),
+		components:         components,
+		compByID:           make(map[domain.ComponentID]domain.Component, len(components)),
 		relationsByComp:    make(map[domain.ComponentID][]domain.Relation),
 		ownerSubsByComp:    make(map[domain.ComponentID]bool),
 		requiredAttrByType: make(map[string][]string),
 		requiredAttrByET:   make(map[string][]string),
 	}
 
-	for _, c := range page.Items {
+	for _, c := range components {
 		ec.compByID[c.ID] = c
 	}
 	for _, r := range rels {

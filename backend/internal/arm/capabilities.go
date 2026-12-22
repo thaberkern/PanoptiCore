@@ -43,7 +43,7 @@ func GetCapabilityAnalytics(
 		}
 	}
 
-	page, err := repo.ListComponents(ctx, domain.ComponentFilter{Limit: 200})
+	components, err := store.AllComponents(ctx, repo)
 	if err != nil {
 		return domain.CapabilityAnalyticsDTO{}, err
 	}
@@ -73,9 +73,9 @@ func GetCapabilityAnalytics(
 		}
 	}
 
-	compByID := make(map[domain.ComponentID]domain.Component, len(page.Items))
+	compByID := make(map[domain.ComponentID]domain.Component, len(components))
 	caps := make([]domain.Component, 0)
-	for _, c := range page.Items {
+	for _, c := range components {
 		compByID[c.ID] = c
 		if c.Type == "Capability" || c.Type == "BusinessFunction" {
 			caps = append(caps, c)

@@ -27,6 +27,34 @@ A token never has more rights than its owner: if the owner's role is lowered, th
 ### Managing Users
 Admins manage local users through `/api/v1/admin/users`. Creating, resetting or reactivating a user returns a `one_time_password` once. Until the user has set an own password via `PUT /api/v1/auth/password`, all other calls return `403` with the code `PASSWORD_CHANGE_REQUIRED`.
 
+### Synchronizing Employees
+`POST /api/v1/employees/bulk` creates and updates up to 5,000 employees, for example from an HR system. It needs a token of a Contributor, and of an Architect for `remove_missing`.
+
+```json
+{
+  "dry_run": true,
+  "remove_missing": false,
+  "employees": [
+    {
+      "external_id": "4711",
+      "email": "kim.example@example.org",
+      "name": "Kim Example",
+      "location": "Berlin",
+      "role": "Team Lead",
+      "tags": ["SoftwareEngineer"],
+      "home_team": "Core Catalog",
+      "manager": "robin.example@example.org"
+    }
+  ]
+}
+```
+
+- Entries are matched by `external_id` first, then by `email`.
+- A missing field stays unchanged, `null` clears it.
+- All entries are saved or none. `dry_run` returns the planned changes and errors without saving.
+- `remove_missing` deletes employees whose `external_id` is not in the request. Employees without `external_id` are never deleted.
+- `manager` is an email address or external ID, teams are given by name or ID.
+
 ## Key API Patterns
 
 | Pattern | Endpoint / Header | Description |

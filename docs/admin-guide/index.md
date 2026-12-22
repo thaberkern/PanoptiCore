@@ -2,7 +2,7 @@
 
 Users with the **`Admin`** role access the administration workspace at **`/admin`**. Architects see only *KPIs & targets* there. All meta-model changes take effect immediately across the Web UI, REST API, and MCP server.
 
-The tabs **Users**, **Metamodel**, **Governance**, and **Data** group the settings; the switch below the tabs selects a section. Each section has its own deep link (`/admin?section=<key>`, e.g. `/admin?section=kpis`). New entries and edits open in a dialog; deletions always ask for confirmation.
+The tabs **Users**, **Organization**, **Metamodel**, **Governance**, and **Data** group the settings; the switch below the tabs selects a section. Each section has its own deep link (`/admin?section=<key>`, e.g. `/admin?section=kpis`). New entries and edits open in a dialog; deletions always ask for confirmation.
 
 ## Users & Roles
 
@@ -16,6 +16,17 @@ Under **Admin → Users** (`?section=users`), available with `AUTH_PROVIDER=loca
 - **Reactivate:** Restores the account with a new one-time password. Revoked API tokens stay revoked.
 
 You cannot deactivate yourself or change your own role, and at least one active admin always remains. The permissions of each role are listed in the [User Guide](/user-guide/#roles-permissions). To recover a lost admin account, see the [Operator Guide](/operator-guide/#recovering-admin-access).
+
+## Organization
+
+Under **Admin → Organization** you maintain the lists for [employees](/user-guide/organization):
+
+![Admin locations](/images/admin-locations.png)
+- **Tags** (`?section=org-tags`): Skills or job profiles such as `SoftwareEngineer`.
+- **Locations** (`?section=org-locations`): Name, city and country. The country filter uses the country of the location.
+- **Roles** (`?section=org-roles`): Free names for the line organization such as *Head of Department*. The sort order determines the position among people with the same supervisor. These roles grant no permissions in PanoptiCore.
+
+Names are unique, and renaming applies everywhere. An entry can be deleted only when no employee uses it. Create the entries before you import employees, because unknown names are reported as errors.
 
 ## 1. Capability Levels & Reordering
 

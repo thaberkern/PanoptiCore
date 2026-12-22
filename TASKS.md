@@ -166,6 +166,18 @@
 - [x] Admin-Bereich „Benutzer“, erster Login & Konto-Menü @status("Erledigt") #frontend #admin !high <!-- id: t-usr-05 -->
 - [x] Rollen-Routentest, Integrationstests & Anleitungen @status("Erledigt") #qa #docs !medium <!-- id: t-usr-06 -->
 
+## Teams, Mitarbeiter & Organigramm (SPEC-0024)
+
+- [x] ADR-0007, Migration 0016, Domänenmodell & Stores @status("Erledigt") #backend !high <!-- id: t-org-01 -->
+  Gemäß spec/0024-teams-employees-and-org-chart.md; PostgresStore und MemoryStore.
+- [x] Berichtslinie mit Zyklusprüfung, Teamleitung & Mitgliedschaften @status("Erledigt") #backend !high <!-- id: t-org-02 -->
+- [x] REST-Endpunkte für Mitarbeiter, Teams, Tags, Standorte & Rollen, OpenAPI @status("Erledigt") #backend #api !high <!-- id: t-org-03 -->
+- [x] Massen-Endpunkt, CSV-Import & -Export @status("Erledigt") #backend #api !medium <!-- id: t-org-04 -->
+- [x] Organigramm-Endpunkt für Aufbau- und Produkt-Organisation mit Filtern @status("Erledigt") #backend #api !high <!-- id: t-org-05 -->
+- [x] Oberfläche: Mitarbeiter, Teams, Admin-Listen, Produkt- & Team-Fact-Sheet @status("Erledigt") #frontend !high <!-- id: t-org-06 -->
+- [x] Oberfläche: Organigramm mit Filtern, Details, Baumliste & SVG-Export @status("Erledigt") #frontend !high <!-- id: t-org-07 -->
+- [x] Rollen-Routentest, Integrationstests & Anleitungen @status("Erledigt") #qa #docs !medium <!-- id: t-org-08 -->
+
 ## Abgeschlossene Meilensteine
 
 - [x] Phase 1: Foundation, Governance, ADRs & Scaffolding (v0.1.0) @status("Erledigt") #phase1 !high <!-- id: t-p1-01 -->

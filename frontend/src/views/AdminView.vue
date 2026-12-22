@@ -21,9 +21,11 @@ import {
 import AdminCsvImportWizard from "@/components/AdminCsvImportWizard.vue";
 import AdminAdrTypesManager from "@/components/AdminAdrTypesManager.vue";
 import AdminKpisManager from "@/components/AdminKpisManager.vue";
+import AdminOrganizationList from "@/components/AdminOrganizationList.vue";
 import AdminUsersManager from "@/components/AdminUsersManager.vue";
 import AdminQualitySealManager from "@/components/AdminQualitySealManager.vue";
 import InventoryColumnsEditor from "@/components/InventoryColumnsEditor.vue";
+import type { OrgListKind } from "@/api/organization";
 import { useAuthStore } from "@/stores/auth";
 import PageHeader from "@/components/PageHeader.vue";
 import { confirmDelete } from "@/composables/confirmDelete";
@@ -38,6 +40,9 @@ const router = useRouter();
 
 type SectionKey =
   | "users"
+  | "org-tags"
+  | "org-locations"
+  | "org-roles"
   | "levels"
   | "attributes"
   | "element-types"
@@ -52,6 +57,14 @@ const ALL_GROUPS: { group: string; sections: { key: SectionKey; label: string }[
   {
     group: "tabUsers",
     sections: [{ key: "users", label: "tabUsers" }],
+  },
+  {
+    group: "groupOrganization",
+    sections: [
+      { key: "org-tags", label: "tabOrgTags" },
+      { key: "org-locations", label: "tabOrgLocations" },
+      { key: "org-roles", label: "tabOrgRoles" },
+    ],
   },
   {
     group: "groupMetamodel",
@@ -99,6 +112,13 @@ const activeSection = computed(() => sections.value.find((sec) => sec.key === ac
 
 const kpis = useTemplateRef("kpis");
 const adrTypes = useTemplateRef("adrTypes");
+const orgList = useTemplateRef("orgList");
+const ORG_LISTS: Partial<Record<SectionKey, OrgListKind>> = {
+  "org-tags": "tags",
+  "org-locations": "locations",
+  "org-roles": "roles",
+};
+const orgListKind = computed(() => ORG_LISTS[activeTab.value]);
 const groupNav = useTemplateRef("groupNav");
 const sectionNav = useTemplateRef("sectionNav");
 const activeGroup = computed(() => groups.value.find((g) => g.sections.some((sec) => sec.key === activeTab.value)));
@@ -668,6 +688,7 @@ onMounted(loadAll);
       <HButton v-else-if="activeTab === 'element-types'" :label="t('admin.newElementType')" @click="openNewElementType" />
       <HButton v-else-if="activeTab === 'attribute-sets'" :label="t('admin.newAttributeSet')" @click="openNewAttributeSet" />
       <HButton v-else-if="activeTab === 'adr-types'" :label="t('adrTypeAdmin.new')" @click="adrTypes?.openCreate()" />
+      <HButton v-else-if="orgListKind" :label="t(`org.newEntry.${orgListKind}`)" @click="orgList?.openCreate()" />
       <div v-else-if="activeTab === 'kpis'" class="admin__actions">
         <HButton :label="t('kpiAdmin.setTarget')" variant="secondary" @click="kpis?.openTargetDialog()" />
         <HButton :label="t('kpiAdmin.newKpi')" @click="kpis?.openKpiDialog()" />
@@ -678,6 +699,7 @@ onMounted(loadAll);
     <p v-if="errorMessage && !formOpen" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
 
     <AdminUsersManager v-if="activeTab === 'users'" />
+    <AdminOrganizationList v-else-if="orgListKind" ref="orgList" :kind="orgListKind" />
 
     <!-- Capability Levels -->
     <template v-else-if="activeTab === 'levels'">

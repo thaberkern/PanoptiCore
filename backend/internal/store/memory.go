@@ -45,6 +45,7 @@ type MemoryStore struct {
 	bomEntries          map[domain.ComponentID][]domain.BOMEntry
 	csvTemplates        map[string]domain.CSVImportTemplate
 	qualitySealSettings domain.QualitySealSettings
+	organization        *domain.Organization
 }
 
 // NewMemoryStore initializes a MemoryStore seeded with the Schwarz ARM meta-model.
@@ -104,6 +105,7 @@ func NewMemoryStore() *MemoryStore {
 		bomEntries:          make(map[domain.ComponentID][]domain.BOMEntry),
 		csvTemplates:        make(map[string]domain.CSVImportTemplate),
 		qualitySealSettings: domain.QualitySealSettings{DefaultIntervalDays: 180, ReminderLeadDays: 14, UpdatedAt: time.Now().UTC()},
+		organization:        domain.NewOrganization(),
 	}
 }
 
@@ -1032,6 +1034,9 @@ func (m *MemoryStore) CreateComponent(_ context.Context, comp domain.Component, 
 	} else {
 		comp.OwnerUserID = nil
 	}
+	if err := m.checkOwnerTeamLocked(comp.OwnerTeamID, nil); err != nil {
+		return domain.Component{}, err
+	}
 	if domain.IsQualitySealEligible(comp.Type) {
 		comp.QualitySealStatus = domain.QualitySealUnverified
 	} else {
@@ -1082,6 +1087,9 @@ func (m *MemoryStore) UpdateComponent(_ context.Context, comp domain.Component, 
 	}
 	existing.Description = comp.Description
 	existing.ParentID = comp.ParentID
+	if err := m.checkOwnerTeamLocked(comp.OwnerTeamID, existing.OwnerTeamID); err != nil {
+		return domain.Component{}, err
+	}
 	existing.OwnerTeamID = comp.OwnerTeamID
 	if comp.OwnerUserID != nil && *comp.OwnerUserID != "" {
 		// An inactive owner may stay, but cannot be newly assigned.

@@ -1281,12 +1281,12 @@ func (s *PostgresStore) loadAllDirectBOMs(ctx context.Context) map[domain.Compon
 }
 
 func (s *PostgresStore) loadRolledUpBOMs(ctx context.Context) map[domain.ComponentID][]domain.BOMEntry {
-	page, err := s.ListComponents(ctx, domain.ComponentFilter{Limit: 100000})
+	components, err := AllComponents(ctx, s)
 	if err != nil {
 		return map[domain.ComponentID][]domain.BOMEntry{}
 	}
 	rels, _ := s.ListRelations(ctx, "")
-	return CollectRolledUpBOMs(page.Items, rels, s.loadAllDirectBOMs(ctx))
+	return CollectRolledUpBOMs(components, rels, s.loadAllDirectBOMs(ctx))
 }
 
 func (s *PostgresStore) ListBOMEntries(ctx context.Context, componentID domain.ComponentID, includeChildren bool) ([]domain.BOMEntry, error) {
@@ -1539,6 +1539,9 @@ func (s *PostgresStore) CreateComponent(ctx context.Context, comp domain.Compone
 			return domain.Component{}, err
 		}
 	}
+	if err := s.checkOwnerTeam(ctx, comp.OwnerTeamID, comp.ID); err != nil {
+		return domain.Component{}, err
+	}
 	if comp.ID == "" {
 		comp.ID = domain.ComponentID(uuid.NewString())
 	}
@@ -1611,6 +1614,9 @@ func (s *PostgresStore) UpdateComponent(ctx context.Context, comp domain.Compone
 				return domain.Component{}, err
 			}
 		}
+	}
+	if err := s.checkOwnerTeam(ctx, comp.OwnerTeamID, comp.ID); err != nil {
+		return domain.Component{}, err
 	}
 
 	datesJSON, _ := json.Marshal(comp.LifecycleDates)

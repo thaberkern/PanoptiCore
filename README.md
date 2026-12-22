@@ -31,6 +31,8 @@
 - **Generic Public REST API (`v1`) & Native MCP Server (`/mcp`):**
   - Contract-first **OpenAPI 3.1** (`GET /api/v1/openapi.yaml`), **Personal Access Tokens (`pc_pat_*`)**, `PATCH` (RFC 7396 JSON Merge Patch), `POST /api/v1/components/bulk`, `Idempotency-Key`, **RFC 9457** `application/problem+json` errors, configurable CORS, and token-bucket rate limiting.
   - Native Streamable HTTP JSON-RPC 2.0 **MCP Server** exposing 4 URI resources and **12 tools** (Fact Sheet search/query, ARM diagrams, KPI evaluation & trends, BOM/SBOM search, impact analysis, and mutations) sharing the same RBAC & auth layer.
+- **Teams, Employees & Organization Chart:**
+  - Employees with tags, locations and team membership, line and product organization charts with filters, CSV import and a bulk API for synchronization.
 - **Modern Harbor Mint UI:**
   - Vue 3 + TypeScript (`strict: true`) + Pinia + Harbor Mint theme (`Geist` / `Geist Mono`, light/dark/auto mode, DE & EN i18n), infinite-scroll & tree inventory views, boolean visual rule builder, and Admin CSV Import Wizard.
 
@@ -149,7 +151,7 @@ npm run build   # Runs vue-tsc --noEmit + Vite production build
 ├── backend/              # Go API, domain engines (arm, kpi, csvimport, mcp) & SQL migrations
 ├── frontend/             # Vue 3 + TypeScript + Pinia + Harbor Mint UI + Vue Flow
 ├── deploy/               # Docker Compose stack (PostgreSQL 16 + backend + frontend)
-├── adr/                  # Architecture Decision Records (ADR-0001..0006)
+├── adr/                  # Architecture Decision Records (ADR-0001..0007)
 ├── spec/                 # Numbered Functional & Technical Specs (SPEC-0001..0022)
 ├── docs/                 # VitePress documentation site (user, admin, operator & integration guides)
 ├── ARCHITECTURE.MD       # Architecture overview linking all ADRs & Specs
@@ -165,7 +167,7 @@ The full documentation is published at **[thaberkern.github.io/PanoptiCore](http
 
 | Guide | Contents |
 | :--- | :--- |
-| [User Guide](https://thaberkern.github.io/PanoptiCore/user-guide/) | [Inventory & filters](https://thaberkern.github.io/PanoptiCore/user-guide/inventory-and-filters), [capability maps](https://thaberkern.github.io/PanoptiCore/user-guide/capability-maps), [ARM diagrams & impact analysis](https://thaberkern.github.io/PanoptiCore/user-guide/arm-diagrams), [ADRs & SBOM](https://thaberkern.github.io/PanoptiCore/user-guide/adrs-and-sbom), [Quality Seal & ownership](https://thaberkern.github.io/PanoptiCore/user-guide/quality-seal-and-ownership) |
+| [User Guide](https://thaberkern.github.io/PanoptiCore/user-guide/) | [Inventory & filters](https://thaberkern.github.io/PanoptiCore/user-guide/inventory-and-filters), [capability maps](https://thaberkern.github.io/PanoptiCore/user-guide/capability-maps), [ARM diagrams & impact analysis](https://thaberkern.github.io/PanoptiCore/user-guide/arm-diagrams), [ADRs & SBOM](https://thaberkern.github.io/PanoptiCore/user-guide/adrs-and-sbom), [Quality Seal & ownership](https://thaberkern.github.io/PanoptiCore/user-guide/quality-seal-and-ownership), [teams & organization chart](https://thaberkern.github.io/PanoptiCore/user-guide/organization) |
 | [Admin Guide](https://thaberkern.github.io/PanoptiCore/admin-guide/) | Capability levels, element types, attributes, KPIs & targets, ADR types, Quality Seal, CSV import |
 | [Operator Guide](https://thaberkern.github.io/PanoptiCore/operator-guide/) | Configuration and deployment with [Docker Compose](https://thaberkern.github.io/PanoptiCore/operator-guide/docker-compose), [Kubernetes](https://thaberkern.github.io/PanoptiCore/operator-guide/kubernetes) or [Cloud Foundry](https://thaberkern.github.io/PanoptiCore/operator-guide/cloud-foundry) |
 | [Integrations](https://thaberkern.github.io/PanoptiCore/integrations/rest-api) | [Public REST API](https://thaberkern.github.io/PanoptiCore/integrations/rest-api), [native MCP server](https://thaberkern.github.io/PanoptiCore/integrations/mcp) |

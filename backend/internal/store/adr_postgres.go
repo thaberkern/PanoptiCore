@@ -359,7 +359,7 @@ func (p *PostgresStore) DeleteADR(ctx context.Context, id string) error {
 }
 
 func (p *PostgresStore) collectDescendantComponentIDs(ctx context.Context, rootID domain.ComponentID) (map[domain.ComponentID]bool, error) {
-	page, err := p.ListComponents(ctx, domain.ComponentFilter{Limit: 100000})
+	components, err := AllComponents(ctx, p)
 	if err != nil {
 		return nil, err
 	}
@@ -371,7 +371,7 @@ func (p *PostgresStore) collectDescendantComponentIDs(ctx context.Context, rootI
 	changed := true
 	for changed {
 		changed = false
-		for _, c := range page.Items {
+		for _, c := range components {
 			if c.ParentID != nil && included[*c.ParentID] && !included[c.ID] {
 				included[c.ID] = true
 				changed = true

@@ -313,6 +313,9 @@ func withIdempotency(next http.Handler) http.Handler {
 
 const defaultJSONMaxBodyBytes = 2 << 20 // 2 MB
 
+// syncMaxBodyBytes leaves room for 5,000 employees in one request (SPEC-0024).
+const syncMaxBodyBytes = 10 << 20
+
 // withSecurityHeaders sets baseline HTTP security headers on every response.
 func withSecurityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -333,7 +336,11 @@ func withMaxBodyBytes(maxBytes int64, next http.Handler) http.Handler {
 		if r.Body != nil &&
 			!strings.HasSuffix(r.URL.Path, "/bom/import") &&
 			!strings.HasSuffix(r.URL.Path, "/imports/csv/parse") {
-			r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+			limit := maxBytes
+			if r.URL.Path == "/api/v1/employees/bulk" || r.URL.Path == "/api/v1/employees/import/csv" {
+				limit = max(limit, syncMaxBodyBytes)
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
 		}
 		next.ServeHTTP(w, r)
 	})

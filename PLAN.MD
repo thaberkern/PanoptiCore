@@ -8,7 +8,7 @@
 
 - [ARCHITECTURE.MD](./ARCHITECTURE.MD) — System architecture overview linking to all ADRs and Specs.
 - [CHANGELOG.MD](./CHANGELOG.MD) — Versioned release history (Keep a Changelog + SemVer).
-- `/adr/` — Architecture Decision Records (`0001`–`0006`).
+- `/adr/` — Architecture Decision Records (`0001`–`0007`).
 - `/spec/` — Numbered functional & technical specifications (`0001`–`0020`, indexed in [ARCHITECTURE.MD](./ARCHITECTURE.MD)).
 - `/docs/` — VitePress Operator & User Documentation portal (`SPEC-0020`, Harbor Mint design, GitHub Pages).
 - [AGENTS.md](./AGENTS.md) — Exact build, lint, test, and migration commands.
@@ -77,3 +77,8 @@
 
 ## User Management (`SPEC-0023`)
 - [x] **Local User Management & Roles (`SPEC-0023`, v0.19.0):** Admin section for users, one-time passwords, deactivation with immediate effect on sessions and PATs, role-aware UI.
+
+---
+
+## Organization (`SPEC-0024`)
+- [x] **Teams, Employees & Organization Chart (`SPEC-0024`, `ADR-0007`, v0.20.0):** Employees with tags, locations and team membership, reporting line with free role names, responsible team per product, filterable line and product organization charts, CSV import and bulk API.

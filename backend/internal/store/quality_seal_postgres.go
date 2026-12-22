@@ -71,10 +71,14 @@ func (s *PostgresStore) enrichComponents(ctx context.Context, items []domain.Com
 		}
 	}
 
+	teamNames := s.ownerTeamNames(ctx, items)
 	now := time.Now().UTC()
 	lead := time.Duration(settings.ReminderLeadDays) * 24 * time.Hour
 	for i := range items {
 		c := &items[i]
+		if c.OwnerTeamID != nil {
+			c.OwnerTeamName = teamNames[*c.OwnerTeamID]
+		}
 		if c.OwnerUserID != nil {
 			if u, ok := usersByID[*c.OwnerUserID]; ok {
 				uCopy := u

@@ -8,6 +8,7 @@ import {
   iconCapabilityMapDuotone,
   iconDashboardDuotone,
   iconInventoryDuotone,
+  iconOrganizationDuotone,
 } from "@/assets/duotoneIcons";
 import ConfirmDialog from "@/components/ConfirmDialog.vue";
 import { useAuthStore } from "@/stores/auth";
@@ -155,6 +156,16 @@ onBeforeUnmount(() => {
           >
             <span class="mokka-nav-icon" v-html="iconCapabilityMapDuotone" />
             <span>{{ t("nav.capabilities") }}</span>
+          </RouterLink>
+
+          <RouterLink
+            to="/organization"
+            class="mokka-nav-item"
+            :class="{ active: route.path.startsWith('/organization') }"
+            @click="mobileMenuOpen = false"
+          >
+            <span class="mokka-nav-icon" v-html="iconOrganizationDuotone" />
+            <span>{{ t("nav.organization") }}</span>
           </RouterLink>
 
           <RouterLink

@@ -35,7 +35,7 @@ func GenerateDiagram(ctx context.Context, repo store.Repository, opts GenerateOp
 		return domain.AutoDiagramDTO{}, err
 	}
 
-	page, err := repo.ListComponents(ctx, domain.ComponentFilter{Limit: 200})
+	components, err := store.AllComponents(ctx, repo)
 	if err != nil {
 		return domain.AutoDiagramDTO{}, fmt.Errorf("loading components: %w", err)
 	}
@@ -44,8 +44,8 @@ func GenerateDiagram(ctx context.Context, repo store.Repository, opts GenerateOp
 		return domain.AutoDiagramDTO{}, fmt.Errorf("loading relations: %w", err)
 	}
 
-	compByID := make(map[domain.ComponentID]domain.Component, len(page.Items))
-	for _, c := range page.Items {
+	compByID := make(map[domain.ComponentID]domain.Component, len(components))
+	for _, c := range components {
 		compByID[c.ID] = c
 	}
 	compByID[root.ID] = root
@@ -424,7 +424,7 @@ func GetImpactAnalysis(ctx context.Context, repo store.Repository, rootID domain
 		return domain.ImpactAnalysisDTO{}, err
 	}
 
-	page, err := repo.ListComponents(ctx, domain.ComponentFilter{Limit: 200})
+	components, err := store.AllComponents(ctx, repo)
 	if err != nil {
 		return domain.ImpactAnalysisDTO{}, err
 	}
@@ -433,8 +433,8 @@ func GetImpactAnalysis(ctx context.Context, repo store.Repository, rootID domain
 		return domain.ImpactAnalysisDTO{}, err
 	}
 
-	compByID := make(map[domain.ComponentID]domain.Component, len(page.Items))
-	for _, c := range page.Items {
+	compByID := make(map[domain.ComponentID]domain.Component, len(components))
+	for _, c := range components {
 		compByID[c.ID] = c
 	}
 
@@ -496,7 +496,7 @@ func GetImpactAnalysis(ctx context.Context, repo store.Repository, rootID domain
 
 // GetCapabilityMap constructs the hierarchical Capability tree with mapped Applications.
 func GetCapabilityMap(ctx context.Context, repo store.Repository) ([]domain.CapabilityMapNode, error) {
-	page, err := repo.ListComponents(ctx, domain.ComponentFilter{Limit: 200})
+	components, err := store.AllComponents(ctx, repo)
 	if err != nil {
 		return nil, err
 	}
@@ -505,9 +505,9 @@ func GetCapabilityMap(ctx context.Context, repo store.Repository) ([]domain.Capa
 		return nil, err
 	}
 
-	compByID := make(map[domain.ComponentID]domain.Component, len(page.Items))
+	compByID := make(map[domain.ComponentID]domain.Component, len(components))
 	caps := make([]domain.Component, 0)
-	for _, c := range page.Items {
+	for _, c := range components {
 		compByID[c.ID] = c
 		if c.Type == "Capability" || c.Type == "BusinessFunction" {
 			caps = append(caps, c)

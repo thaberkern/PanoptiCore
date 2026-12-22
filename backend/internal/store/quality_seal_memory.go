@@ -11,6 +11,12 @@ import (
 )
 
 func (m *MemoryStore) enrichComponentLocked(c domain.Component, now time.Time) domain.Component {
+	c.OwnerTeamName = ""
+	if c.OwnerTeamID != nil {
+		if team, ok := m.components[*c.OwnerTeamID]; ok && team.DeletedAt == nil {
+			c.OwnerTeamName = team.Name
+		}
+	}
 	if c.OwnerUserID != nil && *c.OwnerUserID != "" {
 		if u, ok := m.usersByID[*c.OwnerUserID]; ok {
 			c.OwnerUser = &domain.UserSummary{

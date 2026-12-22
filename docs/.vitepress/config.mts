@@ -43,6 +43,7 @@ export default withMermaid(
               { text: 'ARM Diagrams & Impact', link: '/user-guide/arm-diagrams' },
               { text: 'ADRs & Component SBOM', link: '/user-guide/adrs-and-sbom' },
               { text: 'Quality Seal & Ownership', link: '/user-guide/quality-seal-and-ownership' },
+              { text: 'Teams & Organization Chart', link: '/user-guide/organization' },
             ],
           },
         ],

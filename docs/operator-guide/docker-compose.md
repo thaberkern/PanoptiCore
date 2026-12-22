@@ -59,6 +59,8 @@ Creates a timestamped archive containing:
 - `metadata.txt` with `sha256sum` checksums
 - Automatic retention pruning of older backups
 
+Backups also contain employees that were deleted later, see [Employee Data & Privacy](/operator-guide/#employee-data-privacy-spec-0024).
+
 ### Restore (`restore.sh`)
 ```bash
 ./deploy/scripts/restore.sh /path/to/backup-dir

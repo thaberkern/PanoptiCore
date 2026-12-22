@@ -17,6 +17,8 @@ tags:
     description: Authentication and principal inspection
   - name: Users
     description: Local user management (SPEC-0023)
+  - name: Organization
+    description: Employees, teams and organization charts (SPEC-0024)
   - name: MetaModel
     description: Self-describing EAM/ARM types, relation types, and attributes
   - name: Components
@@ -1475,6 +1477,484 @@ paths:
         "204":
           description: Attribute set deleted
 
+  /employees:
+    get:
+      tags: [Organization]
+      summary: List employees
+      parameters:
+        - { name: q, in: query, description: "Name or email", schema: { type: string } }
+        - { name: tag, in: query, description: "Tag ID, several values are alternatives", schema: { type: array, items: { type: string } } }
+        - { name: location, in: query, description: "Location ID", schema: { type: array, items: { type: string } } }
+        - { name: country, in: query, description: "ISO 3166-1 alpha-2 code", schema: { type: array, items: { type: string } } }
+        - { name: team, in: query, description: "Team ID", schema: { type: array, items: { type: string } } }
+        - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 200 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        "200":
+          description: Employees sorted by name
+          content:
+            application/json:
+              schema: { type: object, required: [items, total], properties: { items: { type: array, items: { $ref: "#/components/schemas/Employee" } }, total: { type: integer } } }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Organization]
+      summary: Create an employee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeInput"
+      responses:
+        "201":
+          description: Created employee
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Employee" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /employees/{id}:
+    get:
+      tags: [Organization]
+      summary: Employee with reports, user account and owned Fact Sheets
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Employee
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeDetail" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [Organization]
+      summary: Change the given fields of an employee
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, description: Expected version, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeInput"
+      responses:
+        "200":
+          description: Changed employee
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Employee" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [Organization]
+      summary: Delete an employee permanently (Architect+)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /employees/bulk:
+    post:
+      tags: [Organization]
+      summary: Create and update up to 5000 employees
+      description: "Saves all entries or none. Matches by external_id, then by email. remove_missing requires Architect+."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeSyncRequest"
+      responses:
+        "200":
+          description: Report, also with errors if dry_run is set
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeSyncReport" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /employees/import/csv:
+    post:
+      tags: [Organization]
+      summary: Same as bulk with a CSV file
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeImportRequest"
+      responses:
+        "200":
+          description: Report with the detected headers and the column mapping
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeImportReport" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /teams/{id}/members:
+    get:
+      tags: [Organization]
+      summary: Lead and members of a team
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Team
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TeamMembers" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Organization]
+      summary: Replace lead and members of a team
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamMembersInput"
+      responses:
+        "200":
+          description: Team
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TeamMembers" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /organization/teams:
+    get:
+      tags: [Organization]
+      summary: Teams with lead, number of members, products and domains
+      responses:
+        "200":
+          description: Teams
+          content:
+            application/json:
+              schema: { type: object, required: [items, total], properties: { items: { type: array, items: { $ref: "#/components/schemas/TeamOverview" } }, total: { type: integer } } }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /organization/chart:
+    get:
+      tags: [Organization]
+      summary: Organization chart
+      parameters:
+        - { name: view, in: query, schema: { type: string, enum: [line, product], default: line } }
+        - { name: top, in: query, description: Top level of the product organization, schema: { type: string, enum: [domain, capability], default: domain } }
+        - { name: q, in: query, description: "Name or email", schema: { type: string } }
+        - { name: tag, in: query, description: "Tag ID, several values are alternatives", schema: { type: array, items: { type: string } } }
+        - { name: location, in: query, description: "Location ID", schema: { type: array, items: { type: string } } }
+        - { name: country, in: query, description: "ISO 3166-1 alpha-2 code", schema: { type: array, items: { type: string } } }
+      responses:
+        "200":
+          description: Chart as a forest, parents come before their children
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizationChart" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /organization/tags:
+    get:
+      tags: [Organization]
+      summary: List every tag with its number of employees
+      responses:
+        "200":
+          description: Entries
+          content:
+            application/json:
+              schema: { type: object, required: [items, total], properties: { items: { type: array, items: { $ref: "#/components/schemas/EmployeeTag" } }, total: { type: integer } } }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /admin/organization/tags:
+    post:
+      tags: [Organization]
+      summary: Create a tag
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeTag"
+      responses:
+        "201":
+          description: Created entry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeTag" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /admin/organization/tags/{id}:
+    patch:
+      tags: [Organization]
+      summary: Change the given fields of a tag
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeTag"
+      responses:
+        "200":
+          description: Changed entry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeTag" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [Organization]
+      summary: Delete an unused tag
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /organization/locations:
+    get:
+      tags: [Organization]
+      summary: List every location with its number of employees
+      responses:
+        "200":
+          description: Entries
+          content:
+            application/json:
+              schema: { type: object, required: [items, total], properties: { items: { type: array, items: { $ref: "#/components/schemas/Location" } }, total: { type: integer } } }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /admin/organization/locations:
+    post:
+      tags: [Organization]
+      summary: Create a location
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Location"
+      responses:
+        "201":
+          description: Created entry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Location" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /admin/organization/locations/{id}:
+    patch:
+      tags: [Organization]
+      summary: Change the given fields of a location
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Location"
+      responses:
+        "200":
+          description: Changed entry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Location" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [Organization]
+      summary: Delete an unused location
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /organization/roles:
+    get:
+      tags: [Organization]
+      summary: List every organization role with its number of employees
+      responses:
+        "200":
+          description: Entries
+          content:
+            application/json:
+              schema: { type: object, required: [items, total], properties: { items: { type: array, items: { $ref: "#/components/schemas/OrganizationRole" } }, total: { type: integer } } }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /admin/organization/roles:
+    post:
+      tags: [Organization]
+      summary: Create a organization role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationRole"
+      responses:
+        "201":
+          description: Created entry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizationRole" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /admin/organization/roles/{id}:
+    patch:
+      tags: [Organization]
+      summary: Change the given fields of a organization role
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationRole"
+      responses:
+        "200":
+          description: Changed entry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizationRole" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [Organization]
+      summary: Delete an unused organization role
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
 components:
   securitySchemes:
     BearerAuth:
@@ -1718,6 +2198,7 @@ components:
           type: object
           additionalProperties: { type: string }
         owner_team_id: { type: [string, "null"] }
+        owner_team_name: { type: string, description: Name of the team in owner_team_id }
         tags:
           type: array
           items: { type: string }
@@ -2039,3 +2520,268 @@ components:
         children:
           type: array
           items: { $ref: "#/components/schemas/CapabilityMapNode" }
+
+    Ref:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+
+    EmployeeTag:
+      type: object
+      required: [name]
+      properties:
+        id: { type: string, readOnly: true }
+        name: { type: string }
+        employees: { type: integer, readOnly: true }
+
+    Location:
+      type: object
+      required: [name, country_code]
+      properties:
+        id: { type: string, readOnly: true }
+        name: { type: string }
+        city: { type: string }
+        country_code: { type: string, pattern: "^[A-Z]{2}$" }
+        employees: { type: integer, readOnly: true }
+
+    OrganizationRole:
+      type: object
+      required: [name]
+      properties:
+        id: { type: string, readOnly: true }
+        name: { type: string }
+        sort_order: { type: integer }
+        employees: { type: integer, readOnly: true }
+
+    EmployeeInput:
+      type: object
+      description: Fields that are missing stay unchanged, null clears them. Name and email are required for new employees.
+      properties:
+        name: { type: string }
+        email: { type: string, format: email }
+        external_id: { type: [string, "null"] }
+        location_id: { type: [string, "null"] }
+        role_id: { type: [string, "null"] }
+        manager_id: { type: [string, "null"] }
+        tag_ids: { type: [array, "null"], items: { type: string } }
+        team_ids: { type: [array, "null"], items: { type: string } }
+        home_team_id: { type: [string, "null"] }
+
+    Employee:
+      type: object
+      required: [id, name, email, tags, teams, leads, version]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        external_id: { type: string }
+        location: { $ref: "#/components/schemas/Location" }
+        role: { $ref: "#/components/schemas/OrganizationRole" }
+        tags: { type: array, items: { $ref: "#/components/schemas/Ref" } }
+        teams:
+          type: array
+          items:
+            type: object
+            required: [id, name, is_home]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              is_home: { type: boolean }
+        leads: { type: array, description: Teams led by this employee, items: { $ref: "#/components/schemas/Ref" } }
+        manager_id: { type: string, description: Supervisor set for this employee }
+        supervisor:
+          type: object
+          description: Effective supervisor
+          required: [id, name, source]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            source: { type: string, enum: [manual, team] }
+        version: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    EmployeeDetail:
+      allOf:
+        - $ref: "#/components/schemas/Employee"
+        - type: object
+          required: [reports, owned_components]
+          properties:
+            reports: { type: array, items: { $ref: "#/components/schemas/Ref" } }
+            user:
+              type: object
+              description: Account with the same email address
+              properties:
+                id: { type: string }
+                display_name: { type: string }
+                inactive: { type: boolean }
+            owned_components:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+                  type: { type: string }
+
+    EmployeeSyncRequest:
+      type: object
+      required: [employees]
+      properties:
+        dry_run: { type: boolean, default: false }
+        remove_missing: { type: boolean, default: false, description: Delete employees with an external_id that is not in the request }
+        employees:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          items:
+            type: object
+            description: Fields that are missing stay unchanged, null clears them.
+            properties:
+              external_id: { type: [string, "null"] }
+              email: { type: string }
+              name: { type: string }
+              location: { type: [string, "null"], description: Name of the location }
+              role: { type: [string, "null"], description: Name of the organization role }
+              tags: { type: [array, "null"], items: { type: string } }
+              home_team: { type: [string, "null"], description: Name or ID }
+              teams: { type: [array, "null"], items: { type: string }, description: Names or IDs }
+              manager: { type: [string, "null"], description: Email or external ID }
+
+    EmployeeSyncReport:
+      type: object
+      required: [dry_run, created, updated, unchanged, removed, changes, errors]
+      properties:
+        dry_run: { type: boolean }
+        created: { type: integer }
+        updated: { type: integer }
+        unchanged: { type: integer }
+        removed: { type: integer }
+        changes:
+          type: array
+          items:
+            type: object
+            properties:
+              row: { type: integer }
+              id: { type: string }
+              action: { type: string, enum: [created, updated, removed] }
+              name: { type: string }
+              email: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [row, code, message]
+            properties:
+              row: { type: integer, description: Line of the CSV file or position in the request. 0 for the whole request }
+              field: { type: string }
+              code: { type: string, enum: [REQUIRED, INVALID, UNKNOWN, AMBIGUOUS, DUPLICATE, REPORTING_CYCLE, COLUMN_MISSING] }
+              value: { type: string }
+              message: { type: string }
+
+    EmployeeImportRequest:
+      type: object
+      required: [content]
+      properties:
+        content: { type: string, description: CSV file with header row }
+        mapping:
+          type: object
+          description: Column (email, name, external_id, location, role, tags, home_team, teams, manager_email) to header. Columns without entry are matched by name, an empty header ignores the column.
+          additionalProperties: { type: string }
+        dry_run: { type: boolean, default: false }
+        remove_missing: { type: boolean, default: false }
+
+    EmployeeImportReport:
+      allOf:
+        - $ref: "#/components/schemas/EmployeeSyncReport"
+        - type: object
+          properties:
+            headers: { type: array, items: { type: string } }
+            mapping: { type: object, additionalProperties: { type: string } }
+
+    TeamMembersInput:
+      type: object
+      required: [members]
+      properties:
+        lead_id: { type: [string, "null"] }
+        revision: { type: string, description: Rejects the request if the team was changed in the meantime }
+        members:
+          type: array
+          items:
+            type: object
+            required: [employee_id]
+            properties:
+              employee_id: { type: string }
+              is_home: { type: boolean }
+
+    TeamMembers:
+      type: object
+      required: [team_id, name, revision, members]
+      properties:
+        team_id: { type: string }
+        name: { type: string }
+        revision: { type: string }
+        lead: { $ref: "#/components/schemas/Ref" }
+        members: { type: array, items: { $ref: "#/components/schemas/Employee" } }
+
+    TeamOverview:
+      type: object
+      required: [id, name, home_members, other_members, products, domains]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        lead: { $ref: "#/components/schemas/Ref" }
+        home_members: { type: integer }
+        other_members: { type: integer }
+        products: { type: array, items: { $ref: "#/components/schemas/Ref" } }
+        domains: { type: array, items: { $ref: "#/components/schemas/Ref" } }
+
+    OrganizationChart:
+      type: object
+      required: [view, nodes, people, filtered]
+      properties:
+        view: { type: string, enum: [line, product] }
+        people: { type: integer, description: Matching people, each counted once }
+        filtered: { type: boolean }
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [id, kind, name, matches, people_below]
+            properties:
+              id: { type: string, description: Unique per node. The same person or team can appear in several nodes }
+              parent_id: { type: string }
+              kind: { type: string, enum: [employee, domain, capability, product, team, group] }
+              group: { type: string, enum: [without_supervisor, without_domain, without_capability, without_product] }
+              entity_id: { type: string }
+              name: { type: string }
+              employee: { $ref: "#/components/schemas/Employee" }
+              is_lead: { type: boolean }
+              is_home: { type: boolean }
+              owner: { $ref: "#/components/schemas/ChartOwner" }
+              lead: { $ref: "#/components/schemas/Ref" }
+              applications:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    name: { type: string }
+                    owner: { $ref: "#/components/schemas/ChartOwner" }
+                    team: { $ref: "#/components/schemas/Ref" }
+              missing_team: { type: boolean }
+              matches: { type: boolean }
+              people_below: { type: integer }
+
+    ChartOwner:
+      type: object
+      required: [user_id, name, email, matches]
+      properties:
+        user_id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        inactive: { type: boolean }
+        employee_id: { type: string, description: Missing if no employee has this email address }
+        matches: { type: boolean }

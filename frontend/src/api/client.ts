@@ -200,6 +200,7 @@ export interface ComponentDTO {
   lifecycle_phase: LifecyclePhase;
   lifecycle_dates: Record<string, string>;
   owner_team_id?: string;
+  owner_team_name?: string;
   owner_user_id?: string | null;
   owner_user?: OwnerUserSummaryDTO;
   quality_seal_status?: QualitySealStatus;
@@ -672,7 +673,7 @@ async function tryRefreshToken(): Promise<string | null> {
   return inFlightRefresh;
 }
 
-async function request<T>(
+export async function request<T>(
   path: string,
   options: RequestInit & { token?: string | null; _retried?: boolean } = {},
 ): Promise<T> {
@@ -1064,6 +1065,10 @@ export const apiClient = {
       name: string;
       description: string;
       lifecycle_phase: LifecyclePhase;
+      /** The request replaces all fields, so values that are not edited must be sent as well. */
+      parent_id?: string;
+      lifecycle_dates?: Record<string, string>;
+      owner_team_id?: string | null;
       owner_user_id?: string | null;
       tags: string[];
       attributes?: Record<string, unknown>;
