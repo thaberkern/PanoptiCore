@@ -16,6 +16,9 @@ import type { Rect } from "@/arm/geometry";
 import { type ArmEdgeData, type ArmNodeData, layoutArmDiagram } from "@/arm/layout";
 import DiagramCanvas from "@/components/DiagramCanvas.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import LandscapeBar from "@/components/roadmap/LandscapeBar.vue";
+import { errorText } from "@/composables/useAction";
+import { useLandscape } from "@/composables/useLandscape";
 import { useAuthStore } from "@/stores/auth";
 
 const { t } = useI18n();
@@ -40,6 +43,8 @@ const bounds = shallowRef<Rect>({ x: 0, y: 0, width: 0, height: 0 });
 const canvas = useTemplateRef("canvas");
 const statusMessage = ref("");
 const newNodesCount = ref(0);
+const landscape = useLandscape(() => generateLive());
+const { marks, isPlanned } = landscape;
 const errorMessage = ref("");
 
 async function loadCandidates() {
@@ -80,17 +85,37 @@ async function generateLive(pinnedPositions?: Record<string, NodePositionDTO>) {
       show_data: showData.value,
       show_capabilities: showCapabilities.value,
       show_platforms: showPlatforms.value,
-    });
+    }, landscape.selection.value);
     activeDto.value = dto;
     const laidOut = await layoutArmDiagram(dto, pinnedPositions, (phase) => t(`lifecycle.${phase}`));
     nodes.value = laidOut.nodes;
+    markNodes();
     edges.value = laidOut.edges;
     newNodesCount.value = laidOut.newEntityIds.length;
     bounds.value = laidOut.bounds;
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : "Failed to generate ARM diagram";
+    nodes.value = [];
+    edges.value = [];
+    errorMessage.value = errorText(err);
   }
 }
+
+/** Outlines new and changed assets, also in the SVG export. */
+function markNodes() {
+  if (marks.value.size === 0) return;
+  nodes.value = nodes.value.map((node) => {
+    const mark = node.data && marks.value.get(node.data.entityId);
+    if (!mark || !node.data) return node;
+    const stroke = mark === "added" ? "var(--accent-strong)" : "var(--warn)";
+    const { shape } = node.data;
+    return {
+      ...node,
+      data: { ...node.data, shape: { ...shape, stroke } },
+      style: { ...(node.style as Record<string, string>), border: `${shape.strokeWidth}px ${shape.dash ? "dashed" : "solid"} ${stroke}`, boxShadow: `0 0 0 2px ${stroke}` },
+    };
+  });
+}
+watch(marks, markNodes);
 
 async function handlePinLayout() {
   if (!authStore.accessToken || !activeDto.value || !canvas.value) return;
@@ -179,9 +204,11 @@ onMounted(loadCandidates);
       </template>
       <template #actions>
         <HButton :label="t('arm.exportSvgAction')" variant="secondary" @click="handleExportSvg" />
-        <HButton v-if="authStore.canEdit" :label="t('arm.pinAction')" @click="handlePinLayout" />
+        <HButton v-if="authStore.canEdit && !isPlanned" :label="t('arm.pinAction')" @click="handlePinLayout" />
       </template>
     </PageHeader>
+
+    <LandscapeBar :landscape="landscape" />
 
     <div class="pc-toolbar">
       <div class="pc-seg" role="group" :aria-label="t('arm.scopeLabel')">

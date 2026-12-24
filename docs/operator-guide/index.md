@@ -11,13 +11,14 @@ flowchart TB
   Proxy -->|"/api/v1 & /mcp"| API["Backend (Go API + MCP Server)"]
   API -->|"pgxpool"| DB[("PostgreSQL 16")]
   API -.->|"Optional (K8s/CF)"| Redis[("Redis Cache")]
-  API -.->|"Optional Reminders"| SMTP["SMTP Server"]
+  API -.->|"Optional Emails"| SMTP["SMTP Server"]
+  API -.->|"Optional HTTPS"| Sources["endoflife.date / OSV"]
 ```
 
 ### Core Components
 | Component | Technology | Responsibility |
 | :--- | :--- | :--- |
-| **Backend (`panopticore-api`)** | Go (`distroless` non-root container) | REST API (`/api/v1`), Native MCP Server (`/mcp`), Auth/RBAC, KPI & Quality Seal background schedulers, Prometheus `/metrics`. |
+| **Backend (`panopticore-api`)** | Go (`distroless` non-root container) | REST API (`/api/v1`), Native MCP Server (`/mcp`), Auth/RBAC, background jobs for KPIs, Quality Seals, tasks, emails and technology data, Prometheus `/metrics`. |
 | **Frontend (`panopticore-web`)** | Vue 3 + TypeScript + Nginx | Harbor Mint SPA, proxies `/api/` and `/mcp` in Docker Compose/Nginx setups. |
 | **Database** | PostgreSQL 16 | Typed nodes & edges, append-only version snapshots, `tsvector` + `pg_trgm` GIN indexes, closure table (`SPEC-0013`). |
 | **Cache (Optional)** | In-Memory (default) or Redis 7 | Bounded TTL cache with automatic write invalidation (`REDIS_URL`). |
@@ -32,7 +33,7 @@ flowchart TB
 | `APP_ENV` | `development` | Set to `production` to enforce strong secrets (`JWT_SECRET >= 32` chars, non-default `ADMIN_PASSWORD`) and disable demo data seeding. |
 | `HTTP_ADDR` | `:8080` | HTTP listen address. |
 | `LOG_LEVEL` | `info` | Structured `slog` level (`debug`, `info`, `warn`, `error`). |
-| `APP_BASE_URL` | `http://localhost:5173` | Public base URL used for deep-links in Quality Seal reminder emails. |
+| `APP_BASE_URL` | `http://localhost:5173` | Public base URL used for links in emails. |
 | `CORS_ALLOWED_ORIGINS` | `""` | Comma-separated allowed origins for cross-origin API/MCP clients. |
 
 ### Database & Scaling (`SPEC-0013`)
@@ -61,15 +62,28 @@ docker compose -f deploy/docker-compose.yml exec backend /panopticore-api -reset
 
 On other platforms, run `panopticore-api -reset-admin <email>` with the same `DATABASE_URL` as the API. All other accounts are managed under [Admin → Users](/admin-guide/#users-roles).
 
-### Quality Seal & SMTP (`SPEC-0018`)
+### Background Jobs & SMTP (`SPEC-0018`, `SPEC-0027`)
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `KPI_SNAPSHOT_INTERVAL` | `24h` | Background interval for KPI trend snapshots. |
-| `QUALITY_SEAL_CHECK_INTERVAL` | `1h` | Background interval for expiring Quality Seals and sending 14-day reminders. |
-| `SMTP_HOST` / `SMTP_PORT` | `""` / `587` | SMTP server for Quality Seal reminders. When `SMTP_HOST` is empty, falls back to `LogMailer`. |
+| `QUALITY_SEAL_CHECK_INTERVAL` | `1h` | Background interval for expiring Quality Seals, creating and closing tasks, and preparing the daily email summary (from 6:00 in the time zone of the server). |
+| `SMTP_HOST` / `SMTP_PORT` | `""` / `587` | SMTP server for emails. When `SMTP_HOST` is empty, no emails are created and tasks appear in the UI only. |
 | `SMTP_USER` / `SMTP_PASSWORD` | `""` | SMTP authentication credentials. |
-| `SMTP_FROM` | — | Sender address for reminder emails. |
+| `SMTP_FROM` | — | Sender address of the emails. |
 | `SMTP_TLS` | `true` | Enforce STARTTLS / TLS. |
+
+Emails are stored in the database before sending, so a restart loses none, and several instances send each email only once. Failed emails are repeated and shown under [Admin → Data → Email delivery](/admin-guide/#_8-undelivered-emails).
+
+### Outbound Connections (`SPEC-0026`, `ADR-0008`)
+
+Apart from database, Redis and SMTP, PanoptiCore connects to other servers only if an Admin switches on a [technology source](/admin-guide/#_7-technology-sources):
+
+| Host | Purpose | Data sent |
+| :--- | :--- | :--- |
+| `endoflife.date` (443) | Support dates, once a day | None |
+| `api.osv.dev` (443) | Known vulnerabilities, once a day | Names and versions of packages |
+
+Only the backend connects, never the browser. Set `HTTPS_PROXY` if a proxy is required. Without internet access, leave both sources off and upload the catalog as a file.
 
 ---
 
@@ -81,6 +95,12 @@ If you use the [organization chart](/user-guide/organization), PanoptiCore store
 - **Language models:** The MCP server provides no tools or resources for employee data.
 - **Logs:** Changes are logged with the ID of the user and of the employee, without name or email.
 - **Deletion:** Deleting an employee removes the data from the database at once. Existing backups still contain it until they expire, and restoring an older backup brings it back. Delete the person again after a restore.
+
+---
+
+## Survey Answers (`SPEC-0027`)
+
+Answers can contain personal statements. They are visible to the person who answered, the creator of the survey, Architects and Admins, and are not available through the MCP server. Only an Admin can delete a survey with its answers.
 
 ---
 

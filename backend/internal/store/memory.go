@@ -17,6 +17,8 @@ import (
 // MemoryStore is an in-memory Repository implementation for unit tests and local dev without Postgres.
 type MemoryStore struct {
 	mu                sync.RWMutex
+	txMu              sync.Mutex
+	rows              map[string]memoryTable
 	metaModel         domain.MetaModel
 	validTypes        map[string]struct{}
 	validRelations    map[string]struct{}
@@ -106,6 +108,7 @@ func NewMemoryStore() *MemoryStore {
 		csvTemplates:        make(map[string]domain.CSVImportTemplate),
 		qualitySealSettings: domain.QualitySealSettings{DefaultIntervalDays: 180, ReminderLeadDays: 14, UpdatedAt: time.Now().UTC()},
 		organization:        domain.NewOrganization(),
+		rows:                make(map[string]memoryTable),
 	}
 }
 
@@ -747,7 +750,7 @@ func (m *MemoryStore) QueryComponentTree(_ context.Context, req domain.Component
 	compByID := make(map[domain.ComponentID]domain.Component, len(m.components))
 	for _, c := range m.components {
 		if c.DeletedAt == nil {
-			cp := cloneComponent(c)
+			cp := m.enrichComponentLocked(cloneComponent(c), time.Now().UTC())
 			allComps = append(allComps, cp)
 			compByID[cp.ID] = cp
 		}
@@ -1018,6 +1021,9 @@ func (m *MemoryStore) CreateComponent(_ context.Context, comp domain.Component, 
 	if comp.LifecyclePhase == "" {
 		comp.LifecyclePhase = domain.LifecycleActive
 	}
+	if err := domain.CheckLifecycleDates(nil, comp.LifecycleDates); err != nil {
+		return domain.Component{}, err
+	}
 	if comp.LifecycleDates == nil {
 		comp.LifecycleDates = map[string]string{}
 	}
@@ -1114,6 +1120,9 @@ func (m *MemoryStore) UpdateComponent(_ context.Context, comp domain.Component, 
 		existing.LifecyclePhase = comp.LifecyclePhase
 	}
 	if comp.LifecycleDates != nil {
+		if err := domain.CheckLifecycleDates(existing.LifecycleDates, comp.LifecycleDates); err != nil {
+			return domain.Component{}, err
+		}
 		existing.LifecycleDates = comp.LifecycleDates
 	}
 	if comp.Tags != nil {

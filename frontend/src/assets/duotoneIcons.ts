@@ -41,3 +41,20 @@ export const iconAdminDuotone = `<svg xmlns="http://www.w3.org/2000/svg" viewBox
   <circle cx="9" cy="7" r="2.8" fill="#0F766E" fill-opacity="0.35" stroke="currentColor" stroke-width="1.8" />
   <circle cx="15" cy="17" r="2.8" fill="#2563EB" fill-opacity="0.35" stroke="currentColor" stroke-width="1.8" />
 </svg>`;
+
+export const iconTechnologyDuotone = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <path d="M9 3V6M15 3V6M9 18V21M15 18V21M3 9H6M3 15H6M18 9H21M18 15H21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+  <rect x="6" y="6" width="12" height="12" rx="2.2" fill="#2563EB" fill-opacity="0.28" stroke="currentColor" stroke-width="1.8" />
+  <rect x="10" y="10" width="4" height="4" rx="1" fill="#0F766E" fill-opacity="0.45" stroke="currentColor" stroke-width="1.4" />
+</svg>`;
+
+export const iconTasksDuotone = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <rect x="4" y="4" width="16" height="16" rx="3" fill="#0F766E" fill-opacity="0.28" stroke="currentColor" stroke-width="1.8" />
+  <path d="M8 12.3L10.8 15L16 9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+</svg>`;
+
+export const iconRoadmapDuotone = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <rect x="3" y="5" width="11" height="4" rx="1.5" fill="#0F766E" fill-opacity="0.28" stroke="currentColor" stroke-width="1.8" />
+  <rect x="9" y="15" width="12" height="4" rx="1.5" fill="#0F766E" fill-opacity="0.28" stroke="currentColor" stroke-width="1.8" />
+  <path d="M14 7H18V15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+</svg>`;

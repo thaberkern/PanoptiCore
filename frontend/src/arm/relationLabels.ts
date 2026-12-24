@@ -72,6 +72,14 @@ const SMART_LABELS: Record<string, LabelPair> = {
     en: { out: "Contains Micro Component", in: "Part of Component" },
     de: { out: "Enthält Mikrokomponente", in: "Teil von Komponente" },
   },
+  IMPROVES_CAPABILITY: {
+    en: { out: "Improves Capability", in: "Improved by Initiative" },
+    de: { out: "Verbessert Capability", in: "Verbessert durch Initiative" },
+  },
+  DEPENDS_ON_INITIATIVE: {
+    en: { out: "Depends on Initiative", in: "Depended on by Initiative" },
+    de: { out: "Hängt ab von Initiative", in: "Abhängige Initiative" },
+  },
 };
 
 export function getSmartRelationLabel(

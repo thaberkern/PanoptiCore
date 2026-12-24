@@ -35,6 +35,18 @@ export const router = createRouter({
       component: () => import("@/views/OrganizationView.vue"),
     },
     {
+      path: "/technologies",
+      name: "technologies",
+      component: () => import("@/views/TechnologiesView.vue"),
+    },
+    { path: "/roadmap", name: "roadmap", component: () => import("@/views/RoadmapView.vue") },
+    { path: "/roadmap/compare", name: "scenario-compare", component: () => import("@/views/ScenarioCompareView.vue") },
+    { path: "/scenarios/:id", name: "scenario", component: () => import("@/views/ScenarioView.vue") },
+    { path: "/tasks", name: "tasks", component: () => import("@/views/TasksView.vue") },
+    { path: "/surveys/:id/answer", name: "survey-answer", component: () => import("@/views/SurveyAnswerView.vue") },
+    { path: "/surveys/:id/edit", name: "survey-edit", component: () => import("@/views/SurveyEditView.vue") },
+    { path: "/surveys/:id", name: "survey-results", component: () => import("@/views/SurveyResultsView.vue") },
+    {
       path: "/adrs",
       name: "adrs",
       component: () => import("@/views/AdrListView.vue"),

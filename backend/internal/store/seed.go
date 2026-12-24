@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/panopticore/panopticore/backend/internal/auth"
@@ -374,10 +375,21 @@ func seedDefaultKPIs(ctx context.Context, repo Repository) error {
 	if err != nil {
 		return err
 	}
-	if len(existing) > 0 {
-		return nil
+	// The settings row marks installations that already have the KPI, so a deleted one stays deleted.
+	settings, err := Rows[domain.TechSettings](ctx, repo, nil)
+	if err != nil {
+		return err
 	}
+	if len(settings) == 0 {
+		if err := PutRows(ctx, repo, domain.TechSettings{ID: "default", MediumMonths: 12}); err != nil {
+			return err
+		}
+	}
+	hasTechKPI := slices.ContainsFunc(existing, func(d domain.KPIDefinition) bool { return d.Key == TechRiskKPI })
 	for _, def := range DefaultKPIDefinitions() {
+		if len(existing) > 0 && (def.Key != TechRiskKPI || hasTechKPI || len(settings) > 0) {
+			continue
+		}
 		if _, err := repo.CreateKPI(ctx, def); err != nil {
 			return err
 		}

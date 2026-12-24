@@ -40,6 +40,9 @@ PanoptiCore is an Enterprise Architecture Management (EAM) platform inspired by 
 | [ADR-0005](./adr/0005-graph-visualization-vue-flow.md) | Graph Visualization with Vue Flow, `elkjs`, and Onyx Design Tokens | Accepted |
 | [ADR-0006](./adr/0006-harbor-vue-components-replace-onyx.md) | Own Harbor Vue Components Replace the Onyx Design System | Accepted |
 | [ADR-0007](./adr/0007-employees-outside-the-fact-sheet-model.md) | Employees Are Stored Outside the Fact Sheet Model | Accepted |
+| [ADR-0008](./adr/0008-external-data-sources.md) | External Data Sources Are Optional and Only the Backend Reads Them | Accepted |
+| [ADR-0009](./adr/0009-shared-rows-and-email-outbox.md) | Shared Row Store and Email Outbox | Accepted |
+| [ADR-0010](./adr/0010-planned-changes-and-landscape.md) | The Future Landscape Is Calculated, Not Stored | Accepted |
 
 ## Technical & Functional Specifications
 
@@ -69,6 +72,10 @@ PanoptiCore is an Enterprise Architecture Management (EAM) platform inspired by 
 | [SPEC-0022](./spec/0022-harbor-vue-component-library.md) | Harbor Vue Component Library & Onyx Removal: own `H*` components modeled on StockHarbor, Harbor tokens and local icons, migration of all views, removal of `sit-onyx` |
 | [SPEC-0023](./spec/0023-local-user-management.md) | Local User Management & Roles: four roles, one-time passwords, deactivation with immediate effect, role-aware UI |
 | [SPEC-0024](./spec/0024-teams-employees-and-org-chart.md) | Teams, Employees & Organization Chart: employees with tags and locations, team membership and lead, line and product organization charts with filters, CSV import and bulk API |
+| [SPEC-0025](./spec/0025-roadmap-and-scenarios.md) | Roadmap, Initiatives & Scenarios: lifecycle dates, planned changes with successors, timeline, landscape at a date, comparison and approval of scenarios |
+| [SPEC-0026](./spec/0026-technology-risk.md) | Technology Risk & End of Support: catalog of support dates, matching with BOM entries, risk levels with roll-up, optional vulnerability data |
+| [SPEC-0027](./spec/0027-surveys-and-tasks.md) | Surveys & Tasks: task list per user, surveys that write answers to Fact Sheets, daily email summary |
+| [SPEC-0028](./spec/0028-single-sign-on.md) | Single Sign-On with OpenID Connect (approved, not yet implemented): company sign-in, accounts at first sign-in, roles from IdP groups, emergency access, IdP tokens for machines and MCP |
 
 ## Integration & Developer Guides
 

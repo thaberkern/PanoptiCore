@@ -1,3 +1,5 @@
+import type { TechRiskDTO } from "@/api/technology";
+
 export type LifecyclePhase = "Plan" | "PhaseIn" | "Active" | "PhaseOut" | "EndOfLife";
 
 export interface MetaType {
@@ -211,6 +213,7 @@ export interface ComponentDTO {
   quality_seal_confirmed_by_user?: OwnerUserSummaryDTO;
   quality_seal_expires_at?: string;
   quality_seal_expiring_soon?: boolean;
+  tech_risk?: TechRiskDTO;
   tags: string[];
   attributes: Record<string, unknown>;
   version: number;
@@ -236,6 +239,12 @@ export interface ComponentVersionDTO {
   change_reason: string;
 }
 
+/** Selected landscape: a future day, a scenario or both. Empty means today. */
+export interface LandscapeSelection {
+  at?: string;
+  scenario?: string;
+}
+
 export interface RelationDTO {
   id: string;
   source_id: string;
@@ -246,6 +255,8 @@ export interface RelationDTO {
   target_type?: string;
   relation_type: string;
   attributes: Record<string, unknown>;
+  valid_from?: string | null;
+  valid_to?: string | null;
   version: number;
   created_at: string;
   updated_at: string;
@@ -1066,7 +1077,7 @@ export const apiClient = {
       description: string;
       lifecycle_phase: LifecyclePhase;
       /** The request replaces all fields, so values that are not edited must be sent as well. */
-      parent_id?: string;
+      parent_id?: string | null;
       lifecycle_dates?: Record<string, string>;
       owner_team_id?: string | null;
       owner_user_id?: string | null;
@@ -1126,8 +1137,10 @@ export const apiClient = {
       show_capabilities?: boolean;
       show_platforms?: boolean;
     },
+    landscape: LandscapeSelection = {},
   ) {
     const query = new URLSearchParams({
+      ...landscape,
       scope: params.scope,
       root_id: params.root_id,
     });
@@ -1164,9 +1177,9 @@ export const apiClient = {
     });
   },
 
-  getImpactAnalysis(token: string, id: string, depth = 2) {
+  getImpactAnalysis(token: string, id: string, depth = 2, landscape: LandscapeSelection = {}) {
     return request<ImpactAnalysisDTO>(
-      `/api/v1/arm/impact/${encodeURIComponent(id)}?depth=${depth}`,
+      `/api/v1/arm/impact/${encodeURIComponent(id)}?${new URLSearchParams({ ...landscape, depth: String(depth) })}`,
       { token },
     );
   },
@@ -1178,8 +1191,9 @@ export const apiClient = {
   getCapabilityAnalytics(
     token: string,
     params: { root_id?: string; max_depth?: number; metric?: string; mine?: boolean } = {},
+    landscape: LandscapeSelection = {},
   ) {
-    const query = new URLSearchParams();
+    const query = new URLSearchParams({ ...landscape });
     if (params.root_id) query.set("root_id", params.root_id);
     if (params.max_depth) query.set("max_depth", String(params.max_depth));
     if (params.metric) query.set("metric", params.metric);
@@ -1199,8 +1213,9 @@ export const apiClient = {
       mine?: boolean;
       filter?: AdvancedFilterDTO;
     },
+    landscape: LandscapeSelection = {},
   ) {
-    return request<CapabilityAnalyticsDTO>("/api/v1/capabilities/analytics", {
+    return request<CapabilityAnalyticsDTO>(`/api/v1/capabilities/analytics?${new URLSearchParams({ ...landscape })}`, {
       method: "POST",
       token,
       body: JSON.stringify(payload),

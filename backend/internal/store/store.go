@@ -78,6 +78,7 @@ type Repository interface {
 	AddBOMEntry(ctx context.Context, entry domain.BOMEntry) (domain.BOMEntry, error)
 	DeleteBOMEntry(ctx context.Context, componentID domain.ComponentID, entryID string) error
 	ImportBOMEntries(ctx context.Context, componentID domain.ComponentID, entries []domain.BOMEntry, mode string) ([]domain.BOMEntry, error)
+	AllBOMEntries(ctx context.Context) (map[domain.ComponentID][]domain.BOMEntry, error)
 
 	// Admin CSV Import Templates
 	ListCSVTemplates(ctx context.Context) ([]domain.CSVImportTemplate, error)
@@ -138,14 +139,17 @@ type Repository interface {
 	ConfirmQualitySeal(ctx context.Context, id domain.ComponentID, actorID domain.UserID, isAdmin bool, changedBy string) (domain.Component, error)
 	SetQualitySealInterval(ctx context.Context, id domain.ComponentID, intervalDays *int, changedBy string) (domain.Component, error)
 	ProcessQualitySealExpirations(ctx context.Context, now time.Time) ([]domain.Component, error)
-	ListQualitySealRemindersDue(ctx context.Context, now time.Time) ([]domain.Component, error)
-	MarkQualitySealReminderSent(ctx context.Context, id domain.ComponentID, sentAt time.Time) error
 
 	// Organization (SPEC-0024); the rules live in internal/org
 	LoadOrganization(ctx context.Context) (*domain.Organization, error)
 	// ChangeOrganization runs change on a snapshot and saves the result, one change at a time.
 	// Nothing is saved if change returns an error.
 	ChangeOrganization(ctx context.Context, change func(*domain.Organization) error) error
+
+	// RowStore holds technology, task, survey and roadmap data (ADR-0009)
+	RowStore
+	// InTx runs fn in one transaction. Changes with the same lock run one after the other.
+	InTx(ctx context.Context, lock string, fn func(Repository) error) error
 }
 
 // DefaultCapabilityLevels returns the default global Level 1..3 hierarchy.
@@ -252,6 +256,39 @@ func DefaultAttributeDefinitions() []domain.AttributeDefinition {
 			CreatedAt:   now,
 			UpdatedAt:   now,
 		},
+		{
+			ID: "attr-initiative-status", Key: domain.InitiativeStatus, Label: "Status", Description: "Stopped initiatives have no effect on the roadmap", FieldType: domain.FieldTypeSelect,
+			Options: []domain.AttributeOption{
+				{Value: "Idea", Label: "Idea", Color: "neutral"},
+				{Value: "Planned", Label: "Planned", Color: "info"},
+				{Value: "Running", Label: "Running", Color: "primary"},
+				{Value: "Completed", Label: "Completed", Color: "success"},
+				{Value: "Stopped", Label: "Stopped", Color: "danger"},
+			},
+			Assignments: []domain.AttributeAssignment{
+				{AttributeID: "attr-initiative-status", MetaTypeKey: domain.TypeInitiative, Section: "Planning", SortOrder: 10},
+			},
+			CreatedAt: now,
+			UpdatedAt: now,
+		},
+		{
+			ID: "attr-initiative-start", Key: domain.InitiativeStart, Label: "Start", Description: "First day of the initiative", FieldType: domain.FieldTypeDate,
+			Options: []domain.AttributeOption{},
+			Assignments: []domain.AttributeAssignment{
+				{AttributeID: "attr-initiative-start", MetaTypeKey: domain.TypeInitiative, Section: "Planning", SortOrder: 20},
+			},
+			CreatedAt: now,
+			UpdatedAt: now,
+		},
+		{
+			ID: "attr-initiative-end", Key: domain.InitiativeEnd, Label: "End", Description: "Last day of the initiative", FieldType: domain.FieldTypeDate,
+			Options: []domain.AttributeOption{},
+			Assignments: []domain.AttributeAssignment{
+				{AttributeID: "attr-initiative-end", MetaTypeKey: domain.TypeInitiative, Section: "Planning", SortOrder: 30},
+			},
+			CreatedAt: now,
+			UpdatedAt: now,
+		},
 	}
 }
 
@@ -272,6 +309,8 @@ func DefaultElementTypes() []domain.ElementType {
 		{ID: "et-micro-api", MetaTypeKey: "MicroComponent", Key: "api_service", Label: "API Service", Description: "Deployable HTTP/gRPC API container", ColorToken: "info", CreatedAt: now, UpdatedAt: now},
 		{ID: "et-micro-worker", MetaTypeKey: "MicroComponent", Key: "worker", Label: "Background Worker", Description: "Async event/batch worker container", ColorToken: "success", CreatedAt: now, UpdatedAt: now},
 		{ID: "et-micro-ui", MetaTypeKey: "MicroComponent", Key: "web_ui", Label: "Web UI", Description: "Deployable SPA/SSR frontend container", ColorToken: "primary", CreatedAt: now, UpdatedAt: now},
+		{ID: "et-init-program", MetaTypeKey: domain.TypeInitiative, Key: "program", Label: "Program", Description: "Bundles several projects", ColorToken: "primary", CreatedAt: now, UpdatedAt: now},
+		{ID: "et-init-project", MetaTypeKey: domain.TypeInitiative, Key: "project", Label: "Project", Description: "Single project with planned changes", ColorToken: "info", CreatedAt: now, UpdatedAt: now},
 	}
 }
 
@@ -312,6 +351,7 @@ func DefaultMetaModel() domain.MetaModel {
 			{Key: "MicroComponent", Label: "Micro Component", Layer: "Application", Description: "Independently deployable ARM Micro Architecture unit", Schema: map[string]any{}},
 			{Key: "DataObject", Label: "Data Object", Layer: "Data", Description: "Primary managed business data object owned by an Application", Schema: map[string]any{}},
 			{Key: "ITComponent", Label: "IT Component", Layer: "Technology", Description: "Runtime, database, SaaS, or platform installation (e.g., SAP SID, STACKIT)", Schema: map[string]any{}},
+			{Key: domain.TypeInitiative, Label: "Initiative", Layer: "Business", Description: "Project or program that bundles planned changes of the landscape", Schema: map[string]any{}},
 			{Key: "Diagram", Label: "ARM Diagram", Layer: "Visual", Description: "Saved ARM diagram layout referencing live Fact Sheets", Schema: map[string]any{}},
 		},
 		RelationTypes: []domain.MetaRelationType{
@@ -329,6 +369,8 @@ func DefaultMetaModel() domain.MetaModel {
 			{Key: "RUNS_ON", Label: "Runs On Platform / IT Component", SourceTypes: []string{"Application"}, TargetTypes: []string{"Application", "ITComponent"}, Description: "Module running on a Platform or IT Component"},
 			{Key: "CONTAINS_COMPONENT", Label: "Contains Component", SourceTypes: []string{"Application"}, TargetTypes: []string{"SoftwareComponent", "MicroComponent"}, Description: "Application broken down into logical Components"},
 			{Key: "CONTAINS_MICROCOMPONENT", Label: "Contains Micro Component", SourceTypes: []string{"SoftwareComponent", "Application"}, TargetTypes: []string{"MicroComponent"}, Description: "Component broken down into deployable Micro Components"},
+			{Key: domain.RelImprovesCapability, Label: "Improves Capability", SourceTypes: []string{domain.TypeInitiative}, TargetTypes: []string{"Capability"}, Description: "Initiative improving a Capability"},
+			{Key: domain.RelDependsOnInitiative, Label: "Depends on Initiative", SourceTypes: []string{domain.TypeInitiative}, TargetTypes: []string{domain.TypeInitiative}, Description: "Initiative that needs the result of another one"},
 		},
 		CapabilityLevels: DefaultCapabilityLevels(),
 		ElementTypes:     DefaultElementTypes(),

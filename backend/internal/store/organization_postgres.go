@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/panopticore/panopticore/backend/internal/domain"
 )
@@ -15,7 +16,7 @@ import (
 const organizationLock = 240024
 
 func (s *PostgresStore) LoadOrganization(ctx context.Context) (*domain.Organization, error) {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	tx, err := s.beginSnapshot(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("starting tx: %w", err)
 	}
@@ -229,4 +230,12 @@ func saveOrganization(ctx context.Context, tx pgx.Tx, before, after *domain.Orga
 		return fmt.Errorf("saving organization: %w", err)
 	}
 	return nil
+}
+
+// beginSnapshot starts a consistent read. A surrounding transaction is used as it is.
+func (s *PostgresStore) beginSnapshot(ctx context.Context) (pgx.Tx, error) {
+	if pool, ok := s.pool.(*pgxpool.Pool); ok {
+		return pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	}
+	return s.pool.Begin(ctx)
 }

@@ -8,7 +8,7 @@
 
 - [ARCHITECTURE.MD](./ARCHITECTURE.MD) — System architecture overview linking to all ADRs and Specs.
 - [CHANGELOG.MD](./CHANGELOG.MD) — Versioned release history (Keep a Changelog + SemVer).
-- `/adr/` — Architecture Decision Records (`0001`–`0007`).
+- `/adr/` — Architecture Decision Records (`0001`–`0010`).
 - `/spec/` — Numbered functional & technical specifications (`0001`–`0020`, indexed in [ARCHITECTURE.MD](./ARCHITECTURE.MD)).
 - `/docs/` — VitePress Operator & User Documentation portal (`SPEC-0020`, Harbor Mint design, GitHub Pages).
 - [AGENTS.md](./AGENTS.md) — Exact build, lint, test, and migration commands.
@@ -49,7 +49,7 @@
 - [x] Native MCP Server (`/mcp`, documented in `docs/mcp.md`) sharing `Authenticator` + RBAC:
   - Resources: `eam://metamodel`, `eam://capabilities/map`, `eam://components/{id}`, `eam://arm/product/{id}`, `eam://arm/domain/{id}`
   - Tools: `search_components`, `get_arm_context`, `generate_arm_diagram`, `query_capability_heatmap`, `get_impact_analysis`, `get_component_history`, `upsert_component`, `create_relation`
-- [ ] Company IdP (`OIDCAuthenticator` with JWKS cache + group-to-role mapping) and frontend `oidc` mode
+- [ ] Company IdP sign-in with OpenID Connect, group-to-role mapping and emergency access (`SPEC-0028`)
 - [x] 10,000-user hardening (`SPEC-0013`): Migration `0011` (`pg_trgm`, closure table, keyset indexes, `async_jobs`), Cursor/Infinite Scroll, Redis/Memory cache (`internal/cache`), `gzip` + Prometheus `/metrics`, async export jobs, K8s manifests (`deploy/k8s/panopticore.yaml`), and `k6` load test suite (`deploy/loadtest/k6-10k-users.js`)
 
 ---
@@ -82,3 +82,10 @@
 
 ## Organization (`SPEC-0024`)
 - [x] **Teams, Employees & Organization Chart (`SPEC-0024`, `ADR-0007`, v0.20.0):** Employees with tags, locations and team membership, reporting line with free role names, responsible team per product, filterable line and product organization charts, CSV import and bulk API.
+
+---
+
+## Transformation, Risk & Collaboration
+- [x] **Technology Risk & End of Support (`SPEC-0026`, `ADR-0008`, v0.21.0):** Technology catalog, matching with BOM entries, risk levels in inventory, KPIs and capability map, optional vulnerability data.
+- [x] **Surveys & Tasks (`SPEC-0027`, `ADR-0009`, v0.21.0):** Task list per user, surveys for responsible people with transfer to Fact Sheets, daily email summary.
+- [x] **Roadmap, Initiatives & Scenarios (`SPEC-0025`, `ADR-0010`, v0.21.0):** Lifecycle dates, initiatives with planned changes, timeline and landscape at a date, then scenarios with comparison and approval.

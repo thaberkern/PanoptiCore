@@ -15,6 +15,8 @@ import {
   type UserSummaryDTO,
 } from "@/api/client";
 import { orgApi, type RefDTO } from "@/api/organization";
+import { technologyApi, type TechProductDTO } from "@/api/technology";
+import { TECH_LEVELS } from "@/utils/technology";
 import { encodeFilter } from "@/utils/filterUrl";
 import { useAuthStore } from "@/stores/auth";
 import { confirmDelete } from "@/composables/confirmDelete";
@@ -50,6 +52,7 @@ const saveShared = ref(false);
 const statusMessage = ref("");
 const filterUsers = ref<UserSummaryDTO[]>([]);
 const filterTeams = ref<RefDTO[]>([]);
+const filterProducts = ref<TechProductDTO[]>([]);
 
 const VERSION_OPERATORS: Record<string, string> = {
   eq: "=",
@@ -131,6 +134,21 @@ const allFields = computed<FieldDescriptor[]>(() => {
       group: "fixed",
       kind: "date",
     },
+    {
+      id: "tech:risk",
+      label: t("tech.risk"),
+      group: "fixed",
+      kind: "select",
+      options: TECH_LEVELS.map((level) => ({ value: level, label: t(`tech.level.${level}`) })),
+    },
+    {
+      id: "tech:product",
+      label: t("tech.product"),
+      group: "fixed",
+      kind: "select",
+      options: filterProducts.value.map((p) => ({ value: p.id, label: p.name })),
+    },
+    { id: "tech:support_ends_before", label: t("tech.supportEnd"), group: "fixed", kind: "date" },
     { id: "tags", label: "Tags", group: "fixed", kind: "tags" },
   ];
 
@@ -168,6 +186,9 @@ function fieldById(id: string): FieldDescriptor | undefined {
 function operatorsForField(fieldId: string): { value: string; label: string }[] {
   const f = fieldById(fieldId);
   const kind = f?.kind ?? "text";
+  if (fieldId === "tech:support_ends_before") {
+    return [{ value: "lt", label: "<" }];
+  }
   if (kind === "bom_package") {
     return [{ value: "eq", label: t("bom.usesPackage") }];
   }
@@ -405,6 +426,9 @@ onMounted(() => {
   if (authStore.accessToken) {
     void apiClient.listUsers(authStore.accessToken, undefined, 200).then((res) => {
       filterUsers.value = res.items ?? [];
+    }).catch(() => {});
+    void technologyApi.list(authStore.accessToken, { limit: 200 }).then((res) => {
+      filterProducts.value = res.items.map((item) => item.product).sort((a, b) => a.name.localeCompare(b.name));
     }).catch(() => {});
     void orgApi.listTeams(authStore.accessToken).then((res) => {
       filterTeams.value = res.items;

@@ -335,6 +335,7 @@ func withMaxBodyBytes(maxBytes int64, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Body != nil &&
 			!strings.HasSuffix(r.URL.Path, "/bom/import") &&
+			r.URL.Path != "/api/v1/admin/technology-sources/upload" &&
 			!strings.HasSuffix(r.URL.Path, "/imports/csv/parse") {
 			limit := maxBytes
 			if r.URL.Path == "/api/v1/employees/bulk" || r.URL.Path == "/api/v1/employees/import/csv" {
@@ -395,6 +396,7 @@ func withCacheInvalidation(c interface{ InvalidateAll() }, next http.Handler) ht
 			if strings.HasPrefix(r.URL.Path, "/api/v1/admin/") ||
 				strings.HasPrefix(r.URL.Path, "/api/v1/components") ||
 				strings.HasPrefix(r.URL.Path, "/api/v1/relations") ||
+				strings.HasPrefix(r.URL.Path, "/api/v1/survey") ||
 				strings.HasPrefix(r.URL.Path, "/api/v1/kpis") {
 				c.InvalidateAll()
 			}

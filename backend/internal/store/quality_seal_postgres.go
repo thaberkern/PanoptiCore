@@ -72,10 +72,12 @@ func (s *PostgresStore) enrichComponents(ctx context.Context, items []domain.Com
 	}
 
 	teamNames := s.ownerTeamNames(ctx, items)
+	risks := s.techRisks(ctx, items)
 	now := time.Now().UTC()
 	lead := time.Duration(settings.ReminderLeadDays) * 24 * time.Hour
 	for i := range items {
 		c := &items[i]
+		c.TechRisk = risks[c.ID]
 		if c.OwnerTeamID != nil {
 			c.OwnerTeamName = teamNames[*c.OwnerTeamID]
 		}
@@ -494,52 +496,22 @@ func (s *PostgresStore) ProcessQualitySealExpirations(ctx context.Context, now t
 	return expired, nil
 }
 
-func (s *PostgresStore) ListQualitySealRemindersDue(ctx context.Context, now time.Time) ([]domain.Component, error) {
-	settings, err := s.GetQualitySealSettings(ctx)
-	if err != nil {
-		return nil, err
-	}
-	cutoff := now.Add(time.Duration(settings.ReminderLeadDays) * 24 * time.Hour)
-	rows, err := s.pool.Query(ctx, `
-		SELECT `+componentSelectCols+`
-		FROM components
-		WHERE deleted_at IS NULL
-		  AND type IN ('Capability', 'Product', 'Application', 'SoftwareComponent', 'MicroComponent', 'Domain', 'Team', 'DataObject', 'Service', 'BusinessFunction')
-		  AND quality_seal_status = 'valid'
-		  AND owner_user_id IS NOT NULL
-		  AND quality_seal_reminder_sent_at IS NULL
-		  AND quality_seal_expires_at IS NOT NULL
-		  AND quality_seal_expires_at > $1
-		  AND quality_seal_expires_at <= $2
-	`, now, cutoff)
-	if err != nil {
-		return nil, fmt.Errorf("listing quality seal reminders due: %w", err)
-	}
-	defer rows.Close()
-
-	due := make([]domain.Component, 0)
-	for rows.Next() {
-		c, scanErr := scanComponent(rows)
-		if scanErr != nil {
-			return nil, scanErr
+func (s *PostgresStore) techRisks(ctx context.Context, items []domain.Component) map[domain.ComponentID]*domain.TechRisk {
+	var where Where
+	if len(items) <= 500 {
+		ids := make([]domain.ComponentID, len(items))
+		for i, c := range items {
+			ids[i] = c.ID
 		}
-		due = append(due, c)
+		where = Where{"component_id": ids}
 	}
-	s.enrichComponents(ctx, due)
-	return due, nil
-}
-
-func (s *PostgresStore) MarkQualitySealReminderSent(ctx context.Context, id domain.ComponentID, sentAt time.Time) error {
-	tag, err := s.pool.Exec(ctx, `
-		UPDATE components
-		SET quality_seal_reminder_sent_at = $2
-		WHERE id = $1 AND deleted_at IS NULL
-	`, string(id), sentAt.UTC())
+	rows, err := Rows[domain.TechRisk](ctx, s, where)
 	if err != nil {
-		return fmt.Errorf("marking reminder sent: %w", err)
+		return nil
 	}
-	if tag.RowsAffected() == 0 {
-		return domain.ErrNotFound
+	out := make(map[domain.ComponentID]*domain.TechRisk, len(rows))
+	for i := range rows {
+		out[rows[i].ComponentID] = &rows[i]
 	}
-	return nil
+	return out
 }

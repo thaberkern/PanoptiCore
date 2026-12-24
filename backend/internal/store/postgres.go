@@ -22,7 +22,8 @@ import (
 
 // PostgresStore implements Repository backed by PostgreSQL 16 via pgxpool.
 type PostgresStore struct {
-	pool *pgxpool.Pool
+	// pool is a transaction inside InTx.
+	pool pgDB
 }
 
 // NewPostgresStore connects to PostgreSQL with tuned pgxpool limits and applies embedded SQL migrations.
@@ -61,13 +62,24 @@ func NewPostgresStore(ctx context.Context, databaseURL string) (*PostgresStore, 
 
 // Close closes the underlying connection pool.
 func (s *PostgresStore) Close() {
-	s.pool.Close()
+	if pool, ok := s.pool.(*pgxpool.Pool); ok {
+		pool.Close()
+	}
 }
 
 func (s *PostgresStore) migrate(ctx context.Context) error {
 	entries, err := fs.Glob(migrations.FS, "*.up.sql")
 	if err != nil {
 		return fmt.Errorf("listing up migrations: %w", err)
+	}
+	// Instances that start at the same time migrate one after the other.
+	lock, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("starting migration lock: %w", err)
+	}
+	defer func() { _ = lock.Rollback(context.WithoutCancel(ctx)) }()
+	if _, err := lock.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('panopticore-migrations'))`); err != nil {
+		return fmt.Errorf("locking migrations: %w", err)
 	}
 	sort.Strings(entries)
 	for _, name := range entries {
@@ -957,6 +969,10 @@ func (s *PostgresStore) ListComponents(ctx context.Context, filter domain.Compon
 }
 
 func (s *PostgresStore) QueryComponents(ctx context.Context, req domain.ComponentQueryRequest) (domain.ComponentPage, error) {
+	var rolledBOMs map[domain.ComponentID][]domain.BOMEntry
+	if HasBOMRules(req.Filter) {
+		rolledBOMs = s.loadRolledUpBOMs(ctx)
+	}
 	// Fetch active components (pre-filtered by full-text query if provided) and apply deterministic MatchesFilter
 	var (
 		rows pgx.Rows
@@ -981,11 +997,6 @@ func (s *PostgresStore) QueryComponents(ctx context.Context, req domain.Componen
 		return domain.ComponentPage{}, fmt.Errorf("querying components: %w", err)
 	}
 	defer rows.Close()
-
-	var rolledBOMs map[domain.ComponentID][]domain.BOMEntry
-	if HasBOMRules(req.Filter) {
-		rolledBOMs = s.loadRolledUpBOMs(ctx)
-	}
 
 	rawComps := make([]domain.Component, 0)
 	for rows.Next() {
@@ -1151,6 +1162,9 @@ func (s *PostgresStore) QueryComponentTree(ctx context.Context, req domain.Compo
 			return domain.ComponentTreePage{}, scanErr
 		}
 		allComps = append(allComps, c)
+	}
+	s.enrichComponents(ctx, allComps)
+	for _, c := range allComps {
 		compByID[c.ID] = c
 	}
 
@@ -1258,24 +1272,9 @@ func (s *PostgresStore) DeleteUserInventoryColumns(ctx context.Context, userID d
 }
 
 func (s *PostgresStore) loadAllDirectBOMs(ctx context.Context) map[domain.ComponentID][]domain.BOMEntry {
-	out := map[domain.ComponentID][]domain.BOMEntry{}
-	rows, err := s.pool.Query(ctx, `
-		SELECT id, component_id, name, version, vendor, package_type, purl, license, source, created_at, updated_at
-		FROM component_bom_entries ORDER BY LOWER(name) ASC, version ASC
-	`)
+	out, err := s.AllBOMEntries(ctx)
 	if err != nil {
-		return out
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var (
-			e   domain.BOMEntry
-			cid string
-		)
-		if err := rows.Scan(&e.ID, &cid, &e.Name, &e.Version, &e.Vendor, &e.PackageType, &e.PURL, &e.License, &e.Source, &e.CreatedAt, &e.UpdatedAt); err == nil {
-			e.ComponentID = domain.ComponentID(cid)
-			out[e.ComponentID] = append(out[e.ComponentID], e)
-		}
+		return map[domain.ComponentID][]domain.BOMEntry{}
 	}
 	return out
 }
@@ -1548,6 +1547,9 @@ func (s *PostgresStore) CreateComponent(ctx context.Context, comp domain.Compone
 	if comp.LifecyclePhase == "" {
 		comp.LifecyclePhase = domain.LifecycleActive
 	}
+	if err := domain.CheckLifecycleDates(nil, comp.LifecycleDates); err != nil {
+		return domain.Component{}, err
+	}
 	if comp.LifecycleDates == nil {
 		comp.LifecycleDates = map[string]string{}
 	}
@@ -1617,6 +1619,15 @@ func (s *PostgresStore) UpdateComponent(ctx context.Context, comp domain.Compone
 	}
 	if err := s.checkOwnerTeam(ctx, comp.OwnerTeamID, comp.ID); err != nil {
 		return domain.Component{}, err
+	}
+	if len(comp.LifecycleDates) > 0 {
+		var before map[string]string
+		if err := tx.QueryRow(ctx, `SELECT lifecycle_dates FROM components WHERE id = $1`, string(comp.ID)).Scan(&before); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return domain.Component{}, fmt.Errorf("loading lifecycle dates: %w", err)
+		}
+		if err := domain.CheckLifecycleDates(before, comp.LifecycleDates); err != nil {
+			return domain.Component{}, err
+		}
 	}
 
 	datesJSON, _ := json.Marshal(comp.LifecycleDates)

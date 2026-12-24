@@ -66,7 +66,7 @@ Each eligible asset (`Application`, `Product`, `Capability`, `Domain`) has a Qua
 - **Mailer Abstraction (`backend/internal/mail`):**
   - `Mailer` interface (`Send(ctx, Message) error`).
   - `SMTPMailer` configured via `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TLS`, `APP_BASE_URL`.
-  - `LogMailer` fallback when `SMTP_HOST` is not configured (safe for local dev and tests).
+  - Without `SMTP_HOST`, no emails are created. Since v0.21.0, reminders are tasks and part of the daily summary (SPEC-0027).
 
 ---
 

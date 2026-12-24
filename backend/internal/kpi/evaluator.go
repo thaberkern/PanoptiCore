@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,10 +16,10 @@ import (
 
 // EvaluateOptions configures a live KPI evaluation run.
 type EvaluateOptions struct {
-	ScopeType          domain.KPIScopeType
-	ScopeID            *domain.ComponentID
-	Category           string
-	IncludeViolations  bool
+	ScopeType         domain.KPIScopeType
+	ScopeID           *domain.ComponentID
+	Category          string
+	IncludeViolations bool
 }
 
 type evalContext struct {
@@ -291,7 +292,7 @@ func (ec *evalContext) evaluateOne(
 	// 1. Evaluate base_filter (denominator / population)
 	var baseMatches []domain.Component
 	for _, c := range scoped {
-		if ec.matchesFilter(c, def.BaseFilter) {
+		if ec.inPopulation(c, def.BaseFilter) {
 			baseMatches = append(baseMatches, c)
 		}
 	}
@@ -380,6 +381,14 @@ func (ec *evalContext) evaluateOne(
 	return eval
 }
 
+// inPopulation counts initiatives only if the filter names their type.
+func (ec *evalContext) inPopulation(c domain.Component, f domain.AdvancedFilter) bool {
+	if c.Type == domain.TypeInitiative && !slices.ContainsFunc(f.Rules, func(r domain.FilterRule) bool { return r.Field == "type" }) {
+		return false
+	}
+	return ec.matchesFilter(c, f)
+}
+
 func (ec *evalContext) matchesFilter(c domain.Component, f domain.AdvancedFilter) bool {
 	if len(f.Rules) == 0 {
 		return true
@@ -424,6 +433,10 @@ func (ec *evalContext) evalMetaRule(c domain.Component, rule domain.FilterRule) 
 			return valid != expected
 		}
 		return valid == expected
+
+	case "meta:tech_risk":
+		rule.Field = "tech:risk"
+		return store.MatchesFilter(c, domain.AdvancedFilter{Combinator: "AND", Rules: []domain.FilterRule{rule}})
 
 	case "meta:attributes_complete":
 		complete := ec.areRequiredAttributesComplete(c)

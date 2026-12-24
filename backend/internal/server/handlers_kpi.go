@@ -8,6 +8,7 @@ import (
 
 	"github.com/panopticore/panopticore/backend/internal/domain"
 	"github.com/panopticore/panopticore/backend/internal/kpi"
+	"github.com/panopticore/panopticore/backend/internal/landscape"
 )
 
 func (h *apiHandler) handleListKPIs(w http.ResponseWriter, r *http.Request) {
@@ -180,7 +181,7 @@ func (h *apiHandler) handleEvaluateKPIs(w http.ResponseWriter, r *http.Request) 
 		scopeID = &cid
 	}
 
-	evals, err := kpi.EvaluateAll(r.Context(), h.repo, kpi.EvaluateOptions{
+	evals, err := kpi.EvaluateAll(r.Context(), landscape.Today(h.repo), kpi.EvaluateOptions{
 		ScopeType:         scopeType,
 		ScopeID:           scopeID,
 		Category:          strings.TrimSpace(q.Get("category")),
@@ -205,7 +206,7 @@ func (h *apiHandler) handleRecordKPISnapshots(w http.ResponseWriter, r *http.Req
 	if req.ScopeType == "" {
 		req.ScopeType = domain.KPIScopeGlobal
 	}
-	snaps, err := kpi.RecordSnapshots(r.Context(), h.repo, req.ScopeType, req.ScopeID)
+	snaps, err := kpi.RecordSnapshots(r.Context(), landscape.Today(h.repo), req.ScopeType, req.ScopeID)
 	if err != nil {
 		h.handleDomainError(r.Context(), w, err)
 		return
@@ -244,7 +245,7 @@ func (h *apiHandler) handleKPILandscape(w http.ResponseWriter, r *http.Request) 
 		cid := domain.ComponentID(raw)
 		parentID = &cid
 	}
-	res, err := kpi.EvaluateLandscape(r.Context(), h.repo, r.PathValue("id"), entryType, parentID)
+	res, err := kpi.EvaluateLandscape(r.Context(), landscape.Today(h.repo), r.PathValue("id"), entryType, parentID)
 	if err != nil {
 		h.handleDomainError(r.Context(), w, err)
 		return

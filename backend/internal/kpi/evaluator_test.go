@@ -24,7 +24,7 @@ func TestEvaluateDefaultKPIsAndTargets(t *testing.T) {
 		IncludeViolations: true,
 	})
 	require.NoError(t, err)
-	assert.Len(t, evals, 8)
+	assert.Len(t, evals, 9)
 
 	byKey := make(map[string]domain.KPIEvaluation, len(evals))
 	for _, e := range evals {
@@ -41,7 +41,7 @@ func TestEvaluateDefaultKPIsAndTargets(t *testing.T) {
 	// Record snapshot and check trend delta
 	snaps, err := kpi.RecordSnapshots(ctx, repo, domain.KPIScopeGlobal, nil)
 	require.NoError(t, err)
-	assert.Len(t, snaps, 8)
+	assert.Len(t, snaps, 9)
 
 	evals2, err := kpi.EvaluateAll(ctx, repo, kpi.EvaluateOptions{ScopeType: domain.KPIScopeGlobal})
 	require.NoError(t, err)

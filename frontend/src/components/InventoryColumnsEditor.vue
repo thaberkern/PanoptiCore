@@ -31,6 +31,7 @@ const fixedColumnMeta = computed<{ key: string; label: string }[]>(() => [
   { key: "owner", label: t("inventory.colOwner") },
   { key: "owner_team", label: t("inventory.colOwnerTeam") },
   { key: "quality_seal", label: t("inventory.colQualitySeal") },
+  { key: "tech_risk", label: t("tech.risk") },
   { key: "version", label: t("inventory.colVersion") },
   { key: "description", label: t("inventory.colDescription") },
   { key: "tags", label: "Tags" },

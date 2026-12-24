@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import LevelTag from "@/components/technology/LevelTag.vue";
 import { HButton, HInput, HTable, HTag } from "@/components/ui";
 import {
   apiClient,
@@ -354,6 +355,8 @@ function columnLabel(key: string): string {
       return t("inventory.colOwnerTeam");
     case "quality_seal":
       return t("inventory.colQualitySeal");
+    case "tech_risk":
+      return t("tech.risk");
     case "version":
       return t("inventory.colVersion");
     case "description":
@@ -390,6 +393,8 @@ function cellValue(c: ComponentDTO, colKey: string): string {
       return c.owner_team_name || "—";
     case "quality_seal":
       return qualitySealLabel(c);
+    case "tech_risk":
+      return "—";
     case "version":
       return `v${c.version}`;
     case "tags":
@@ -445,7 +450,7 @@ async function handleCreate() {
       element_type_id: newElementTypeId.value || undefined,
       name: newName.value.trim(),
       description: newDescription.value.trim(),
-      lifecycle_phase: newLifecycle.value,
+      lifecycle_phase: newType.value === "Initiative" ? "Active" : newLifecycle.value,
       attributes: newAttributes.value,
       change_reason: "created via UI",
     });
@@ -652,10 +657,11 @@ onBeforeUnmount(() => {
               {{ item.name }}
             </RouterLink>
             <HTag
-              v-else-if="col.key === 'lifecycle_phase'"
+              v-else-if="col.key === 'lifecycle_phase' && item.type !== 'Initiative'"
               :label="t(`lifecycle.${item.lifecycle_phase}`)"
               :color="lifecycleColor(item.lifecycle_phase)"
             />
+            <LevelTag v-else-if="col.key === 'tech_risk' && item.tech_risk" :level="item.tech_risk.level" :accepted="item.tech_risk.accepted" />
             <HTag
               v-else-if="col.key === 'quality_seal' && item.quality_seal_status"
               :label="qualitySealLabel(item)"
@@ -702,10 +708,11 @@ onBeforeUnmount(() => {
                 />
               </div>
               <HTag
-                v-else-if="col.key === 'lifecycle_phase'"
+                v-else-if="col.key === 'lifecycle_phase' && row.node.component.type !== 'Initiative'"
                 :label="t(`lifecycle.${row.node.component.lifecycle_phase}`)"
                 :color="lifecycleColor(row.node.component.lifecycle_phase)"
               />
+              <LevelTag v-else-if="col.key === 'tech_risk' && row.node.component.tech_risk" :level="row.node.component.tech_risk.level" :accepted="row.node.component.tech_risk.accepted" />
               <HTag
                 v-else-if="col.key === 'quality_seal' && row.node.component.quality_seal_status"
                 :label="qualitySealLabel(row.node.component)"
@@ -794,7 +801,7 @@ onBeforeUnmount(() => {
       </div>
       <HInput v-model="newName" :label="t('inventory.nameLabel')" required />
       <HInput v-model="newDescription" :label="t('inventory.descriptionLabel')" />
-      <label class="pc-field">
+      <label v-if="newType !== 'Initiative'" class="pc-field">
         <span>{{ t("inventory.lifecycleLabel") }}</span>
         <select v-model="newLifecycle">
           <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ t(`lifecycle.${lc}`) }}</option>

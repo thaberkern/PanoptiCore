@@ -25,16 +25,26 @@ import DynamicAttributesForm from "@/components/DynamicAttributesForm.vue";
 import AssetAdrsPanel from "@/components/AssetAdrsPanel.vue";
 import EntityRelationsManager from "@/components/EntityRelationsManager.vue";
 import TeamMembersPanel from "@/components/organization/TeamMembersPanel.vue";
+import LevelBar from "@/components/technology/LevelBar.vue";
+import LevelTag from "@/components/technology/LevelTag.vue";
+import RiskCause from "@/components/technology/RiskCause.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import AssetRoadmapPanel from "@/components/roadmap/AssetRoadmapPanel.vue";
+import LandscapeBar from "@/components/roadmap/LandscapeBar.vue";
+import ComponentTasks from "@/components/tasks/ComponentTasks.vue";
+import { errorText } from "@/composables/useAction";
+import { useLandscape } from "@/composables/useLandscape";
 import { useUserLabel } from "@/composables/useUserLabel";
+import { technologyApi, type TechLevelsDTO } from "@/api/technology";
 import { orgApi, type RefDTO } from "@/api/organization";
 import { useAuthStore } from "@/stores/auth";
 import { formatDate } from "@/utils/format";
 import { LIFECYCLE_PHASES, lifecycleColor } from "@/utils/lifecycle";
 import { confirmDelete } from "@/composables/confirmDelete";
 import { useUnsavedChanges } from "@/composables/useUnsavedChanges";
+import { initiativeColor, LIFECYCLE_KEYS, PLANNED_TYPES, today } from "@/utils/roadmap";
 
-const { t, locale } = useI18n();
+const { t, te, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
 
@@ -61,6 +71,9 @@ const editName = ref("");
 const editElementTypeId = ref("");
 const editDescription = ref("");
 const editLifecycle = ref<LifecyclePhase>("Active");
+const editDates = ref<Record<string, string>>({});
+const editParentId = ref("");
+const programs = ref<ComponentDTO[]>([]);
 const editOwnerUserId = ref<string | null>(null);
 const editOwnerTeamId = ref("");
 const teams = ref<RefDTO[]>([]);
@@ -75,6 +88,8 @@ const formState = computed(() =>
     editElementTypeId.value,
     editDescription.value,
     editLifecycle.value,
+    editDates.value,
+    editParentId.value,
     editOwnerUserId.value,
     editOwnerTeamId.value,
     editAttributes.value,
@@ -86,7 +101,27 @@ const isDirty = computed(() => component.value !== null && formState.value !== s
 useUnsavedChanges(isDirty);
 
 const hasBom = computed(() =>
-  ["Application", "SoftwareComponent", "MicroComponent"].includes(component.value?.type ?? ""),
+  ["Application", "SoftwareComponent", "MicroComponent", "ITComponent"].includes(component.value?.type ?? ""),
+);
+
+/** Types that show the technology risk of their applications. */
+const LEVEL_TYPES = ["Domain", "Product", "Team", "Capability"];
+const technologyLevels = ref<TechLevelsDTO>();
+
+const isInitiative = computed(() => component.value?.type === "Initiative");
+const hasRoadmap = computed(() => isInitiative.value || PLANNED_TYPES.includes(component.value?.type ?? ""));
+const initiativeStatus = computed(() => String(component.value?.attributes?.initiative_status ?? ""));
+/** The last date in the past whose phase is later than the confirmed one. */
+const deviation = computed(() => {
+  const c = component.value;
+  if (!c || isInitiative.value) return null;
+  const current = LIFECYCLE_KEYS.findIndex(({ phase }) => phase === c.lifecycle_phase);
+  return LIFECYCLE_KEYS.slice(current + 1).reverse().find(({ key }) => c.lifecycle_dates?.[key] && c.lifecycle_dates[key] < today()) ?? null;
+});
+const invalidDates = computed(() =>
+  Object.entries(component.value?.lifecycle_dates ?? {})
+    .filter(([key, value]) => !LIFECYCLE_KEYS.some((l) => l.key === key) || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+    .map(([key]) => key),
 );
 
 const isTeam = computed(() => component.value?.type === "Team");
@@ -95,7 +130,7 @@ const isTeam = computed(() => component.value?.type === "Team");
 const activeTab = computed({
   get() {
     const tab = String(route.query.tab ?? "");
-    const tabs = ["relations", "adrs", "impact", "subscriptions", "versions", ...(hasBom.value ? ["bom"] : []), ...(isTeam.value ? ["members"] : [])];
+    const tabs = ["relations", "adrs", "subscriptions", "versions", ...(isInitiative.value ? [] : ["impact"]), ...(hasRoadmap.value ? ["roadmap"] : []), ...(hasBom.value ? ["bom"] : []), ...(isTeam.value ? ["members"] : [])];
     return tabs.includes(tab) ? tab : "overview";
   },
   set(tab: string) {
@@ -163,13 +198,18 @@ function setImpactDepth(depth: number) {
   void loadImpact();
 }
 
+const landscape = useLandscape(() => loadImpact());
+const impactError = ref("");
+
 async function loadImpact() {
   const id = String(route.params.id);
   if (!authStore.accessToken || !id) return;
+  impactError.value = "";
   try {
-    impact.value = await apiClient.getImpactAnalysis(authStore.accessToken, id, impactDepth.value);
-  } catch {
+    impact.value = await apiClient.getImpactAnalysis(authStore.accessToken, id, impactDepth.value, landscape.selection.value);
+  } catch (err) {
     impact.value = null;
+    impactError.value = errorText(err);
   }
 }
 
@@ -178,6 +218,8 @@ function resetForm(source: ComponentDTO) {
   editElementTypeId.value = source.element_type_id ?? "";
   editDescription.value = source.description;
   editLifecycle.value = source.lifecycle_phase;
+  editDates.value = { ...(source.lifecycle_dates ?? {}) };
+  editParentId.value = source.parent_id ?? "";
   editOwnerUserId.value = source.owner_user_id ?? null;
   editOwnerTeamId.value = source.owner_team_id ?? "";
   editAttributes.value = { ...(source.attributes ?? {}) };
@@ -197,17 +239,27 @@ async function reloadRelations() {
   }
 }
 
+/** After BOM changes: only the calculated risk is new. */
+async function reloadTechnology() {
+  if (!authStore.accessToken || !component.value) return;
+  try {
+    const { component: fresh } = await apiClient.getComponent(authStore.accessToken, component.value.id);
+    if (component.value?.id === fresh.id) component.value = { ...component.value, tech_risk: fresh.tech_risk };
+  } catch {
+    // The change itself was saved; the next visit shows the new level.
+  }
+}
+
 async function loadAll() {
   const id = String(route.params.id);
   if (!authStore.accessToken || !id) return;
   statusMessage.value = "";
   errorMessage.value = "";
   try {
-    const [mm, detail, history, imp, subRes, userRes] = await Promise.all([
+    const [mm, detail, history, subRes, userRes] = await Promise.all([
       apiClient.getMetaModel(authStore.accessToken),
       apiClient.getComponent(authStore.accessToken, id),
       apiClient.listComponentVersions(authStore.accessToken, id),
-      apiClient.getImpactAnalysis(authStore.accessToken, id, impactDepth.value),
       apiClient.listSubscriptions(authStore.accessToken, { component_id: id }),
       apiClient.listUsers(authStore.accessToken),
     ]);
@@ -223,14 +275,25 @@ async function loadAll() {
       newSubUserId.value = userRes.items[0].id;
     }
     versions.value = history.items;
-    impact.value = imp;
+    void loadImpact();
 
     ownerSearchResults.value = userRes.items;
     resetForm(detail.component);
-    if (detail.component.type === "Product") teams.value = (await orgApi.listTeams(authStore.accessToken)).items;
+    technologyLevels.value = LEVEL_TYPES.includes(detail.component.type)
+      ? (await technologyApi.component(authStore.accessToken, id)).levels
+      : undefined;
+    if (["Product", "Initiative"].includes(detail.component.type)) teams.value = (await orgApi.listTeams(authStore.accessToken)).items;
+    if (detail.component.type === "Initiative") {
+      programs.value = (await apiClient.listComponents(authStore.accessToken, { type: "Initiative", limit: 200, sort_by: "name" })).items;
+    }
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : t("detail.errors.load");
   }
+}
+
+/** After a completed change: the asset has a new version. Unsaved input in the form stays. */
+async function reloadAfterChange() {
+  if (!isDirty.value) await loadAll();
 }
 
 async function handleSave() {
@@ -247,8 +310,8 @@ async function handleSave() {
         name: editName.value.trim(),
         description: editDescription.value.trim(),
         lifecycle_phase: editLifecycle.value,
-        parent_id: component.value.parent_id,
-        lifecycle_dates: component.value.lifecycle_dates,
+        parent_id: isInitiative.value ? editParentId.value || null : component.value.parent_id,
+        lifecycle_dates: Object.fromEntries(Object.entries(editDates.value).filter(([, value]) => value)),
         owner_team_id: editOwnerTeamId.value || null,
         owner_user_id: editOwnerUserId.value,
         tags: component.value.tags,
@@ -367,15 +430,26 @@ onMounted(loadAll);
       <template #meta>
         <HTag :label="component.type" color="neutral" />
         <HTag v-if="activeElementTypeLabel" :label="activeElementTypeLabel" color="neutral" />
-        <HTag :label="t(`lifecycle.${component.lifecycle_phase}`)" :color="lifecycleColor(component.lifecycle_phase)" />
+        <HTag v-if="!isInitiative" :label="t(`lifecycle.${component.lifecycle_phase}`)" :color="lifecycleColor(component.lifecycle_phase)" />
+        <HTag v-else-if="initiativeStatus" :label="te(`roadmap.statusValue.${initiativeStatus}`) ? t(`roadmap.statusValue.${initiativeStatus}`) : initiativeStatus" :color="initiativeColor(initiativeStatus)" />
         <HTag
           v-if="isQualitySealEligible"
           :label="`${t('detail.qualitySealTitle')}: ${qualitySealTagLabel()}`"
           :color="qualitySealTagColor()"
         />
+        <LevelTag
+          v-if="component.tech_risk"
+          :level="component.tech_risk.level"
+          :accepted="component.tech_risk.accepted"
+          :prefix="t('tech.risk')"
+        />
         <span class="pc-badge">v{{ component.version }}</span>
       </template>
     </PageHeader>
+    <div v-if="component.tech_risk?.cause && component.tech_risk.level !== 'low'" class="detail__risk">
+      <RiskCause :cause="component.tech_risk.cause" />
+      <button type="button" class="detail__link-btn" @click="activeTab = 'bom'">{{ t("tech.causes") }}</button>
+    </div>
 
     <p v-if="statusMessage" class="pc-alert pc-alert--ok" role="status">{{ statusMessage }}</p>
     <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
@@ -404,10 +478,17 @@ onMounted(loadAll);
               <HInput v-model="editDescription" :label="t('detail.descriptionLabel')" />
 
               <div class="pc-field-row">
-                <label class="pc-field">
+                <label v-if="!isInitiative" class="pc-field">
                   <span>{{ t("detail.lifecycleLabel") }}</span>
                   <select v-model="editLifecycle">
                     <option v-for="lc in LIFECYCLE_PHASES" :key="lc" :value="lc">{{ t(`lifecycle.${lc}`) }}</option>
+                  </select>
+                </label>
+                <label v-else class="pc-field">
+                  <span>{{ t("roadmap.program") }}</span>
+                  <select v-model="editParentId">
+                    <option value="">{{ t("roadmap.noProgram") }}</option>
+                    <option v-for="p in programs.filter((p) => p.id !== component?.id)" :key="p.id" :value="p.id">{{ p.name }}</option>
                   </select>
                 </label>
 
@@ -459,7 +540,23 @@ onMounted(loadAll);
                 </div>
               </div>
 
-              <label v-if="component.type === 'Product'" class="pc-field">
+              <fieldset v-if="hasRoadmap && !isInitiative" class="detail__dates">
+                <legend class="pc-field-label">{{ t("roadmap.lifecycleDates") }}</legend>
+                <HInput
+                  v-for="{ key, phase } in LIFECYCLE_KEYS"
+                  :key="key"
+                  :model-value="editDates[key] ?? ''"
+                  type="date"
+                  :label="t(`lifecycle.${phase}`)"
+                  @update:model-value="editDates = { ...editDates, [key]: String($event) }"
+                />
+                <p v-if="deviation" class="pc-alert pc-alert--warn detail__dates-note">
+                  {{ t("roadmap.deviation", { phase: t(`lifecycle.${deviation.phase}`), date: formatDate(component.lifecycle_dates?.[deviation.key], locale) }) }}
+                </p>
+                <p v-if="invalidDates.length > 0" class="pc-hint detail__dates-note">{{ t("roadmap.invalidDates", { keys: invalidDates.join(", ") }) }}</p>
+              </fieldset>
+
+              <label v-if="component.type === 'Product' || isInitiative" class="pc-field">
                 <span>{{ t("inventory.colOwnerTeam") }}</span>
                 <select v-model="editOwnerTeamId">
                   <option value="">{{ t("org.notSet") }}</option>
@@ -527,6 +624,13 @@ onMounted(loadAll);
               <p v-else-if="authStore.canEdit && !canConfirmQualitySeal" class="pc-hint">{{ t("detail.qualitySealOwnerOnlyHint") }}</p>
             </section>
 
+            <section v-if="technologyLevels" class="pc-section">
+              <h2 class="pc-section__title">{{ t("tech.appsPerLevel") }}</h2>
+              <LevelBar :levels="technologyLevels" />
+            </section>
+
+            <ComponentTasks :component="component" :version="component.version" />
+
             <section class="pc-section pc-section--tinted">
               <h2 class="pc-section__title">{{ t("detail.metadata") }}</h2>
               <dl class="pc-kv">
@@ -560,12 +664,18 @@ onMounted(loadAll);
         />
       </HTab>
 
+      <HTab v-if="hasRoadmap" value="roadmap" :label="t('roadmap.title')">
+        <AssetRoadmapPanel :component="component" @changed="reloadAfterChange" />
+      </HTab>
+
       <HTab value="adrs" :label="t('nav.adrs')">
         <AssetAdrsPanel :component-id="component.id" :component-type="component.type" />
       </HTab>
 
-      <HTab value="impact" :label="t('impact.tabTitle')">
+      <HTab v-if="!isInitiative" value="impact" :label="t('impact.tabTitle')">
         <div class="pc-page detail__impact">
+          <LandscapeBar class="detail__impact-all" :landscape="landscape" />
+          <p v-if="impactError" class="pc-alert pc-alert--err detail__impact-all" role="alert">{{ impactError }}</p>
           <div class="pc-toolbar">
             <span class="pc-toolbar__label">{{ t("impact.depthLabel") }}</span>
             <div class="pc-seg" role="group" :aria-label="t('impact.depthLabel')">
@@ -601,7 +711,7 @@ onMounted(loadAll);
                   </tr>
                 </template>
                 <tr v-for="item in impact[dir]" :key="`${dir}-${item.component_id}`">
-                  <td><RouterLink :to="{ path: `/inventory/${item.component_id}`, query: { tab: 'impact' } }" class="pc-name-link">{{ item.name }}</RouterLink></td>
+                  <td><RouterLink :to="{ path: `/inventory/${item.component_id}`, query: { ...landscape.selection.value, tab: 'impact' } }" class="pc-name-link">{{ item.name }}</RouterLink></td>
                   <td><HTag :label="item.type" color="neutral" /></td>
                   <td>{{ item.hop }}</td>
                   <td class="pc-muted">{{ getSmartRelationLabel(item.relation_type, "outgoing", locale) }}</td>
@@ -667,11 +777,11 @@ onMounted(loadAll);
       </HTab>
 
       <HTab
-        v-if="['Application', 'SoftwareComponent', 'MicroComponent'].includes(component.type)"
+        v-if="hasBom"
         value="bom"
         :label="t('bom.tabTitle')"
       >
-        <ComponentBomManager :component-id="component.id" />
+        <ComponentBomManager :component-id="component.id" @changed="reloadTechnology" />
       </HTab>
 
       <HTab value="versions" :label="t('detail.tabVersions', { count: versions.length })">
@@ -705,6 +815,14 @@ onMounted(loadAll);
 
 <style scoped lang="scss">
 .detail {
+  &__risk {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
   &__overview {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 320px;
@@ -718,6 +836,24 @@ onMounted(loadAll);
 
   &__fields {
     display: contents;
+  }
+
+  &__dates {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.75rem, 1fr));
+    gap: 0.6rem 0.75rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    legend {
+      margin-bottom: 0.4rem;
+    }
+  }
+
+  &__dates-note,
+  &__impact-all {
+    grid-column: 1 / -1;
   }
 
   &__req {

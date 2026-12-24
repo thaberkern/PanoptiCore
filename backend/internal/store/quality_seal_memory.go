@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -35,6 +36,13 @@ func (m *MemoryStore) enrichComponentLocked(c domain.Component, now time.Time) d
 				Email:       u.Email,
 				Inactive:    !u.IsActive,
 			}
+		}
+	}
+	c.TechRisk = nil
+	if raw, ok := m.rows["tech_risks"][string(c.ID)]; ok {
+		var risk domain.TechRisk
+		if json.Unmarshal(raw, &risk) == nil {
+			c.TechRisk = &risk
 		}
 	}
 	if !domain.IsQualitySealEligible(c.Type) {
@@ -348,42 +356,4 @@ func (m *MemoryStore) ProcessQualitySealExpirations(_ context.Context, now time.
 		}
 	}
 	return expired, nil
-}
-
-func (m *MemoryStore) ListQualitySealRemindersDue(_ context.Context, now time.Time) ([]domain.Component, error) {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-
-	lead := time.Duration(m.qualitySealSettings.ReminderLeadDays) * 24 * time.Hour
-	cutoff := now.Add(lead)
-	due := make([]domain.Component, 0)
-	for _, c := range m.components {
-		if c.DeletedAt != nil || !domain.IsQualitySealEligible(c.Type) {
-			continue
-		}
-		if c.QualitySealStatus != domain.QualitySealValid || c.OwnerUserID == nil || *c.OwnerUserID == "" || c.QualitySealExpiresAt == nil {
-			continue
-		}
-		if c.QualitySealReminderSentAt != nil {
-			continue
-		}
-		if c.QualitySealExpiresAt.After(now) && !c.QualitySealExpiresAt.After(cutoff) {
-			due = append(due, m.enrichComponentLocked(cloneComponent(c), now))
-		}
-	}
-	return due, nil
-}
-
-func (m *MemoryStore) MarkQualitySealReminderSent(_ context.Context, id domain.ComponentID, sentAt time.Time) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	c, ok := m.components[id]
-	if !ok || c.DeletedAt != nil {
-		return domain.ErrNotFound
-	}
-	t := sentAt.UTC()
-	c.QualitySealReminderSentAt = &t
-	m.components[id] = c
-	return nil
 }

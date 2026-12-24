@@ -16,6 +16,7 @@ import (
 	"github.com/panopticore/panopticore/backend/internal/log"
 	"github.com/panopticore/panopticore/backend/internal/mcp"
 	"github.com/panopticore/panopticore/backend/internal/store"
+	"github.com/panopticore/panopticore/backend/internal/tech"
 )
 
 func callMCP(t *testing.T, handler http.Handler, principal auth.Principal, method string, params any) map[string]any {
@@ -63,7 +64,7 @@ func TestMCPResourcesToolsAndRBAC(t *testing.T) {
 		Roles:       []domain.Role{domain.RoleViewer},
 	}
 
-	srv := mcp.NewServer(log.New(), "0.6.0-test", repo)
+	srv := mcp.NewServer(log.New(), "0.6.0-test", repo, tech.NewService(repo, log.New()))
 
 	// 1. initialize
 	initResp := callMCP(t, srv, adminPrincipal, "initialize", map[string]any{})
@@ -79,7 +80,7 @@ func TestMCPResourcesToolsAndRBAC(t *testing.T) {
 	// 3. tools/list returns all 11 tools (including evaluate_kpis & get_kpi_trend)
 	toolsResp := callMCP(t, srv, adminPrincipal, "tools/list", map[string]any{})
 	tools := toolsResp["result"].(map[string]any)["tools"].([]any)
-	assert.Len(t, tools, 17)
+	assert.Len(t, tools, 20)
 
 	// 3b. tools/call evaluate_kpis
 	kpiResp := callMCP(t, srv, adminPrincipal, "tools/call", map[string]any{

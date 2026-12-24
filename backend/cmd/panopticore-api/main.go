@@ -18,15 +18,17 @@ import (
 
 	"github.com/panopticore/panopticore/backend/internal/auth"
 	"github.com/panopticore/panopticore/backend/internal/kpi"
+	"github.com/panopticore/panopticore/backend/internal/landscape"
 	"github.com/panopticore/panopticore/backend/internal/log"
 	"github.com/panopticore/panopticore/backend/internal/mail"
-	"github.com/panopticore/panopticore/backend/internal/qualityseal"
 	"github.com/panopticore/panopticore/backend/internal/server"
 	"github.com/panopticore/panopticore/backend/internal/store"
+	"github.com/panopticore/panopticore/backend/internal/tasks"
+	"github.com/panopticore/panopticore/backend/internal/tech"
 )
 
 const (
-	appVersion      = "0.20.0"
+	appVersion      = "0.21.0"
 	shutdownTimeout = 10 * time.Second
 )
 
@@ -129,7 +131,7 @@ func run(logger *slog.Logger) error {
 			snapshotInterval = parsed
 		}
 	}
-	kpi.StartSnapshotScheduler(ctx, logger, repo, snapshotInterval)
+	kpi.StartSnapshotScheduler(ctx, logger, landscape.Today(repo), snapshotInterval)
 
 	sealCheckInterval := 1 * time.Hour
 	if rawSealInterval := os.Getenv("QUALITY_SEAL_CHECK_INTERVAL"); rawSealInterval != "" {
@@ -139,8 +141,9 @@ func run(logger *slog.Logger) error {
 			sealCheckInterval = parsed
 		}
 	}
-	mailer := mail.NewFromEnv(logger)
-	qualityseal.StartScheduler(ctx, logger, repo, mailer, os.Getenv("APP_BASE_URL"), sealCheckInterval)
+	work := tasks.NewService(repo, logger, mail.NewFromEnv(), os.Getenv("APP_BASE_URL"), sealCheckInterval)
+
+	technology := tech.NewService(repo, logger)
 
 	authenticator := auth.NewLocalAuthenticator(repo, os.Getenv("JWT_SECRET"))
 
@@ -154,7 +157,11 @@ func run(logger *slog.Logger) error {
 		Version:       appVersion,
 		Repo:          repo,
 		Authenticator: authenticator,
+		Technology:    technology,
+		Tasks:         work,
 	})
+	technology.Start(ctx)
+	work.Start(ctx)
 
 	errCh := make(chan error, 1)
 	go func() {

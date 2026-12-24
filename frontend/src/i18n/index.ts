@@ -1,4 +1,8 @@
 import { createI18n } from "vue-i18n";
+import { problemMessages } from "./problems";
+import { roadmapMessages } from "./roadmap";
+import { taskMessages } from "./tasks";
+import { technologyMessages } from "./technology";
 
 export type SupportedLocale = "en-US" | "de-DE";
 
@@ -36,6 +40,10 @@ export const i18n = createI18n({
   fallbackLocale: "en-US",
   messages: {
     "en-US": {
+      problems: problemMessages.en,
+      tech: technologyMessages.en,
+      ...taskMessages.en,
+      ...roadmapMessages.en,
       common: {
         cancel: "Cancel",
         confirm: "Confirm",
@@ -507,6 +515,7 @@ export const i18n = createI18n({
         showingMine: "My Capabilities (Active)",
         presetsLabel: "Quick Questions",
         presetCloud: "Cloud vs. OnPrem",
+        presetTechRisk: "Technology risk",
         presetEol: "Lifecycle / EoL Risk",
         presetSourcing: "Make / Buy / Use",
         presetCriticality: "Business Criticality",
@@ -706,6 +715,8 @@ export const i18n = createI18n({
         tabQualitySeal: "Quality Seal",
         tabAttributeSets: "Attribute Sets",
         tabInventoryColumns: "Inventory Columns",
+        tabTechSources: "Technology sources",
+        tabEmails: "Email delivery",
         tabCsvImport: "CSV Import",
         colName: "Name",
         colDescription: "Description",
@@ -930,6 +941,10 @@ export const i18n = createI18n({
       },
     },
     "de-DE": {
+      problems: problemMessages.de,
+      tech: technologyMessages.de,
+      ...taskMessages.de,
+      ...roadmapMessages.de,
       common: {
         cancel: "Abbrechen",
         confirm: "Bestätigen",
@@ -1339,7 +1354,7 @@ export const i18n = createI18n({
         qualitySealIntervalDays: "{days} Tage",
         qualitySealLastConfirmed: "Zuletzt bestätigt",
         qualitySealExpiresAt: "Gültig bis",
-        qualitySealAssignOwnerHint: "Weisen Sie zuerst einen Owner zu, um das Qualitätssiegel zu bestätigen.",
+        qualitySealAssignOwnerHint: "Weise zuerst einen Owner zu, um das Qualitätssiegel zu bestätigen.",
         qualitySealOwnerOnlyHint: "Nur der zugewiesene Owner oder ein Admin kann das Qualitätssiegel bestätigen.",
         tabsLabel: "Fact-Sheet-Bereiche",
         tabOverview: "Übersicht",
@@ -1401,6 +1416,7 @@ export const i18n = createI18n({
         showingMine: "Meine Capabilities (Aktiv)",
         presetsLabel: "Schnellfragen",
         presetCloud: "Cloud vs. OnPrem",
+        presetTechRisk: "Technologie-Risiko",
         presetEol: "Lifecycle / EoL-Risiko",
         presetSourcing: "Make / Buy / Use",
         presetCriticality: "Business Criticality",
@@ -1600,6 +1616,8 @@ export const i18n = createI18n({
         tabQualitySeal: "Qualitätssiegel",
         tabAttributeSets: "Attribut-Sets",
         tabInventoryColumns: "Inventar-Spalten",
+        tabTechSources: "Technologiequellen",
+        tabEmails: "E-Mail-Versand",
         tabCsvImport: "CSV-Import",
         colName: "Name",
         colDescription: "Beschreibung",

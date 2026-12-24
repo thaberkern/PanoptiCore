@@ -28,6 +28,16 @@ func MatchesFilter(c domain.Component, f domain.AdvancedFilter) bool {
 }
 
 func evalRule(c domain.Component, rule domain.FilterRule) bool {
+	switch rule.Field {
+	case "tech:product":
+		return evalTechProduct(c, rule)
+	case "tech:support_ends_before":
+		if c.TechRisk == nil {
+			return false
+		}
+		end, limit := string(c.TechRisk.SupportEnd), fmt.Sprint(rule.Value)
+		return end == string(domain.SupportEnded) || (end != "" && end < limit)
+	}
 	val, exists := extractFieldValue(c, rule.Field)
 	empty := !exists || isEmptyValue(val)
 
@@ -128,6 +138,13 @@ func extractFieldValue(c domain.Component, field string) (any, bool) {
 			return nil, false
 		}
 		return c.QualitySealExpiresAt.UTC().Format("2006-01-02"), true
+	case "tech:risk":
+		if c.TechRisk == nil {
+			return nil, false
+		}
+		return string(c.TechRisk.Level), true
+	case "tech:accepted":
+		return c.TechRisk != nil && c.TechRisk.Accepted, true
 	case "tags":
 		return c.Tags, len(c.Tags) > 0
 	case "version":
@@ -150,6 +167,27 @@ func isEmptyValue(v any) bool {
 		return len(t) == 0
 	}
 	return false
+}
+
+// evalTechProduct compares whole product keys, so "java" does not match "javascript".
+func evalTechProduct(c domain.Component, rule domain.FilterRule) bool {
+	var products []string
+	if c.TechRisk != nil {
+		products = c.TechRisk.Products
+	}
+	used := false
+	for _, p := range products {
+		used = used || equalsValue(p, rule.Value) || inList(p, rule.Value)
+	}
+	switch strings.ToLower(rule.Operator) {
+	case "is_empty":
+		return len(products) == 0
+	case "is_not_empty":
+		return len(products) > 0
+	case "neq", "not_in", "not_contains":
+		return !used
+	}
+	return used
 }
 
 func equalsValue(actual, expected any) bool {

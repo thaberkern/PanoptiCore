@@ -22,6 +22,8 @@ import AdminCsvImportWizard from "@/components/AdminCsvImportWizard.vue";
 import AdminAdrTypesManager from "@/components/AdminAdrTypesManager.vue";
 import AdminKpisManager from "@/components/AdminKpisManager.vue";
 import AdminOrganizationList from "@/components/AdminOrganizationList.vue";
+import AdminTechnologySources from "@/components/AdminTechnologySources.vue";
+import AdminEmails from "@/components/tasks/AdminEmails.vue";
 import AdminUsersManager from "@/components/AdminUsersManager.vue";
 import AdminQualitySealManager from "@/components/AdminQualitySealManager.vue";
 import InventoryColumnsEditor from "@/components/InventoryColumnsEditor.vue";
@@ -51,6 +53,8 @@ type SectionKey =
   | "adr-types"
   | "quality-seal"
   | "inventory-columns"
+  | "tech-sources"
+  | "emails"
   | "csv-import";
 
 const ALL_GROUPS: { group: string; sections: { key: SectionKey; label: string }[] }[] = [
@@ -87,6 +91,8 @@ const ALL_GROUPS: { group: string; sections: { key: SectionKey; label: string }[
     group: "groupData",
     sections: [
       { key: "inventory-columns", label: "tabInventoryColumns" },
+      { key: "tech-sources", label: "tabTechSources" },
+      { key: "emails", label: "tabEmails" },
       { key: "csv-import", label: "tabCsvImport" },
     ],
   },
@@ -826,6 +832,8 @@ onMounted(loadAll);
     <AdminKpisManager ref="kpis" v-else-if="activeTab === 'kpis'" />
     <AdminAdrTypesManager ref="adrTypes" v-else-if="activeTab === 'adr-types'" />
     <AdminQualitySealManager v-else-if="activeTab === 'quality-seal'" />
+    <AdminTechnologySources v-else-if="activeTab === 'tech-sources'" />
+    <AdminEmails v-else-if="activeTab === 'emails'" />
     <InventoryColumnsEditor
       v-else-if="activeTab === 'inventory-columns'"
       mode="admin"

@@ -37,8 +37,8 @@
 
 - [x] Nativer MCP-Server im Go-Backend (/mcp) @status("Erledigt") #backend #mcp #phase4 !high <!-- id: t-p4-01 -->
   Streamable HTTP / SSE MCP-Endpunkt unter /mcp mit geteiltem Authenticator & RBAC. Resources: eam://metamodel, eam://components/{id}, eam://arm/product/{id}, eam://arm/domain/{id}. Tools: search_components, get_arm_context, generate_arm_diagram, query_capability_heatmap, get_impact_analysis, get_component_history, upsert_component, create_relation.
-- [ ] Company IdP Integration (OIDC / SIAM) @status("Offen") #backend #frontend #auth #phase4 !high <!-- id: t-p4-02 -->
-  OIDCAuthenticator mit JWKS-Cache und Group-to-Role-Mapping (Viewer, Contributor, Architect, Admin) sowie Frontend OIDC-Redirect-Flow unter VITE_AUTH_PROVIDER=oidc.
+- [ ] Company IdP Integration (OIDC / SIAM, SPEC-0028) @status("Offen") #backend #frontend #auth #phase4 !high <!-- id: t-p4-02 -->
+  Gemäß spec/0028-single-sign-on.md. Teilaufgaben im Abschnitt „Single Sign-On (SPEC-0028)“.
 - [x] 10.000-User Hardening & >30k Artefakte Skalierung (SPEC-0013) @status("Erledigt") #backend #frontend #k8s #performance #phase4 !high <!-- id: t-p4-03 -->
   Umsetzung gemäß spec/0013-high-performance-scaling-architecture.md: Migration 0010 (component_hierarchy_closure + pg_trgm/JSONB Indizes), SQL-Pushdown für Advanced/BOM-Filter, Keyset/Cursor-Pagination + Infinite Scroll, Cache-Layer (Memory/Redis), gzip + Prometheus /metrics, Frontend Code-Splitting, Async Bulk Jobs, K8s-Manifeste (HPA/PgBouncer/Redis) & k6-Lasttest-Suite (200 parallele VUs / 35k Artefakte).
 
@@ -177,6 +177,46 @@
 - [x] Oberfläche: Mitarbeiter, Teams, Admin-Listen, Produkt- & Team-Fact-Sheet @status("Erledigt") #frontend !high <!-- id: t-org-06 -->
 - [x] Oberfläche: Organigramm mit Filtern, Details, Baumliste & SVG-Export @status("Erledigt") #frontend !high <!-- id: t-org-07 -->
 - [x] Rollen-Routentest, Integrationstests & Anleitungen @status("Erledigt") #qa #docs !medium <!-- id: t-org-08 -->
+
+## Single Sign-On (SPEC-0028)
+
+- [ ] ADR, Auswertung von AUTH_PROVIDER, Konfigurationsprüfung & /auth/config @status("Offen") #backend #frontend !high <!-- id: t-sso-01 -->
+- [ ] Migration, Konten bei Erstanmeldung, Übernahme lokaler Konten & Rollen aus Gruppen @status("Offen") #backend !high <!-- id: t-sso-02 -->
+- [ ] Anmeldeablauf mit PKCE, Prüfungen & Tests gegen simulierten IdP @status("Offen") #backend #security !high <!-- id: t-sso-03 -->
+- [ ] Sitzungsgrenze, Abmeldung, PAT-Prüfung & Notfallkonto @status("Offen") #backend #security !high <!-- id: t-sso-04 -->
+- [ ] Oberfläche: Anmeldung, Kein Zugriff, Benutzerverwaltung im OIDC-Modus @status("Offen") #frontend !high <!-- id: t-sso-05 -->
+- [ ] Keycloak-Profil, Anleitungen & Korrektur der Token-Aussagen @status("Offen") #docs #deploy !medium <!-- id: t-sso-06 -->
+- [ ] Test mit dem Unternehmens-IdP @status("Offen") #testing !high <!-- id: t-sso-07 -->
+- [ ] Stufe 2: IdP-Tokens für Maschinen & MCP @status("Offen") #backend #mcp !low <!-- id: t-sso-08 -->
+
+## Technologie-Risiko & Support-Ende (SPEC-0026)
+
+- [x] Datenquelle prüfen, ADR, Migration, Technologie-Katalog & eigene Einträge @status("Erledigt") #backend !high <!-- id: t-tech-01 -->
+  Gemäß spec/0026-technology-risk.md.
+- [x] Katalog-Abruf, Datei-Upload & Schutzmechanismen @status("Erledigt") #backend #security !high <!-- id: t-tech-02 -->
+- [x] Zuordnung zu BOM-Einträgen, Risikoberechnung & Vererbung @status("Erledigt") #backend !high <!-- id: t-tech-03 -->
+- [x] Filter, Spalte, KPI, Heatmap & MCP @status("Erledigt") #backend #api !medium <!-- id: t-tech-04 -->
+- [x] Oberfläche: Technologien, Fact Sheet & Admin, Anleitungen @status("Erledigt") #frontend #docs !high <!-- id: t-tech-05 -->
+- [x] Stufe 2: Schwachstellen @status("Erledigt") #backend #frontend !low <!-- id: t-tech-06 -->
+
+## Umfragen & Aufgaben (SPEC-0027)
+
+- [x] Link in der Qualitätssiegel-Mail korrigieren @status("Erledigt") #backend #bug !high <!-- id: t-srv-01 -->
+  Gemäß spec/0027-surveys-and-tasks.md.
+- [x] ADR, Migration, Aufgaben mit Quellen Manuell & Qualitätssiegel @status("Erledigt") #backend #frontend !high <!-- id: t-srv-02 -->
+- [x] Tägliche Sammelmail & Benachrichtigungseinstellungen @status("Erledigt") #backend #frontend !medium <!-- id: t-srv-03 -->
+- [x] Umfragen: Editor, Vorschau, Empfänger & Start @status("Erledigt") #backend #frontend !high <!-- id: t-srv-04 -->
+- [x] Umfragen: Beantworten, Weiterleiten, Übernahme & Vorschläge @status("Erledigt") #backend #frontend !high <!-- id: t-srv-05 -->
+- [x] Umfragen: Auswertung, Erinnerungen, CSV-Export & Anleitungen @status("Erledigt") #frontend #docs !medium <!-- id: t-srv-06 -->
+
+## Roadmap, Vorhaben & Szenarien (SPEC-0025)
+
+- [x] ADR, Migration, Berechnung der Landschaft zu einem Datum @status("Erledigt") #backend !high <!-- id: t-road-01 -->
+  Gemäß spec/0025-roadmap-and-scenarios.md.
+- [x] Lebenszyklus-Daten & Planabweichungen @status("Erledigt") #backend #frontend !high <!-- id: t-road-02 -->
+- [x] Vorhaben, geplante Änderungen, Nachfolger & Konflikte @status("Erledigt") #backend #api !high <!-- id: t-road-03 -->
+- [x] Oberfläche: Zeitachse, Vorhaben & Stichtag, Anleitungen @status("Erledigt") #frontend #docs !high <!-- id: t-road-04 -->
+- [x] Stufe 2: Szenarien, Vergleich & Freigabe @status("Erledigt") #backend #frontend !medium <!-- id: t-road-05 -->
 
 ## Abgeschlossene Meilensteine
 

@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS email_outbox;
+DROP TABLE IF EXISTS notification_settings;
+DROP TABLE IF EXISTS survey_drafts;
+DROP TABLE IF EXISTS survey_answers;
+DROP TABLE IF EXISTS survey_assignees;
+DROP TABLE IF EXISTS survey_items;
+DROP TABLE IF EXISTS survey_questions;
+DROP TABLE IF EXISTS surveys;
+DROP TABLE IF EXISTS tasks;

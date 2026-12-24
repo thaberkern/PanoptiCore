@@ -29,6 +29,12 @@ features:
   - title: "Governance: ADRs, SBOM & Quality Seal"
     details: Track Architecture Decision Records with hierarchy rollup, import CycloneDX/SPDX SBOMs, and enforce periodic owner Quality Seal confirmations.
     link: /user-guide/quality-seal-and-ownership
+  - title: Roadmap & Scenarios
+    details: Plan introductions, replacements and retirements in initiatives, view the landscape at a future date, and compare scenarios before you decide.
+    link: /user-guide/roadmap-and-scenarios
+  - title: Technology Risk, Tasks & Surveys
+    details: Find applications on technology without vendor support, and keep Fact Sheets current with surveys and one task list per person.
+    link: /user-guide/technology-risk
   - title: Multi-Target Operations
     details: Deploy and scale PanoptiCore on Docker Compose, Kubernetes (with PgBouncer, Redis & HPA), or Cloud Foundry.
     link: /operator-guide/

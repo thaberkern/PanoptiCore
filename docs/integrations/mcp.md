@@ -47,6 +47,9 @@ Every MCP request uses the same `Authenticator` and RBAC rules as `/api/v1`:
 - `generate_arm_diagram` — Auto-generate ARM diagram graph (`product` or `domain` scope).
 - `query_capability_heatmap` — Dynamic hierarchical Capability Map rollup & heatmap (`hosting_model`, `lifecycle`, `mine`, etc.).
 - `get_impact_analysis` — N-hop (`1..5`) upstream/downstream dependency impact analysis.
+- `get_technology_risks` — Applications on technology without or with soon ending support (`SPEC-0026`).
+- `get_roadmap` — Planned changes, initiatives, deviations and conflicts (`SPEC-0025`). ARM, heatmap and impact tools accept `at` for a future day.
+- `list_my_tasks` — Open tasks of the signed-in user (`SPEC-0027`).
 - `get_component_history` — Immutable `component_versions` audit history.
 - `evaluate_kpis` / `get_kpi_trend` — Live EAM KPI evaluation and historical trend snapshots (`SPEC-0010`).
 - `list_adr_types` / `list_adrs` / `get_adr` — Query ADR types and Architecture Decision Records (`SPEC-0017`).

@@ -41,3 +41,12 @@ export const iconUserOn: IconPaths = [
   "M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2",
   "m16 11 2 2 4-4",
 ];
+
+export const iconClose: IconPaths = ["M18 6 6 18", "m6 6 12 12"];
+
+export const iconCheck: IconPaths = ["m5 12.5 4.5 4.5L19 7.5"];
+
+export const iconCopy: IconPaths = [
+  "M10 9h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z",
+  "M5 15V5a1 1 0 0 1 1-1h9",
+];

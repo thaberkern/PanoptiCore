@@ -19,7 +19,7 @@ Every MCP request goes through the exact same authentication and RBAC pipeline a
 - **Phase 1 (Local Auth):** Obtain a Bearer JWT via `POST /api/v1/auth/login`.
 - **Phase 2 (Company IdP / SIAM):** Pass the OIDC access token directly as `Authorization: Bearer <token>`.
 - **Role Enforcement:**
-  - `Viewer`: Can read all MCP Resources and call all 6 read/analytics Tools.
+  - `Viewer`: Can read all MCP Resources and call all read and analytics Tools.
   - `Contributor`, `Architect`, `Admin`: Can additionally invoke write Tools (`upsert_component`, `create_relation`). Every write creates an immutable snapshot in `component_versions` / `relation_versions` attributed to the authenticated user's email.
 
 ---
@@ -78,6 +78,7 @@ Find `Application`, `Product`, `SoftwareComponent`, or `MicroComponent` Fact She
 Retrieve the complete Schwarz ARM Macro Architecture context for one Application in a single call.
 - **Arguments:**
   - `application_id` *(string, required)* — UUID of the Application Fact Sheet
+  - `at` *(string, date, optional)* — Landscape at a future day instead of today
 
 #### 3. `generate_arm_diagram`
 Generate an automatic ARM Diagram graph (`nodes`, `edges`, `source_versions`) for either Operational (`product`) or Scaled (`domain`) flight levels.
@@ -87,6 +88,7 @@ Generate an automatic ARM Diagram graph (`nodes`, `edges`, `source_versions`) fo
   - `show_data` *(boolean, default `true`)*
   - `show_capabilities` *(boolean, default `true`)*
   - `show_platforms` *(boolean, default `true`)*
+  - `at` *(string, date, optional)* — Landscape at a future day instead of today
 
 #### 4. `query_capability_heatmap`
 Run dynamic hierarchical Capability Map rollups & Heatmap queries (e.g., *"Which applications under my Level 2 Capability are already in the Cloud vs. OnPrem?"*).
@@ -95,12 +97,14 @@ Run dynamic hierarchical Capability Map rollups & Heatmap queries (e.g., *"Which
   - `metric` *(string, optional, default `"hosting_model"`)* — `"hosting_model"` (uses Application attribute + `RUNS_ON` platform fallback), `"lifecycle"`, `"sourcing"`, `"business_criticality"`, or any heatmap-eligible custom attribute key
   - `max_depth` *(integer, optional)* — Limit subtree depth
   - `mine` *(boolean, optional)* — When `true`, scopes results to Capabilities where the authenticated user is `Responsible` or `Accountable`
+  - `at` *(string, date, optional)* — Landscape at a future day instead of today
 
 #### 5. `get_impact_analysis`
 Compute depth-bounded N-hop upstream (consumers) and downstream (dependencies) impact from any Fact Sheet.
 - **Arguments:**
   - `component_id` *(string, required)*
   - `depth` *(integer, 1..5, default `2`)*
+  - `at` *(string, date, optional)* — Landscape at a future day instead of today
 
 #### 6. `get_component_history`
 Retrieve all immutable version snapshots (`component_versions`) for audit, diffing, and compliance reviews.
@@ -108,6 +112,19 @@ Retrieve all immutable version snapshots (`component_versions`) for audit, diffi
   - `component_id` *(string, required)*
 
 ---
+
+#### 6b. `get_technology_risks`
+List Applications whose technology has no or soon ending vendor support, with level, cause and date (`SPEC-0026`).
+- **Arguments:** `level` (`high` | `medium` | `low` | `unknown`), `domain_id`, `capability_id`, `team_id`, `until` (date), `limit` (1..200), all optional
+
+#### 6c. `get_roadmap`
+Planned development of the landscape: phases over time, planned changes, successors, initiatives, deviations and conflicts (`SPEC-0025`).
+- **Arguments:** `from`, `to` (dates), `type`, `query`, `domain_id`, `capability_id`, `initiative_id`, `only` (`changes` | `deviations` | `conflicts`), `limit` (1..200), all optional
+- Scenarios cannot be read or approved through MCP.
+
+#### 6d. `list_my_tasks`
+Tasks of the signed-in user (`SPEC-0027`). Survey answers are not available through MCP.
+- **Arguments:** `status` (`open` | `done` | `cancelled` | `all`, default `open`)
 
 ### Write Tools (`Contributor`, `Architect`, or `Admin` Role Required)
 

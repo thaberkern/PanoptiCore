@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
+import { type NotificationsDTO, tasksApi } from "@/api/tasks";
 import {
   iconAdminDuotone,
   iconArmDiagramDuotone,
@@ -9,14 +10,19 @@ import {
   iconDashboardDuotone,
   iconInventoryDuotone,
   iconOrganizationDuotone,
+  iconRoadmapDuotone,
+  iconTasksDuotone,
+  iconTechnologyDuotone,
 } from "@/assets/duotoneIcons";
 import ConfirmDialog from "@/components/ConfirmDialog.vue";
 import { useAuthStore } from "@/stores/auth";
 import { usePreferencesStore } from "@/stores/preferences";
+import { useTasksStore } from "@/stores/tasks";
 
 const { t } = useI18n();
 const authStore = useAuthStore();
 const preferences = usePreferencesStore();
+const tasksStore = useTasksStore();
 const route = useRoute();
 const router = useRouter();
 
@@ -63,6 +69,31 @@ function cycleTheme() {
 function toggleLocale() {
   preferences.locale = preferences.locale === "de-DE" ? "en-US" : "de-DE";
 }
+
+/** Email settings of the signed-in user. Emails use the language of the UI. */
+const notifications = ref<NotificationsDTO | null>(null);
+
+async function saveNotifications(change: { digest_enabled?: boolean; locale?: string }) {
+  if (!authStore.accessToken) return;
+  try {
+    notifications.value = await tasksApi.saveNotifications(authStore.accessToken, change);
+  } catch {
+    // The menu keeps showing the stored value.
+  }
+}
+async function loadAccount() {
+  notifications.value = null;
+  if (!authStore.accessToken || isBareRoute.value) return;
+  void tasksStore.refresh();
+  try {
+    notifications.value = await tasksApi.notifications(authStore.accessToken);
+  } catch {
+    return;
+  }
+  if (notifications.value.locale !== preferences.locale) await saveNotifications({ locale: preferences.locale });
+}
+watch([() => authStore.principal?.userId, isBareRoute], loadAccount, { immediate: true });
+watch(() => preferences.locale, (locale) => saveNotifications({ locale }));
 
 function submitGlobalSearch() {
   const q = globalSearch.value.trim();
@@ -129,6 +160,23 @@ onBeforeUnmount(() => {
           </RouterLink>
 
           <RouterLink
+            to="/tasks"
+            class="mokka-nav-item"
+            :class="{ active: route.path.startsWith('/tasks') || route.path.startsWith('/surveys') }"
+            @click="mobileMenuOpen = false"
+          >
+            <span class="mokka-nav-icon" v-html="iconTasksDuotone" />
+            <span>{{ t("tasks.title") }}</span>
+            <span
+              v-if="tasksStore.openCount > 0"
+              class="nav-count"
+              :aria-label="t('tasks.openCount', { count: tasksStore.openCount }, tasksStore.openCount)"
+            >
+              {{ tasksStore.openCount }}
+            </span>
+          </RouterLink>
+
+          <RouterLink
             to="/inventory"
             class="mokka-nav-item"
             :class="{ active: route.path.startsWith('/inventory') || route.path.startsWith('/components') }"
@@ -156,6 +204,26 @@ onBeforeUnmount(() => {
           >
             <span class="mokka-nav-icon" v-html="iconCapabilityMapDuotone" />
             <span>{{ t("nav.capabilities") }}</span>
+          </RouterLink>
+
+          <RouterLink
+            to="/roadmap"
+            class="mokka-nav-item"
+            :class="{ active: route.path.startsWith('/roadmap') || route.path.startsWith('/scenarios') }"
+            @click="mobileMenuOpen = false"
+          >
+            <span class="mokka-nav-icon" v-html="iconRoadmapDuotone" />
+            <span>{{ t("roadmap.title") }}</span>
+          </RouterLink>
+
+          <RouterLink
+            to="/technologies"
+            class="mokka-nav-item"
+            :class="{ active: route.path.startsWith('/technologies') }"
+            @click="mobileMenuOpen = false"
+          >
+            <span class="mokka-nav-icon" v-html="iconTechnologyDuotone" />
+            <span>{{ t("tech.title") }}</span>
           </RouterLink>
 
           <RouterLink
@@ -284,6 +352,14 @@ onBeforeUnmount(() => {
               {{ t("nav.language") }}: {{ preferences.locale === "de-DE" ? "Deutsch" : "English" }}
             </button>
             <button
+              v-if="notifications?.mail_enabled"
+              type="button"
+              class="mokka-menu-item"
+              @click="saveNotifications({ digest_enabled: !notifications.digest_enabled })"
+            >
+              {{ t("tasks.digest") }}: {{ t(notifications.digest_enabled ? "tasks.digestOn" : "tasks.digestOff") }}
+            </button>
+            <button
               v-if="authStore.isAuthenticated"
               type="button"
               class="mokka-menu-item mokka-menu-item--danger"
@@ -307,6 +383,16 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped lang="scss">
+.nav-count {
+  margin-left: auto;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
 .mokka-nav-icon {
   display: inline-flex;
   align-items: center;

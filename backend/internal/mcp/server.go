@@ -7,12 +7,17 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/panopticore/panopticore/backend/internal/arm"
 	"github.com/panopticore/panopticore/backend/internal/auth"
 	"github.com/panopticore/panopticore/backend/internal/domain"
 	"github.com/panopticore/panopticore/backend/internal/kpi"
+	"github.com/panopticore/panopticore/backend/internal/landscape"
+	"github.com/panopticore/panopticore/backend/internal/roadmap"
 	"github.com/panopticore/panopticore/backend/internal/store"
+	"github.com/panopticore/panopticore/backend/internal/tasks"
+	"github.com/panopticore/panopticore/backend/internal/tech"
 )
 
 const protocolVersion = "2025-03-26"
@@ -22,15 +27,22 @@ type Server struct {
 	logger  *slog.Logger
 	version string
 	repo    store.Repository
+	tech    *tech.Service
 }
 
 // NewServer creates a new native PanoptiCore MCP Server.
-func NewServer(logger *slog.Logger, version string, repo store.Repository) *Server {
+func NewServer(logger *slog.Logger, version string, repo store.Repository, technology *tech.Service) *Server {
 	return &Server{
 		logger:  logger,
 		version: version,
 		repo:    repo,
+		tech:    technology,
 	}
+}
+
+// landscape returns the landscape of today or of a future day.
+func (s *Server) landscape(ctx context.Context, p auth.Principal, at string) (store.Repository, error) {
+	return roadmap.NewService(s.repo).Landscape(ctx, tasks.Actor{ID: p.UserID, Role: domain.RoleViewer}, roadmap.Selection{At: at})
 }
 
 type rpcRequest struct {
@@ -198,7 +210,7 @@ func (s *Server) handleReadResource(ctx context.Context, raw json.RawMessage) (a
 	case p.URI == "eam://metamodel":
 		payload, err = s.repo.GetMetaModel(ctx)
 	case p.URI == "eam://capabilities/map":
-		payload, err = arm.GetCapabilityAnalytics(ctx, s.repo, "", 0, "hosting_model", "", nil)
+		payload, err = arm.GetCapabilityAnalytics(ctx, landscape.Today(s.repo), "", 0, "hosting_model", "", nil)
 	case p.URI == "eam://adr-types":
 		payload, err = s.repo.ListADRTypes(ctx)
 	case strings.HasPrefix(p.URI, "eam://adrs/"):
@@ -216,7 +228,7 @@ func (s *Server) handleReadResource(ctx context.Context, raw json.RawMessage) (a
 		}
 	case strings.HasPrefix(p.URI, "eam://arm/product/"):
 		id := domain.ComponentID(strings.TrimPrefix(p.URI, "eam://arm/product/"))
-		payload, err = arm.GenerateDiagram(ctx, s.repo, arm.GenerateOptions{
+		payload, err = arm.GenerateDiagram(ctx, landscape.Today(s.repo), arm.GenerateOptions{
 			Scope:            domain.DiagramScopeProduct,
 			RootID:           id,
 			Depth:            1,
@@ -226,7 +238,7 @@ func (s *Server) handleReadResource(ctx context.Context, raw json.RawMessage) (a
 		})
 	case strings.HasPrefix(p.URI, "eam://arm/domain/"):
 		id := domain.ComponentID(strings.TrimPrefix(p.URI, "eam://arm/domain/"))
-		payload, err = arm.GenerateDiagram(ctx, s.repo, arm.GenerateOptions{
+		payload, err = arm.GenerateDiagram(ctx, landscape.Today(s.repo), arm.GenerateOptions{
 			Scope:         domain.DiagramScopeDomain,
 			RootID:        id,
 			ShowPlatforms: true,
@@ -347,7 +359,7 @@ func (s *Server) handleCallTool(ctx context.Context, raw json.RawMessage) (any, 
 			cid := domain.ComponentID(strings.TrimSpace(args.ScopeID))
 			sid = &cid
 		}
-		result, err = kpi.EvaluateAll(ctx, s.repo, kpi.EvaluateOptions{
+		result, err = kpi.EvaluateAll(ctx, landscape.Today(s.repo), kpi.EvaluateOptions{
 			ScopeType:         domain.KPIScopeType(args.ScopeType),
 			ScopeID:           sid,
 			Category:          args.Category,
@@ -385,9 +397,14 @@ func (s *Server) handleCallTool(ctx context.Context, raw json.RawMessage) (any, 
 	case "get_arm_context":
 		var args struct {
 			ApplicationID string `json:"application_id"`
+			At            string `json:"at"`
 		}
 		_ = json.Unmarshal(p.Arguments, &args)
-		result, err = arm.GenerateDiagram(ctx, s.repo, arm.GenerateOptions{
+		var view store.Repository
+		if view, err = s.landscape(ctx, principal, args.At); err != nil {
+			break
+		}
+		result, err = arm.GenerateDiagram(ctx, view, arm.GenerateOptions{
 			Scope:            domain.DiagramScopeProduct,
 			RootID:           domain.ComponentID(args.ApplicationID),
 			Depth:            1,
@@ -399,6 +416,7 @@ func (s *Server) handleCallTool(ctx context.Context, raw json.RawMessage) (any, 
 	case "generate_arm_diagram":
 		var args struct {
 			Scope            string `json:"scope"`
+			At               string `json:"at"`
 			RootID           string `json:"root_id"`
 			ShowData         *bool  `json:"show_data"`
 			ShowCapabilities *bool  `json:"show_capabilities"`
@@ -411,7 +429,11 @@ func (s *Server) handleCallTool(ctx context.Context, raw json.RawMessage) (any, 
 			}
 			return *b
 		}
-		result, err = arm.GenerateDiagram(ctx, s.repo, arm.GenerateOptions{
+		var view store.Repository
+		if view, err = s.landscape(ctx, principal, args.At); err != nil {
+			break
+		}
+		result, err = arm.GenerateDiagram(ctx, view, arm.GenerateOptions{
 			Scope:            domain.DiagramScope(args.Scope),
 			RootID:           domain.ComponentID(args.RootID),
 			Depth:            1,
@@ -423,6 +445,7 @@ func (s *Server) handleCallTool(ctx context.Context, raw json.RawMessage) (any, 
 	case "query_capability_heatmap":
 		var args struct {
 			RootID   string `json:"root_id"`
+			At       string `json:"at"`
 			Metric   string `json:"metric"`
 			MaxDepth int    `json:"max_depth"`
 			Mine     bool   `json:"mine"`
@@ -432,15 +455,85 @@ func (s *Server) handleCallTool(ctx context.Context, raw json.RawMessage) (any, 
 		if args.Mine {
 			ownerID = principal.UserID
 		}
-		result, err = arm.GetCapabilityAnalytics(ctx, s.repo, domain.ComponentID(args.RootID), args.MaxDepth, args.Metric, ownerID, nil)
+		var view store.Repository
+		if view, err = s.landscape(ctx, principal, args.At); err != nil {
+			break
+		}
+		result, err = arm.GetCapabilityAnalytics(ctx, view, domain.ComponentID(args.RootID), args.MaxDepth, args.Metric, ownerID, nil)
 
 	case "get_impact_analysis":
 		var args struct {
 			ComponentID string `json:"component_id"`
+			At          string `json:"at"`
 			Depth       int    `json:"depth"`
 		}
 		_ = json.Unmarshal(p.Arguments, &args)
-		result, err = arm.GetImpactAnalysis(ctx, s.repo, domain.ComponentID(args.ComponentID), args.Depth)
+		var view store.Repository
+		if view, err = s.landscape(ctx, principal, args.At); err != nil {
+			break
+		}
+		result, err = arm.GetImpactAnalysis(ctx, view, domain.ComponentID(args.ComponentID), args.Depth)
+
+	case "get_technology_risks":
+		var args struct {
+			Level        string `json:"level"`
+			DomainID     string `json:"domain_id"`
+			CapabilityID string `json:"capability_id"`
+			TeamID       string `json:"team_id"`
+			Until        string `json:"until"`
+			Limit        int    `json:"limit"`
+		}
+		_ = json.Unmarshal(p.Arguments, &args)
+		filter := tech.RiskFilter{Until: args.Until, Type: "Application"}
+		if args.Level != "" {
+			filter.Levels = []string{args.Level}
+		}
+		for _, id := range []string{args.DomainID, args.CapabilityID, args.TeamID} {
+			if id != "" {
+				filter.Within = append(filter.Within, domain.ComponentID(id))
+			}
+		}
+		var risks []tech.AssetRisk
+		if risks, err = s.tech.Risks(ctx, filter); err == nil {
+			if args.Limit <= 0 || args.Limit > 200 {
+				args.Limit = 50
+			}
+			result = map[string]any{"total": len(risks), "items": risks[:min(args.Limit, len(risks))]}
+		}
+
+	case "get_roadmap":
+		var args struct {
+			From         string `json:"from"`
+			To           string `json:"to"`
+			Type         string `json:"type"`
+			Query        string `json:"query"`
+			DomainID     string `json:"domain_id"`
+			CapabilityID string `json:"capability_id"`
+			InitiativeID string `json:"initiative_id"`
+			Only         string `json:"only"`
+			Limit        int    `json:"limit"`
+		}
+		_ = json.Unmarshal(p.Arguments, &args)
+		if args.Limit <= 0 || args.Limit > 200 {
+			args.Limit = 50
+		}
+		result, err = roadmap.NewService(s.repo).Roadmap(ctx, roadmap.Filter{
+			From: args.From, To: args.To, Type: args.Type, Query: args.Query, Only: args.Only, Limit: args.Limit,
+			Domain: domain.ComponentID(args.DomainID), Capability: domain.ComponentID(args.CapabilityID), Initiative: domain.ComponentID(args.InitiativeID),
+		})
+
+	case "list_my_tasks":
+		var args struct {
+			Status string `json:"status"`
+		}
+		_ = json.Unmarshal(p.Arguments, &args)
+		if args.Status == "" {
+			args.Status = "open"
+		}
+		var mine []tasks.View
+		if mine, err = tasks.List(ctx, s.repo, tasks.Actor{ID: principal.UserID, Role: domain.RoleViewer}, tasks.Filter{Scope: "mine", Status: args.Status}, time.Now()); err == nil {
+			result = map[string]any{"total": len(mine), "items": mine[:min(200, len(mine))]}
+		}
 
 	case "get_component_history":
 		var args struct {
@@ -738,7 +831,51 @@ func (s *Server) toolDefinitions() []map[string]any {
 				"type":     "object",
 				"required": []string{"application_id"},
 				"properties": map[string]any{
+					"at":             map[string]any{"type": "string", "format": "date", "description": "Show the planned landscape at this future day (YYYY-MM-DD), including all open initiatives. Default: today"},
 					"application_id": map[string]any{"type": "string", "description": "UUID of the Application Fact Sheet"},
+				},
+			},
+		},
+		{
+			"name":        "get_technology_risks",
+			"description": "List Applications whose technology has no or soon ending vendor support, with level (high, medium, low, unknown), cause and support end date.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"level":         map[string]any{"type": "string", "enum": []string{"high", "medium", "low", "unknown"}},
+					"domain_id":     map[string]any{"type": "string", "description": "Only Applications of this Domain"},
+					"capability_id": map[string]any{"type": "string", "description": "Only Applications supporting this Capability"},
+					"team_id":       map[string]any{"type": "string", "description": "Only Applications of this Team"},
+					"until":         map[string]any{"type": "string", "format": "date", "description": "Support ends on or before this day (YYYY-MM-DD)"},
+					"limit":         map[string]any{"type": "integer", "minimum": 1, "maximum": 200},
+				},
+			},
+		},
+		{
+			"name":        "get_roadmap",
+			"description": "Get the planned development of the landscape: lifecycle phases over time, planned changes, successors, initiatives, deviations from the plan and conflicts.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"from":          map[string]any{"type": "string", "format": "date"},
+					"to":            map[string]any{"type": "string", "format": "date"},
+					"type":          map[string]any{"type": "string", "description": "Only Fact Sheets of this type, e.g. Application"},
+					"query":         map[string]any{"type": "string", "description": "Part of the name"},
+					"domain_id":     map[string]any{"type": "string"},
+					"capability_id": map[string]any{"type": "string"},
+					"initiative_id": map[string]any{"type": "string"},
+					"only":          map[string]any{"type": "string", "enum": []string{"changes", "deviations", "conflicts"}},
+					"limit":         map[string]any{"type": "integer", "minimum": 1, "maximum": 200, "default": 50},
+				},
+			},
+		},
+		{
+			"name":        "list_my_tasks",
+			"description": "List the tasks assigned to the authenticated user, the most urgent first. Answers to surveys are not available through MCP.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"status": map[string]any{"type": "string", "enum": []string{"open", "overdue", "done"}, "default": "open"},
 				},
 			},
 		},
@@ -749,6 +886,7 @@ func (s *Server) toolDefinitions() []map[string]any {
 				"type":     "object",
 				"required": []string{"scope", "root_id"},
 				"properties": map[string]any{
+					"at":                map[string]any{"type": "string", "format": "date", "description": "Show the planned landscape at this future day (YYYY-MM-DD), including all open initiatives. Default: today"},
 					"scope":             map[string]any{"type": "string", "enum": []string{"product", "domain"}},
 					"root_id":           map[string]any{"type": "string", "description": "UUID of the Application (product scope) or Domain (domain scope)"},
 					"show_data":         map[string]any{"type": "boolean", "default": true},
@@ -763,6 +901,7 @@ func (s *Server) toolDefinitions() []map[string]any {
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
+					"at":        map[string]any{"type": "string", "format": "date", "description": "Show the planned landscape at this future day (YYYY-MM-DD), including all open initiatives. Default: today"},
 					"root_id":   map[string]any{"type": "string", "description": "Optional Capability UUID to drill down into"},
 					"metric":    map[string]any{"type": "string", "description": "Heatmap metric key (default: hosting_model; also lifecycle, sourcing, business_criticality, or custom attributes)"},
 					"max_depth": map[string]any{"type": "integer", "minimum": 0},
@@ -777,6 +916,7 @@ func (s *Server) toolDefinitions() []map[string]any {
 				"type":     "object",
 				"required": []string{"component_id"},
 				"properties": map[string]any{
+					"at":           map[string]any{"type": "string", "format": "date", "description": "Show the planned landscape at this future day (YYYY-MM-DD), including all open initiatives. Default: today"},
 					"component_id": map[string]any{"type": "string"},
 					"depth":        map[string]any{"type": "integer", "minimum": 1, "maximum": 5, "default": 2},
 				},

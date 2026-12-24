@@ -53,7 +53,10 @@ func validateKPITarget(t domain.KPITarget) error {
 	return nil
 }
 
-// DefaultKPIDefinitions returns the 8 curated EAM KPIs specified in SPEC-0010.
+// TechRiskKPI is the key of the KPI added with SPEC-0026.
+const TechRiskKPI = "tech_risk_pct"
+
+// DefaultKPIDefinitions returns the curated EAM KPIs specified in SPEC-0010 and SPEC-0026.
 func DefaultKPIDefinitions() []domain.KPIDefinition {
 	return []domain.KPIDefinition{
 		{
@@ -83,7 +86,7 @@ func DefaultKPIDefinitions() []domain.KPIDefinition {
 		},
 		{
 			Key:             "eol_risk_pct",
-			Name:            "End-of-Life (EoL) Risk Ratio",
+			Name:            "Applications at End of Life",
 			Description:     "Percentage of Applications and Software Components currently in EndOfLife phase.",
 			Category:        "lifecycle",
 			CalculationType: domain.KPICalcRatioPct,
@@ -103,6 +106,29 @@ func DefaultKPIDefinitions() []domain.KPIDefinition {
 			},
 			Targets: []domain.KPITarget{
 				{ScopeType: domain.KPIScopeGlobal, TargetValue: 0, WarningThreshold: 5},
+			},
+		},
+		{
+			Key:             TechRiskKPI,
+			Name:            "Technology Risk",
+			Description:     "Percentage of Applications using technology without security support, excluding accepted risks.",
+			Category:        "lifecycle",
+			CalculationType: domain.KPICalcRatioPct,
+			Unit:            "percent",
+			Direction:       domain.KPIDirectionLowerIsBetter,
+			BaseFilter: domain.AdvancedFilter{
+				Combinator: "AND",
+				Rules:      []domain.FilterRule{{Field: "type", Operator: "eq", Value: "Application"}},
+			},
+			MatchingFilter: &domain.AdvancedFilter{
+				Combinator: "AND",
+				Rules: []domain.FilterRule{
+					{Field: "meta:tech_risk", Operator: "eq", Value: "high"},
+					{Field: "tech:accepted", Operator: "eq", Value: false},
+				},
+			},
+			Targets: []domain.KPITarget{
+				{ScopeType: domain.KPIScopeGlobal, TargetValue: 0, WarningThreshold: 10},
 			},
 		},
 		{

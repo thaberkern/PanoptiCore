@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-24
+
+### Added
+- **Roadmap and initiatives (`SPEC-0025`, `ADR-0010`):** New page with a timeline of all assets, programs and projects with planned introductions, changes, replacements and retirements, and reports on conflicts. Fact Sheets have lifecycle dates and a tab *Roadmap*.
+- **Landscape at a date:** Capability map, ARM diagrams and impact analysis show the landscape on a future day and highlight what is new or changed.
+- **Scenarios:** Variants with new assets and relations, comparison of two to four landscapes including KPIs, review and approval, which creates an initiative.
+- **Technology risk (`SPEC-0026`, `ADR-0008`):** New page *Technologies* with support dates, risk level per asset with cause, assignment of SBOM entries, own products and accepted risks. Also as inventory column, filters, KPI and heatmap.
+- **External sources:** Optional support dates from endoflife.date and vulnerabilities from OSV, off by default, or as file upload.
+- **Tasks (`SPEC-0027`, `ADR-0009`):** One task list per person for surveys, Quality Seals, missed lifecycle dates and manual tasks.
+- **Surveys:** Ask the people responsible for Fact Sheets. Answers update the Fact Sheets, answers of Viewers become proposals. With evaluation, reminders and CSV export.
+- **Emails:** Daily summary that each user can switch off. Undelivered emails are listed under *Admin → Data → Email delivery*.
+- MCP tools `get_technology_risks`, `get_roadmap` and `list_my_tasks`, argument `at` for ARM, heatmap and impact tools.
+- IT components have a Bill of Materials.
+- Migrations `0017_technology_risk`, `0018_tasks_and_surveys` and `0019_roadmap_and_scenarios`.
+
+### Changed
+- Relations outside their validity no longer count in maps, diagrams, impact analysis and KPIs. The Fact Sheet lists them as *future* or *expired*.
+- Quality Seal reminders are tasks and part of the daily summary. Without SMTP server, no emails are created.
+- The KPI *End-of-Life (EoL) Risk Ratio* is now called *Applications at End of Life*.
+- Lifecycle dates must be valid and in ascending order when they are changed.
+- Migrations run one instance at a time.
+
+### Fixed
+- The link in Quality Seal emails opens the Fact Sheet.
+
 ## [0.20.0] - 2026-12-22
 
 ### Added

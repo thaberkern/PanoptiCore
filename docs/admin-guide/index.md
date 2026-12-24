@@ -79,7 +79,22 @@ Under **Admin → ADR types** (`?section=adr-types`):
 ![Admin ADR types](/images/admin-adr-types.png)
 - Customize seeded ADR types (`nygard_adr`, `madr`, `architecture_waiver`) or add new ones with custom `extra_sections` and `custom_fields`.
 
-## 7. Quality Seal Intervals
+## 7. Technology Sources
+
+Under **Admin → Data → Technology sources** (`?section=tech-sources`) you configure the data for the [technology risk](/user-guide/technology-risk). Both sources are off by default:
+
+- **Support dates** from endoflife.date: PanoptiCore downloads the whole catalog once a day. No inventory data is sent.
+- **Vulnerabilities** from OSV: PanoptiCore sends the names and versions of the packages in your SBOMs. Clarify this before you switch the source on.
+- **Upload:** Without internet access, upload the file `https://endoflife.date/api/v1/products/full/`.
+- **Medium level:** Number of months before the end of support.
+
+If a new catalog is much smaller than the current one, PanoptiCore keeps the current one and asks for your confirmation. A source is marked as outdated after 14 days without an update.
+
+## 8. Undelivered Emails
+
+**Admin → Data → Email delivery** (`?section=emails`) lists emails that could not be delivered, with the last error. PanoptiCore repeats them by itself with growing intervals; *Send again* starts all of them at once.
+
+## 9. Quality Seal Intervals
 
 Under **Admin → Quality Seal** (`?section=quality-seal`):
 

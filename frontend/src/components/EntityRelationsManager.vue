@@ -20,6 +20,8 @@ import {
 import { useAuthStore } from "@/stores/auth";
 import { LIFECYCLE_PHASES } from "@/utils/lifecycle";
 import { confirmDelete } from "@/composables/confirmDelete";
+import { formatDate } from "@/utils/format";
+import { today } from "@/utils/roadmap";
 
 const props = defineProps<{
   component: ComponentDTO;
@@ -228,6 +230,15 @@ async function handleDeleteRelation(rel: RelationDTO) {
   }
 }
 
+/** Relations outside their period are shown here only, maps and diagrams leave them out. */
+function validity(rel: RelationDTO): { label: string; color: "info" | "neutral" } | null {
+  const from = rel.valid_from?.slice(0, 10) ?? "";
+  const to = rel.valid_to?.slice(0, 10) ?? "";
+  if (to && to < today()) return { label: t("roadmap.relationExpired", { date: formatDate(to, locale.value) }), color: "neutral" };
+  if (from > today()) return { label: t("roadmap.relationFuture", { date: formatDate(from, locale.value) }), color: "info" };
+  return to ? { label: t("roadmap.relationUntil", { date: formatDate(to, locale.value) }), color: "neutral" } : null;
+}
+
 function rowDirection(rel: RelationDTO): "outgoing" | "incoming" {
   return rel.source_id === props.component.id ? "outgoing" : "incoming";
 }
@@ -405,6 +416,7 @@ onMounted(loadAllComponents);
               {{ otherEntity(rel).name }}
             </RouterLink>
             <HTag v-if="otherEntity(rel).type" :label="otherEntity(rel).type" color="neutral" />
+            <HTag v-if="validity(rel)" :label="validity(rel)!.label" :color="validity(rel)!.color" />
           </div>
         </td>
         <td class="pc-muted">v{{ rel.version }}</td>

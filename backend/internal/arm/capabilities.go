@@ -166,6 +166,11 @@ func GetCapabilityAnalytics(
 		switch metric {
 		case "lifecycle":
 			return string(app.LifecyclePhase)
+		case "technology_risk":
+			if app.TechRisk == nil {
+				return "none"
+			}
+			return string(app.TechRisk.Level)
 		case "hosting_model":
 			if v, ok := app.Attributes["hosting_model"].(string); ok && v != "" {
 				return v

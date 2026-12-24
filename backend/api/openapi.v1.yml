@@ -19,6 +19,14 @@ tags:
     description: Local user management (SPEC-0023)
   - name: Organization
     description: Employees, teams and organization charts (SPEC-0024)
+  - name: Technologies
+    description: Support dates, technology risk and external sources (SPEC-0026)
+  - name: Tasks
+    description: Tasks and email settings (SPEC-0027)
+  - name: Surveys
+    description: Surveys about Fact Sheets (SPEC-0027)
+  - name: Roadmap
+    description: Initiatives, planned changes and scenarios (SPEC-0025)
   - name: MetaModel
     description: Self-describing EAM/ARM types, relation types, and attributes
   - name: Components
@@ -817,6 +825,8 @@ paths:
       tags: [ARM]
       summary: Auto-generate an ARM diagram
       parameters:
+        - $ref: "#/components/parameters/At"
+        - $ref: "#/components/parameters/ScenarioId"
         - name: root_id
           in: query
           required: true
@@ -908,6 +918,8 @@ paths:
       tags: [ARM]
       summary: Compute N-hop upstream/downstream impact analysis
       parameters:
+        - $ref: "#/components/parameters/At"
+        - $ref: "#/components/parameters/ScenarioId"
         - name: depth
           in: query
           schema: { type: integer }
@@ -923,6 +935,9 @@ paths:
     get:
       tags: [Capabilities]
       summary: Get hierarchical capability map
+      parameters:
+        - $ref: "#/components/parameters/At"
+        - $ref: "#/components/parameters/ScenarioId"
       responses:
         "200":
           description: Capability map tree
@@ -942,6 +957,8 @@ paths:
       tags: [Capabilities]
       summary: Compute capability rollup analytics
       parameters:
+        - $ref: "#/components/parameters/At"
+        - $ref: "#/components/parameters/ScenarioId"
         - name: root_id
           in: query
           schema: { type: string }
@@ -967,6 +984,9 @@ paths:
     post:
       tags: [Capabilities]
       summary: Compute filtered capability rollup analytics
+      parameters:
+        - $ref: "#/components/parameters/At"
+        - $ref: "#/components/parameters/ScenarioId"
       requestBody:
         required: true
         content:
@@ -1955,6 +1975,1184 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
 
+  /technologies:
+    get:
+      tags: [Technologies]
+      summary: "Used technologies with versions, support dates and number of assets"
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: level, in: query, description: "high, medium, low or unknown", schema: { type: string } }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: object, required: [items, total], properties: { items: { type: array, items: { $ref: "#/components/schemas/TechnologyUse" } }, total: { type: integer } } }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /technologies/overview:
+    get:
+      tags: [Technologies]
+      summary: "Applications per level, coming support ends, domains and capabilities"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TechnologyOverview" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /technologies/catalog:
+    get:
+      tags: [Technologies]
+      summary: "Search all products of the catalog and own entries"
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: source, in: query, description: "catalog or custom", schema: { type: string } }
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: object, required: [items, total], properties: { items: { type: array, items: { $ref: "#/components/schemas/TechnologyProduct" } }, total: { type: integer } } }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /technologies/unassigned:
+    get:
+      tags: [Technologies]
+      summary: "BOM entries without product, with suggestions"
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: object, required: [items, total], properties: { items: { type: array, items: { $ref: "#/components/schemas/UnassignedTechnology" } }, total: { type: integer } } }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /technologies/assignments:
+    put:
+      tags: [Technologies]
+      summary: "Assign BOM entries to products (Contributor+)"
+      description: "Applies to all entries with the same name, vendor and package type, also in future imports."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/TechnologyAssignment" } } } }
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /technologies/{id}/usage:
+    get:
+      tags: [Technologies]
+      summary: "Assets per version of a product"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TechnologyUse" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /technologies/custom:
+    post:
+      tags: [Technologies]
+      summary: "Create an own product (Architect+)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomTechnologyInput" }
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TechnologyProduct" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /technologies/custom/{id}:
+    patch:
+      tags: [Technologies]
+      summary: "Change an own product or add dates to a catalog product (Architect+)"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomTechnologyInput" }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TechnologyProduct" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Technologies]
+      summary: "Delete an own product or own dates (Architect+)"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Done
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /technology-risks:
+    get:
+      tags: [Technologies]
+      summary: "Assets with level, cause and support end"
+      parameters:
+        - { name: level, in: query, schema: { type: string } }
+        - { name: domain, in: query, description: "Fact Sheet ID", schema: { type: string } }
+        - { name: capability, in: query, description: "Fact Sheet ID", schema: { type: string } }
+        - { name: team, in: query, description: "Fact Sheet ID", schema: { type: string } }
+        - { name: until, in: query, description: "Support ends on or before this day", schema: { type: string, format: date } }
+        - { name: type, in: query, schema: { type: string } }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: object, required: [items, total], properties: { items: { type: array, items: { allOf: [{ $ref: "#/components/schemas/AssetRef" }, { type: object, properties: { risk: { $ref: "#/components/schemas/TechnologyRisk" } } }] } }, total: { type: integer } } }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /components/{id}/technology:
+    get:
+      tags: [Technologies]
+      summary: "Technology risk of a Fact Sheet with causes and BOM entries"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ComponentTechnology" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /components/{id}/risk-acceptances:
+    post:
+      tags: [Technologies]
+      summary: "Accept a risk for at most twelve months (Architect+)"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [product_id, cycle, reason, valid_until], properties: { product_id: { type: string }, cycle: { type: string }, reason: { type: string }, valid_until: { type: string, format: date } } }
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RiskAcceptance" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /components/{id}/risk-acceptances/{acceptanceId}:
+    delete:
+      tags: [Technologies]
+      summary: "Withdraw an accepted risk (Architect+)"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: acceptanceId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Done
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /admin/technology-sources:
+    get:
+      tags: [Technologies]
+      summary: "External sources and limits (Admin)"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TechnologySettings" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      tags: [Technologies]
+      summary: "Switch sources on or off, set the period for medium (Admin)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { enabled: { type: object, additionalProperties: { type: boolean } }, medium_months: { type: integer } } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TechnologySettings" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /admin/technology-sources/refresh:
+    post:
+      tags: [Technologies]
+      summary: "Update a source now (Admin)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [key], properties: { key: { type: string, enum: [endoflife, osv] }, confirmed: { type: boolean, description: Accept a much smaller catalog } } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TechnologySettings" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /admin/technology-sources/upload:
+    post:
+      tags: [Technologies]
+      summary: "Upload a catalog file in the format of endoflife.date (Admin)"
+      parameters:
+        - { name: confirmed, in: query, schema: { type: boolean } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TechnologySettings" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /tasks:
+    get:
+      tags: [Tasks]
+      summary: "List tasks"
+      parameters:
+        - { name: scope, in: query, description: "mine, created or unassigned (Architect+)", schema: { type: string } }
+        - { name: status, in: query, description: "open, done, cancelled or all", schema: { type: string } }
+        - { name: component, in: query, description: "Fact Sheet ID", schema: { type: string } }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: object, required: [items, total], properties: { items: { type: array, items: { $ref: "#/components/schemas/Task" } }, total: { type: integer } } }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Tasks]
+      summary: "Create a task (Contributor+)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TaskInput" }
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /tasks/{id}:
+    patch:
+      tags: [Tasks]
+      summary: "Edit or complete a task"
+      description: "The assigned person can complete the task. Creator and Architect+ can also edit it."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TaskInput" }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /me/notifications:
+    get:
+      tags: [Tasks]
+      summary: "Own email settings"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationSettings" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    put:
+      tags: [Tasks]
+      summary: "Change own email settings"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationSettings" }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationSettings" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /admin/emails:
+    get:
+      tags: [Tasks]
+      summary: "Emails that could not be delivered yet (Admin)"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: object, properties: { mail_enabled: { type: boolean }, items: { type: array, items: { $ref: "#/components/schemas/UndeliveredEmail" } } } }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /admin/emails/retry:
+    post:
+      tags: [Tasks]
+      summary: "Send these emails again (Admin)"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: object, properties: { mail_enabled: { type: boolean }, items: { type: array, items: { $ref: "#/components/schemas/UndeliveredEmail" } } } }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /surveys:
+    get:
+      tags: [Surveys]
+      summary: "Own surveys, all for Architect+ (Contributor+)"
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: object, required: [items, total], properties: { items: { type: array, items: { $ref: "#/components/schemas/Survey" } }, total: { type: integer } } }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Surveys]
+      summary: "Create a survey as draft (Contributor+)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SurveyInput" }
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Survey" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /surveys/{id}:
+    get:
+      tags: [Surveys]
+      summary: "Survey with questions and progress"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Survey" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [Surveys]
+      summary: "Edit a draft or change the due date"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SurveyInput" }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Survey" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [Surveys]
+      summary: "Delete a survey including its answers (Admin)"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Done
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /surveys/{id}/preview:
+    post:
+      tags: [Surveys]
+      summary: "Fact Sheets, recipients and gaps before the start"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SurveyPreview" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /surveys/{id}/start:
+    post:
+      tags: [Surveys]
+      summary: "Start the survey"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Survey" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /surveys/{id}/remind:
+    post:
+      tags: [Surveys]
+      summary: "Remind everybody with open entries, once per day"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Survey" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /surveys/{id}/close:
+    post:
+      tags: [Surveys]
+      summary: "End the survey"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Survey" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /surveys/{id}/results:
+    get:
+      tags: [Surveys]
+      summary: "Progress, results per question, entries and proposals (creator, Architect+)"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: status, in: query, description: "open or answered", schema: { type: string } }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SurveyResults" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /surveys/{id}/results.csv:
+    get:
+      tags: [Surveys]
+      summary: "Results as CSV (creator, Architect+)"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Success
+          content:
+            text/csv:
+              schema: { type: string }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /surveys/{id}/proposals:
+    post:
+      tags: [Surveys]
+      summary: "Accept or reject proposed values (creator, Architect+)"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [items, accept], properties: { accept: { type: boolean }, items: { type: array, items: { type: object, required: [item_id, question_id], properties: { item_id: { type: string }, question_id: { type: string } } } } } }
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /survey-items:
+    get:
+      tags: [Surveys]
+      summary: "Own entries of a survey with questions and current values"
+      parameters:
+        - { name: survey, in: query, description: "Survey ID", schema: { type: string } }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SurveyForm" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /survey-items/{id}/draft:
+    put:
+      tags: [Surveys]
+      summary: "Save an unfinished answer"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [values], properties: { values: { type: object, additionalProperties: { $ref: "#/components/schemas/SurveyResponse" } } } }
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /survey-items/{id}/submit:
+    post:
+      tags: [Surveys]
+      summary: "Submit answers"
+      description: "Saves answers and Fact Sheet in one transaction. Changed values of a Viewer become proposals."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [answers], properties: { answers: { type: object, additionalProperties: { $ref: "#/components/schemas/SurveyResponse" } }, confirm_seal: { type: boolean } } }
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /survey-items/{id}/forward:
+    post:
+      tags: [Surveys]
+      summary: "Forward an entry to another user"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [user_id], properties: { user_id: { type: string }, note: { type: string } } }
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /roadmap:
+    get:
+      tags: [Roadmap]
+      summary: "Assets and initiatives with phases, planned changes and conflicts"
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: type, in: query, schema: { type: string } }
+        - { name: q, in: query, description: "Name", schema: { type: string } }
+        - { name: only, in: query, description: "changes, deviations or conflicts", schema: { type: string } }
+        - { name: domain, in: query, description: "Fact Sheet ID", schema: { type: string } }
+        - { name: capability, in: query, description: "Fact Sheet ID", schema: { type: string } }
+        - { name: initiative, in: query, description: "Fact Sheet ID", schema: { type: string } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Roadmap" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /roadmap/summary:
+    get:
+      tags: [Roadmap]
+      summary: "Number of deviations, conflicts and overdue changes"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: object, properties: { deviations: { type: integer }, conflicts: { type: integer }, overdue_changes: { type: integer } } }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /components/{id}/roadmap:
+    get:
+      tags: [Roadmap]
+      summary: "Phases, changes, predecessors, successors and conflicts of an asset"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetRoadmap" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /landscape/changes:
+    get:
+      tags: [Roadmap]
+      summary: "Added, changed and retired assets compared with today"
+      parameters:
+        - $ref: "#/components/parameters/At"
+        - $ref: "#/components/parameters/ScenarioId"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: object, properties: { at: { type: string, format: date }, added: { type: array, items: { $ref: "#/components/schemas/AssetRef" } }, changed: { type: array, items: { $ref: "#/components/schemas/AssetRef" } }, retired: { type: array, items: { $ref: "#/components/schemas/AssetRef" } } } }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /initiatives/{id}/changes:
+    get:
+      tags: [Roadmap]
+      summary: "Planned changes of an initiative"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/PlannedChange" } } } }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Roadmap]
+      summary: "Plan a change (Contributor+)"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlannedChangeInput" }
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlannedChange" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /planned-changes/{id}:
+    patch:
+      tags: [Roadmap]
+      summary: "Edit a planned change or confirm an outdated one (Contributor+)"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlannedChangeInput" }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlannedChange" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [Roadmap]
+      summary: "Delete a planned change (Contributor+)"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Done
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /planned-changes/{id}/complete:
+    post:
+      tags: [Roadmap]
+      summary: "Apply a planned change to the Fact Sheets (Contributor+)"
+      description: "Sets phase, date and values and moves the given relations to a successor, all in one transaction."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [done_on], properties: { done_on: { type: string, format: date }, relations: { type: array, items: { type: object, required: [relation_id, successor_id], properties: { relation_id: { type: string }, successor_id: { type: string } } } } } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlannedChange" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /scenarios:
+    get:
+      tags: [Roadmap]
+      summary: "Visible scenarios"
+      description: "Drafts are visible to owner, invited editors and Architect+."
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: object, required: [items, total], properties: { items: { type: array, items: { $ref: "#/components/schemas/Scenario" } }, total: { type: integer } } }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Roadmap]
+      summary: "Create or copy a scenario (Contributor+)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScenarioInput" }
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Scenario" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /scenarios/compare:
+    get:
+      tags: [Roadmap]
+      summary: "Compare two to four landscapes"
+      parameters:
+        - { name: ids, in: query, description: "Comma-separated scenario IDs, also today and initiatives", schema: { type: string } }
+        - { name: date, in: query, description: "Same date for all columns. Default: target date of each scenario", schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: object, properties: { columns: { type: array, items: { $ref: "#/components/schemas/ComparisonColumn" } } } }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /scenarios/{id}:
+    get:
+      tags: [Roadmap]
+      summary: "Scenario with its changes"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Scenario" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [Roadmap]
+      summary: "Edit a draft, submit, withdraw or reject (rejecting: Architect+)"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScenarioInput" }
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Scenario" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [Roadmap]
+      summary: "Delete a scenario that is not approved"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Done
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /scenarios/{id}/changes:
+    post:
+      tags: [Roadmap]
+      summary: "Add a change to a draft"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlannedChangeInput" }
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlannedChange" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /scenarios/{id}/approve:
+    post:
+      tags: [Roadmap]
+      summary: "Approve a scenario and create its initiative (Architect+)"
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Scenario" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
 components:
   securitySchemes:
     BearerAuth:
@@ -1987,6 +3185,16 @@ components:
       name: limit
       in: query
       schema: { type: integer, default: 50, maximum: 200 }
+    At:
+      name: at
+      in: query
+      description: Landscape at this day, today or later (SPEC-0025)
+      schema: { type: string, format: date }
+    ScenarioId:
+      name: scenario
+      in: query
+      description: Landscape of this scenario, at its target date if at is missing (SPEC-0025)
+      schema: { type: string }
     Offset:
       name: offset
       in: query
@@ -2785,3 +3993,432 @@ components:
         inactive: { type: boolean }
         employee_id: { type: string, description: Missing if no employee has this email address }
         matches: { type: boolean }
+
+    AssetRef:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        type: { type: string }
+
+    PersonRef:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        inactive: { type: boolean }
+
+    TechnologyProduct:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        vendor: { type: string }
+        category: { type: string }
+        link: { type: string }
+        aliases: { type: array, items: { type: string } }
+        purls: { type: array, items: { type: string } }
+        source: { type: string, enum: [catalog, custom] }
+        cycles: { type: array, items: { $ref: "#/components/schemas/TechnologyCycle" } }
+
+    TechnologyCycle:
+      type: object
+      properties:
+        product_id: { type: string }
+        cycle: { type: string }
+        source: { type: string }
+        released_on: { type: string }
+        active_support: { type: string, description: "Day, ended, supported or empty for unknown" }
+        security_support: { type: string, description: "Day, ended, supported or empty for unknown" }
+        extended_support: { type: string, description: "Day, ended, supported or empty for unknown" }
+        latest_version: { type: string }
+        note: { type: string }
+
+    TechnologyUse:
+      type: object
+      properties:
+        product: { $ref: "#/components/schemas/TechnologyProduct" }
+        level: { type: string, enum: [high, medium, low, unknown] }
+        asset_count: { type: integer }
+        cycles: { type: array, items: { type: object, properties: { cycle: { type: string }, dates: { oneOf: [{ $ref: "#/components/schemas/TechnologyCycle" }, { type: "null" }] }, level: { type: string, enum: [high, medium, low, unknown] }, versions: { type: array, items: { type: string } }, asset_count: { type: integer }, assets: { type: array, items: { $ref: "#/components/schemas/AssetRef" } } } } }
+
+    TechnologyLevels:
+      type: object
+      properties:
+        high: { type: integer }
+        medium: { type: integer }
+        low: { type: integer }
+        unknown: { type: integer }
+        none: { type: integer }
+        accepted: { type: integer }
+        total: { type: integer }
+
+    TechnologyOverview:
+      type: object
+      properties:
+        levels: { $ref: "#/components/schemas/TechnologyLevels" }
+        quarters: { type: array, items: { type: object, properties: { quarter: { type: string }, applications: { type: integer } } } }
+        domains: { type: array, items: { allOf: [{ $ref: "#/components/schemas/AssetRef" }, { type: object, properties: { levels: { $ref: "#/components/schemas/TechnologyLevels" } } }] } }
+        capabilities: { type: array, items: { allOf: [{ $ref: "#/components/schemas/AssetRef" }, { type: object, properties: { levels: { $ref: "#/components/schemas/TechnologyLevels" } } }] } }
+
+    UnassignedTechnology:
+      type: object
+      properties:
+        name: { type: string }
+        vendor: { type: string }
+        package_type: { type: string }
+        versions: { type: array, items: { type: string } }
+        asset_count: { type: integer }
+        suggestions: { type: array, items: { $ref: "#/components/schemas/TechnologyProduct" } }
+
+    TechnologyAssignment:
+      type: object
+      properties:
+        name: { type: string }
+        vendor: { type: string }
+        package_type: { type: string }
+        product_id: { type: string }
+        ignored: { type: boolean, description: Not relevant }
+        reset: { type: boolean, description: Remove the assignment }
+
+    CustomTechnologyInput:
+      type: object
+      properties:
+        name: { type: string }
+        vendor: { type: string }
+        aliases: { type: array, items: { type: string } }
+        cycles: { type: array, items: { type: object, required: [cycle], properties: { cycle: { type: string }, security_support: { type: string, description: "Day, ended, supported or empty for unknown" }, extended_support: { type: string, description: "Day, ended, supported or empty for unknown" }, note: { type: string } } } }
+
+    TechnologyCause:
+      type: object
+      properties:
+        kind: { type: string, enum: [support, vulnerability] }
+        component_id: { type: string }
+        component_name: { type: string }
+        path: { type: array, items: { type: string } }
+        package: { type: string }
+        version: { type: string }
+        product_id: { type: string }
+        product: { type: string }
+        cycle: { type: string }
+        support_end: { type: string, description: "Day, ended, supported or empty for unknown" }
+        vulnerability: { type: string }
+        level: { type: string, enum: [high, medium, low, unknown] }
+        accepted: { type: boolean }
+
+    TechnologyRisk:
+      type: object
+      properties:
+        component_id: { type: string }
+        level: { type: string, enum: [high, medium, low, unknown] }
+        accepted: { type: boolean }
+        unknown_count: { type: integer }
+        support_end: { type: string, description: "Day, ended, supported or empty for unknown" }
+        products: { type: array, items: { type: string } }
+        cause: { oneOf: [{ $ref: "#/components/schemas/TechnologyCause" }, { type: "null" }] }
+        calculated_at: { type: string, format: date-time }
+
+    RiskAcceptance:
+      type: object
+      properties:
+        id: { type: string }
+        product_id: { type: string }
+        cycle: { type: string }
+        reason: { type: string }
+        valid_until: { type: string, format: date }
+        created_by: { type: string }
+
+    ComponentTechnology:
+      type: object
+      properties:
+        risk: { oneOf: [{ $ref: "#/components/schemas/TechnologyRisk" }, { type: "null" }] }
+        causes: { type: array, items: { $ref: "#/components/schemas/TechnologyCause" } }
+        acceptances: { type: array, items: { $ref: "#/components/schemas/RiskAcceptance" } }
+        levels: { $ref: "#/components/schemas/TechnologyLevels" }
+        entries: { type: array, items: { type: object, properties: { entry_id: { type: string }, relevant: { type: boolean }, ignored: { type: boolean }, level: { type: string, enum: [high, medium, low, unknown] }, product: { oneOf: [{ $ref: "#/components/schemas/TechnologyProduct" }, { type: "null" }] }, cycle: { oneOf: [{ $ref: "#/components/schemas/TechnologyCycle" }, { type: "null" }] }, vulnerabilities: { type: [object, "null"], properties: { checked_at: { type: string, format: date-time }, findings: { type: array, items: { $ref: "#/components/schemas/Vulnerability" } } } } } } }
+
+    Vulnerability:
+      type: object
+      properties:
+        id: { type: string }
+        aliases: { type: array, items: { type: string } }
+        severity: { type: string, enum: [critical, high, medium, low, unknown] }
+        summary: { type: string }
+        fixed_in: { type: string }
+        first_seen: { type: string }
+
+    TechnologySettings:
+      type: object
+      properties:
+        medium_months: { type: integer }
+        sources: { type: array, items: { type: object, properties: { key: { type: string }, enabled: { type: boolean }, last_success_at: { type: [string, "null"], format: date-time }, last_error: { type: string }, needs_confirmation: { type: boolean }, entries: { type: integer }, outdated: { type: boolean } } } }
+
+    Task:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        due_on: { type: string }
+        status: { type: string, enum: [Open, Done, Cancelled] }
+        source: { type: string, enum: [manual, survey, quality_seal, roadmap] }
+        source_ref: { type: string }
+        version: { type: integer }
+        assignee: { oneOf: [{ $ref: "#/components/schemas/PersonRef" }, { type: "null" }] }
+        creator: { oneOf: [{ $ref: "#/components/schemas/PersonRef" }, { type: "null" }] }
+        component: { oneOf: [{ $ref: "#/components/schemas/AssetRef" }, { type: "null" }] }
+        overdue: { type: boolean }
+
+    TaskInput:
+      type: object
+      properties:
+        title: { type: string }
+        description: { type: string }
+        assignee_user_id: { type: string }
+        component_id: { type: string }
+        due_on: { type: string }
+        status: { type: string, enum: [Open, Done, Cancelled] }
+        version: { type: integer }
+
+    NotificationSettings:
+      type: object
+      properties:
+        digest_enabled: { type: boolean }
+        locale: { type: string, enum: [de-DE, en-US] }
+        mail_enabled: { type: boolean, readOnly: true }
+
+    UndeliveredEmail:
+      type: object
+      properties:
+        id: { type: string }
+        user: { oneOf: [{ $ref: "#/components/schemas/PersonRef" }, { type: "null" }] }
+        kind: { type: string }
+        attempts: { type: integer }
+        given_up: { type: boolean }
+        last_error: { type: string }
+        created_at: { type: string, format: date-time }
+
+    SurveyQuestion:
+      type: object
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [field, free] }
+        field_key: { type: string, description: Fixed field or attribute key }
+        label: { type: string }
+        answer_type: { type: string, enum: ["", yes_no, choice, number, date, text] }
+        options: { type: array, items: { type: string } }
+        required: { type: boolean }
+
+    SurveyProgress:
+      type: object
+      properties:
+        total: { type: integer }
+        answered: { type: integer }
+        open: { type: integer }
+        cancelled: { type: integer }
+
+    RecipientRule:
+      type: object
+      properties:
+        sources: { type: [array, "null"], items: { type: string, enum: [owner, responsible, accountable, team_lead] } }
+        all: { type: boolean, description: "All sources instead of the first match" }
+        manual: { type: [object, "null"], additionalProperties: { type: string }, description: "User ID per Fact Sheet ID" }
+
+    Survey:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        introduction: { type: string }
+        status: { type: string, enum: [Draft, Running, Closed] }
+        due_on: { type: string }
+        filter: { type: object, properties: { query: { type: string }, filter: { type: object } } }
+        recipient_rule: { $ref: "#/components/schemas/RecipientRule" }
+        reminded_on: { type: string }
+        version: { type: integer }
+        questions: { type: array, items: { $ref: "#/components/schemas/SurveyQuestion" } }
+        creator: { oneOf: [{ $ref: "#/components/schemas/PersonRef" }, { type: "null" }] }
+        progress: { $ref: "#/components/schemas/SurveyProgress" }
+
+    SurveyInput:
+      type: object
+      properties:
+        title: { type: string }
+        introduction: { type: string }
+        due_on: { type: string }
+        filter: { type: object, properties: { query: { type: string }, filter: { type: object } } }
+        recipient_rule: { $ref: "#/components/schemas/RecipientRule" }
+        questions: { type: array, items: { $ref: "#/components/schemas/SurveyQuestion" } }
+        version: { type: integer }
+
+    SurveyPreview:
+      type: object
+      properties:
+        fact_sheets: { type: integer }
+        recipients: { type: integer }
+        without_recipient: { type: array, items: { $ref: "#/components/schemas/AssetRef" } }
+        fields: { type: array, items: { type: object, properties: { key: { type: string }, label: { type: string }, types: { type: array, items: { type: string } } } } }
+        mail_enabled: { type: boolean }
+
+    SurveyResponse:
+      type: object
+      properties:
+        value: { description: Answer of the type of the question }
+        unknown_reason: { type: string, description: "Reason for the answer: I do not know" }
+        seen: { description: Value of the Fact Sheet the person has seen }
+
+    SurveyForm:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        introduction: { type: string }
+        due_on: { type: string }
+        status: { type: string }
+        creator: { oneOf: [{ $ref: "#/components/schemas/PersonRef" }, { type: "null" }] }
+        questions: { type: array, items: { $ref: "#/components/schemas/SurveyQuestion" } }
+        items: { type: array, items: { type: object } }
+        total: { type: integer }
+        open: { type: integer }
+
+    SurveyResults:
+      type: object
+      properties:
+        survey: { $ref: "#/components/schemas/Survey" }
+        overdue: { type: boolean }
+        domains: { type: array, items: { type: object } }
+        teams: { type: array, items: { type: object } }
+        people: { type: array, items: { type: object } }
+        questions: { type: array, items: { type: object } }
+        proposals: { type: array, items: { type: object } }
+        entries: { type: array, items: { type: object } }
+        total: { type: integer }
+
+    Segment:
+      type: object
+      properties:
+        phase: { type: string, enum: [Plan, PhaseIn, Active, PhaseOut, EndOfLife] }
+        from: { type: string, format: date }
+        to: { type: string }
+
+    Deviation:
+      type: object
+      properties:
+        phase: { type: string, enum: [Plan, PhaseIn, Active, PhaseOut, EndOfLife] }
+        since: { type: string, format: date }
+
+    ChangePayload:
+      type: object
+      properties:
+        name: { type: string }
+        type: { type: string }
+        element_type_id: { type: string }
+        parent_id: { type: string }
+        attributes: { type: object }
+        add_relations: { type: array, items: { type: object, properties: { source_id: { type: string, description: Empty for the asset of this change }, target_id: { type: string, description: Empty for the asset of this change }, relation_type: { type: string } } } }
+        remove_relations: { type: array, items: { type: string }, description: Relation IDs }
+
+    PlannedChange:
+      type: object
+      properties:
+        id: { type: string }
+        initiative_id: { type: [string, "null"] }
+        scenario_id: { type: [string, "null"] }
+        kind: { type: string, enum: [introduce, change, replace, retire] }
+        component_id: { type: [string, "null"] }
+        draft_key: { type: string }
+        effective_date: { type: string, format: date }
+        description: { type: string }
+        payload: { $ref: "#/components/schemas/ChangePayload" }
+        done_at: { type: [string, "null"] }
+        version: { type: integer }
+        asset: { $ref: "#/components/schemas/AssetRef" }
+        successors: { type: array, items: { $ref: "#/components/schemas/AssetRef" } }
+        initiative: { oneOf: [{ $ref: "#/components/schemas/AssetRef" }, { type: "null" }] }
+        relations: { type: array, items: { type: object } }
+        overdue: { type: boolean }
+        outdated: { type: boolean }
+
+    PlannedChangeInput:
+      type: object
+      properties:
+        kind: { type: string, enum: [introduce, change, replace, retire] }
+        component_id: { type: string }
+        effective_date: { type: string, format: date }
+        description: { type: string }
+        successor_ids: { type: array, items: { type: string } }
+        payload: { $ref: "#/components/schemas/ChangePayload" }
+        confirm: { type: boolean, description: Confirm an outdated entry }
+        version: { type: integer }
+
+    RoadmapConflict:
+      type: object
+      properties:
+        kind: { type: string, enum: [dependency, capability, successor, initiative] }
+        date: { type: string, format: date }
+        asset: { $ref: "#/components/schemas/AssetRef" }
+        other: { $ref: "#/components/schemas/AssetRef" }
+
+    Roadmap:
+      type: object
+      properties:
+        today: { type: string, format: date }
+        total: { type: integer }
+        conflicts: { type: array, items: { $ref: "#/components/schemas/RoadmapConflict" } }
+        groups: { type: array, items: { $ref: "#/components/schemas/AssetRef" } }
+        items: { type: array, items: { allOf: [{ $ref: "#/components/schemas/AssetRef" }, { type: object, properties: { phase: { type: string, enum: [Plan, PhaseIn, Active, PhaseOut, EndOfLife] }, segments: { type: array, items: { $ref: "#/components/schemas/Segment" } }, changes: { type: array, items: { $ref: "#/components/schemas/PlannedChange" } }, deviation: { oneOf: [{ $ref: "#/components/schemas/Deviation" }, { type: "null" }] }, conflicts: { type: integer }, domains: { type: array, items: { type: string } }, capabilities: { type: array, items: { type: string } }, products: { type: array, items: { type: string } }, initiatives: { type: array, items: { type: string } } } }] } }
+        initiatives: { type: array, items: { allOf: [{ $ref: "#/components/schemas/AssetRef" }, { type: object, properties: { status: { type: string }, start: { type: string }, end: { type: string }, owner: { type: string }, team: { type: string }, parent_id: { type: [string, "null"] }, open_changes: { type: integer }, overdue_changes: { type: integer } } }] } }
+
+    AssetRoadmap:
+      type: object
+      properties:
+        segments: { type: array, items: { $ref: "#/components/schemas/Segment" } }
+        deviation: { oneOf: [{ $ref: "#/components/schemas/Deviation" }, { type: "null" }] }
+        invalid_dates: { type: array, items: { type: string } }
+        changes: { type: array, items: { $ref: "#/components/schemas/PlannedChange" } }
+        predecessors: { type: array, items: { $ref: "#/components/schemas/AssetRef" } }
+        successors: { type: array, items: { $ref: "#/components/schemas/AssetRef" } }
+        conflicts: { type: array, items: { $ref: "#/components/schemas/RoadmapConflict" } }
+
+    Scenario:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        target_date: { type: string, format: date }
+        status: { type: string, enum: [Draft, InReview, Approved, Rejected] }
+        initiative_id: { type: [string, "null"] }
+        version: { type: integer }
+        updated_at: { type: string, format: date-time }
+        owner: { oneOf: [{ $ref: "#/components/schemas/PersonRef" }, { type: "null" }] }
+        editors: { type: array, items: { $ref: "#/components/schemas/PersonRef" } }
+        changes_count: { type: integer }
+        outdated_count: { type: integer }
+        can_edit: { type: boolean }
+        changes: { type: array, items: { $ref: "#/components/schemas/PlannedChange" } }
+
+    ScenarioInput:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: string }
+        target_date: { type: string, format: date }
+        status: { type: string, enum: [Draft, InReview, Approved, Rejected] }
+        editor_ids: { type: array, items: { type: string } }
+        copy_of: { type: string }
+        version: { type: integer }
+
+    ComparisonColumn:
+      type: object
+      properties:
+        id: { type: string, description: "Scenario ID, today or initiatives" }
+        name: { type: string }
+        date: { type: string, format: date }
+        applications: { type: integer }
+        high_risk_applications: { type: integer }
+        introduced: { type: array, items: { $ref: "#/components/schemas/AssetRef" } }
+        retired: { type: array, items: { $ref: "#/components/schemas/AssetRef" } }
+        unsupported_capabilities: { type: array, items: { $ref: "#/components/schemas/AssetRef" } }
+        conflicts: { type: array, items: { $ref: "#/components/schemas/RoadmapConflict" } }
+        kpis: { type: array, items: { type: object, properties: { key: { type: string }, name: { type: string }, unit: { type: string }, direction: { type: string }, value: { type: [number, "null"] }, status: { type: string } } } }

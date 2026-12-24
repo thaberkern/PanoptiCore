@@ -84,6 +84,7 @@ func DefaultInventoryColumnConfig() domain.InventoryColumnConfig {
 			{Key: "lifecycle_phase", Visible: true},
 			{Key: "owner", Visible: true},
 			{Key: "quality_seal", Visible: true},
+			{Key: "tech_risk", Visible: true},
 			{Key: "version", Visible: true},
 			{Key: "attr:hosting_model", Visible: true},
 			{Key: "description", Visible: true},
@@ -184,6 +185,14 @@ func compareComponents(a, b domain.Component, etLabels map[string]string, sortBy
 		return strings.Compare(strings.ToLower(ao), strings.ToLower(bo))
 	case "quality_seal", "quality_seal_status":
 		return strings.Compare(strings.ToLower(string(a.QualitySealStatus)), strings.ToLower(string(b.QualitySealStatus)))
+	case "tech_risk":
+		rank := func(c domain.Component) int {
+			if c.TechRisk == nil {
+				return -1
+			}
+			return c.TechRisk.Level.Rank()
+		}
+		return rank(a) - rank(b)
 	case "quality_seal_expires_at":
 		var at, bt time.Time
 		if a.QualitySealExpiresAt != nil {

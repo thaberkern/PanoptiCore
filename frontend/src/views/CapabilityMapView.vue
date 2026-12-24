@@ -16,6 +16,9 @@ import { layoutArmDiagram, type LayoutResult } from "@/arm/layout";
 import AdvancedFilterBar from "@/components/AdvancedFilterBar.vue";
 import DiagramCanvas from "@/components/DiagramCanvas.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import LandscapeBar from "@/components/roadmap/LandscapeBar.vue";
+import { errorText } from "@/composables/useAction";
+import { useLandscape } from "@/composables/useLandscape";
 import { useAuthStore } from "@/stores/auth";
 
 const { t, te, locale } = useI18n();
@@ -37,11 +40,15 @@ const roots = ref<CapabilityAnalyticsNodeDTO[]>([]);
 const breadcrumb = ref<{ id: string; name: string }[]>([]);
 const errorMessage = ref("");
 
+const landscape = useLandscape(() => loadAnalytics());
+const { marks } = landscape;
+
 const currentRootId = computed(() => breadcrumb.value[breadcrumb.value.length - 1]?.id ?? "");
 
 async function loadAnalytics() {
   if (!authStore.accessToken) return;
   errorMessage.value = "";
+  const selection = landscape.selection.value;
   try {
     if (metaTypes.value.length === 0) {
       const mm = await apiClient.getMetaModel(authStore.accessToken);
@@ -57,16 +64,17 @@ async function loadAnalytics() {
             metric: metric.value,
             mine: mineOnly.value && !currentRootId.value,
             filter: advancedFilter.value,
-          })
+          }, selection)
         : await apiClient.getCapabilityAnalytics(authStore.accessToken, {
             root_id: currentRootId.value || undefined,
             metric: metric.value,
             mine: mineOnly.value && !currentRootId.value,
-          });
+          }, selection);
+    if (selection !== landscape.selection.value) return;
     availableMetrics.value = res.available_metrics;
     roots.value = res.items;
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : t("capabilities.loadFailed");
+    errorMessage.value = errorText(err);
   }
 }
 
@@ -78,6 +86,7 @@ function toggleMineOnly() {
 
 const PRESETS: { key: string; view: ViewMode; metric: string }[] = [
   { key: "presetCloud", view: "treemap", metric: "hosting_model" },
+  { key: "presetTechRisk", view: "treemap", metric: "technology_risk" },
   { key: "presetEol", view: "treemap", metric: "lifecycle" },
   { key: "presetSourcing", view: "nested", metric: "sourcing" },
   { key: "presetCriticality", view: "treemap", metric: "business_criticality" },
@@ -163,6 +172,12 @@ function heatmapClass(node: CapabilityAnalyticsNodeDTO): string {
     if (node.cloud_readiness_pct >= 40) return "heat--warning";
     return "heat--danger";
   }
+  if (metric.value === "technology_risk") {
+    // One application at risk matters more than many without.
+    if (node.metric_breakdown.high) return "heat--danger";
+    if (node.metric_breakdown.medium) return "heat--warning";
+    return node.metric_breakdown.low ? "heat--success" : "heat--info";
+  }
   const dom = node.dominant_value.toLowerCase();
   if (dom.includes("cloud") || dom.includes("active") || dom === "make" || dom === "yes") {
     return "heat--success";
@@ -180,6 +195,9 @@ function formatBreakdown(breakdown: Record<string, number>): string {
   const entries = Object.entries(breakdown);
   if (entries.length === 0) return "—";
   const options = availableMetrics.value.find((m) => m.key === metric.value)?.options ?? [];
+  if (metric.value === "technology_risk") {
+    return entries.map(([k, v]) => `${t(`tech.level.${k}`)}: ${v}`).join(" · ");
+  }
   const label = (key: string) =>
     metric.value === "lifecycle" && te(`lifecycle.${key}`)
       ? t(`lifecycle.${key}`)
@@ -231,6 +249,8 @@ onMounted(loadAnalytics);
       </template>
     </PageHeader>
 
+    <LandscapeBar :landscape="landscape" />
+
     <AdvancedFilterBar
       v-model="advancedFilter"
       scope="capabilities"
@@ -255,6 +275,7 @@ onMounted(loadAnalytics);
         <select v-model="metric" :aria-label="t('capabilities.heatmapMetric')" :title="t('capabilities.heatmapMetric')" @change="loadAnalytics">
           <option value="hosting_model">{{ t("capabilities.metricHosting") }}</option>
           <option value="lifecycle">{{ t("capabilities.metricLifecycle") }}</option>
+          <option value="technology_risk">{{ t("tech.risk") }}</option>
           <option v-for="m in availableMetrics.filter((a) => a.key !== 'hosting_model')" :key="m.key" :value="m.key">
             {{ m.label }}
           </option>
@@ -336,7 +357,7 @@ onMounted(loadAnalytics);
           </div>
 
           <div v-if="cap.rolled_up_applications.length > 0" class="nested-box__apps">
-            <RouterLink v-for="app in cap.rolled_up_applications" :key="app.id" :to="`/inventory/${app.id}`" class="pc-name-link">
+            <RouterLink v-for="app in cap.rolled_up_applications" :key="app.id" :to="`/inventory/${app.id}`" class="pc-name-link" :class="marks.has(app.id) && `is-${marks.get(app.id)}`">
               {{ app.name }}
             </RouterLink>
           </div>
@@ -368,7 +389,7 @@ onMounted(loadAnalytics);
           </span>
           <span class="treemap__breakdown">{{ formatBreakdown(tile.metric_breakdown) }}</span>
           <span v-if="tile.rolled_up_applications.length > 0" class="treemap__apps">
-            <span v-for="app in tile.rolled_up_applications" :key="app.id" class="cap-leaf">{{ app.name }}</span>
+            <span v-for="app in tile.rolled_up_applications" :key="app.id" class="cap-leaf" :class="marks.has(app.id) && `is-${marks.get(app.id)}`">{{ app.name }}</span>
           </span>
         </button>
       </div>
@@ -432,6 +453,24 @@ onMounted(loadAnalytics);
 </template>
 
 <style scoped lang="scss">
+/* Differences between the chosen landscape and today */
+.is-added,
+.is-changed {
+  &::before {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 0.3rem;
+    border-radius: 2px;
+    background: var(--accent-strong);
+    content: "";
+  }
+}
+
+.is-changed::before {
+  background: var(--warn);
+}
+
 .cap-crumb {
   border: none;
   background: none;

@@ -21,7 +21,11 @@ import (
 	"github.com/panopticore/panopticore/backend/internal/domain"
 	"github.com/panopticore/panopticore/backend/internal/mcp"
 	"github.com/panopticore/panopticore/backend/internal/org"
+	"github.com/panopticore/panopticore/backend/internal/roadmap"
 	"github.com/panopticore/panopticore/backend/internal/store"
+	"github.com/panopticore/panopticore/backend/internal/survey"
+	"github.com/panopticore/panopticore/backend/internal/tasks"
+	"github.com/panopticore/panopticore/backend/internal/tech"
 )
 
 const (
@@ -37,6 +41,10 @@ type Config struct {
 	Version       string
 	Repo          store.Repository
 	Authenticator auth.Authenticator
+	// Technology runs the background updates. Without it, no source is contacted automatically.
+	Technology *tech.Service
+	// Tasks delivers emails. Without it, tasks work in the UI only.
+	Tasks *tasks.Service
 }
 
 // HealthResponse is the JSON payload for liveness and readiness probes.
@@ -55,7 +63,14 @@ type apiHandler struct {
 	cache     cache.Cache
 	metrics   *metricsCollector
 	jobs      *asyncJobRegistry
+	tech      *tech.Service
+	tasks     *tasks.Service
+	surveys   *survey.Service
+	roadmap   *roadmap.Service
 }
+
+// routeFunc registers a route for a role and all roles above it.
+type routeFunc func(mux *http.ServeMux, pattern string, minimum domain.Role, fn http.HandlerFunc)
 
 // NewHandler builds a dedicated ServeMux with all PanoptiCore v1 routes and default edge middlewares.
 func NewHandler(logger *slog.Logger, version string, repo store.Repository, authenticator auth.Authenticator) http.Handler {
@@ -70,6 +85,17 @@ func NewHandlerWithMiddleware(
 	authenticator auth.Authenticator,
 	mwCfg MiddlewareConfig,
 ) http.Handler {
+	return newHandler(logger, Config{Version: version, Repo: repo, Authenticator: authenticator}, mwCfg)
+}
+
+func newHandler(logger *slog.Logger, cfg Config, mwCfg MiddlewareConfig) http.Handler {
+	version, repo, authenticator := cfg.Version, cfg.Repo, cfg.Authenticator
+	if cfg.Technology == nil {
+		cfg.Technology = tech.NewService(repo, logger)
+	}
+	if cfg.Tasks == nil {
+		cfg.Tasks = tasks.NewService(repo, logger, nil, "", 0)
+	}
 	h := &apiHandler{
 		logger:    logger,
 		version:   version,
@@ -79,7 +105,13 @@ func NewHandlerWithMiddleware(
 		cache:     cache.NewFromEnv(os.Getenv("REDIS_URL")),
 		metrics:   &metricsCollector{},
 		jobs:      newAsyncJobRegistry(),
+		tech:      cfg.Technology,
+		tasks:     cfg.Tasks,
+		surveys:   survey.NewService(repo, cfg.Tasks),
+		roadmap:   roadmap.NewService(repo),
 	}
+	h.tasks.AddCheck(func(ctx context.Context, now time.Time) error { return h.surveys.Sync(ctx, now) })
+	h.tech.OnChange(h.cache.InvalidateAll)
 
 	mux := http.NewServeMux()
 
@@ -106,6 +138,17 @@ func NewHandlerWithMiddleware(
 	writeRoles := []domain.Role{domain.RoleContributor, domain.RoleArchitect, domain.RoleAdmin}
 	archRoles := []domain.Role{domain.RoleArchitect, domain.RoleAdmin}
 	adminRoles := []domain.Role{domain.RoleAdmin}
+
+	route := func(mux *http.ServeMux, pattern string, minimum domain.Role, fn http.HandlerFunc) {
+		roles := map[domain.Role][]domain.Role{
+			domain.RoleViewer: readRoles, domain.RoleContributor: writeRoles,
+			domain.RoleArchitect: archRoles, domain.RoleAdmin: adminRoles,
+		}[minimum]
+		mux.Handle(pattern, protect(roles, fn))
+	}
+	h.registerTechnology(mux, route)
+	h.registerTasks(mux, route)
+	h.registerRoadmap(mux, route)
 
 	mux.Handle("GET /api/v1/auth/me", auth.RequireAuthAllowPending(authenticator, http.HandlerFunc(h.handleMe)))
 	mux.Handle("PUT /api/v1/auth/password", withAuthRateLimit(
@@ -233,7 +276,7 @@ func NewHandlerWithMiddleware(
 	mux.Handle("DELETE /api/v1/admin/attribute-sets/{id}", protect(adminRoles, h.handleDeleteAttributeSet))
 
 	// Phase 4: Native MCP Server (Streamable HTTP JSON-RPC 2.0)
-	mcpSrv := mcp.NewServer(logger, version, repo)
+	mcpSrv := mcp.NewServer(logger, version, repo, h.tech)
 	mux.Handle("GET /mcp", protect(readRoles, mcpSrv.ServeHTTP))
 	mux.Handle("POST /mcp", protect(readRoles, mcpSrv.ServeHTTP))
 
@@ -268,6 +311,8 @@ func NewHandlerWithMiddleware(
 
 	var handler http.Handler = mux
 	handler = withCacheInvalidation(h.cache, handler)
+	handler = withTechnologyUpdate(h.tech, handler)
+	handler = withTaskUpdate(logger, repo, h.tasks, h.surveys, handler)
 	handler = withMaxBodyBytes(defaultJSONMaxBodyBytes, handler)
 	handler = withIdempotency(handler)
 	handler = withRateLimit(mwCfg.RateLimitRPS, mwCfg.RateLimitBurst, handler)
@@ -288,7 +333,7 @@ func New(logger *slog.Logger, cfg Config) *http.Server {
 
 	return &http.Server{
 		Addr:              addr,
-		Handler:           NewHandler(logger, cfg.Version, cfg.Repo, cfg.Authenticator),
+		Handler:           newHandler(logger, cfg, middlewareConfigFromEnv()),
 		ReadHeaderTimeout: defaultReadHeaderTimeout,
 		ReadTimeout:       defaultReadTimeout,
 		WriteTimeout:      defaultWriteTimeout,
@@ -685,7 +730,11 @@ func (h *apiHandler) handleGenerateARMDiagram(w http.ResponseWriter, r *http.Req
 		return b
 	}
 
-	diag, err := arm.GenerateDiagram(r.Context(), h.repo, arm.GenerateOptions{
+	repo, ok := h.landscape(w, r)
+	if !ok {
+		return
+	}
+	diag, err := arm.GenerateDiagram(r.Context(), repo, arm.GenerateOptions{
 		Scope:            scope,
 		RootID:           rootID,
 		Depth:            depth,
@@ -751,7 +800,11 @@ func (h *apiHandler) handleDeleteDiagram(w http.ResponseWriter, r *http.Request)
 func (h *apiHandler) handleGetImpact(w http.ResponseWriter, r *http.Request) {
 	id := domain.ComponentID(r.PathValue("id"))
 	depth, _ := strconv.Atoi(r.URL.Query().Get("depth"))
-	impact, err := arm.GetImpactAnalysis(r.Context(), h.repo, id, depth)
+	repo, ok := h.landscape(w, r)
+	if !ok {
+		return
+	}
+	impact, err := arm.GetImpactAnalysis(r.Context(), repo, id, depth)
 	if err != nil {
 		h.handleDomainError(r.Context(), w, err)
 		return
@@ -760,7 +813,11 @@ func (h *apiHandler) handleGetImpact(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *apiHandler) handleGetCapabilityMap(w http.ResponseWriter, r *http.Request) {
-	capMap, err := arm.GetCapabilityMap(r.Context(), h.repo)
+	repo, ok := h.landscape(w, r)
+	if !ok {
+		return
+	}
+	capMap, err := arm.GetCapabilityMap(r.Context(), repo)
 	if err != nil {
 		h.handleDomainError(r.Context(), w, err)
 		return
@@ -780,7 +837,11 @@ func (h *apiHandler) handleGetCapabilityAnalytics(w http.ResponseWriter, r *http
 		}
 	}
 
-	analytics, err := arm.GetCapabilityAnalytics(r.Context(), h.repo, rootID, maxDepth, metric, ownerUserID, nil)
+	repo, ok := h.landscape(w, r)
+	if !ok {
+		return
+	}
+	analytics, err := arm.GetCapabilityAnalytics(r.Context(), repo, rootID, maxDepth, metric, ownerUserID, nil)
 	if err != nil {
 		h.handleDomainError(r.Context(), w, err)
 		return
@@ -806,7 +867,11 @@ func (h *apiHandler) handlePostCapabilityAnalytics(w http.ResponseWriter, r *htt
 			ownerUserID = principal.UserID
 		}
 	}
-	analytics, err := arm.GetCapabilityAnalytics(r.Context(), h.repo, req.RootID, req.MaxDepth, req.Metric, ownerUserID, &req.Filter)
+	repo, ok := h.landscape(w, r)
+	if !ok {
+		return
+	}
+	analytics, err := arm.GetCapabilityAnalytics(r.Context(), repo, req.RootID, req.MaxDepth, req.Metric, ownerUserID, &req.Filter)
 	if err != nil {
 		h.handleDomainError(r.Context(), w, err)
 		return
@@ -1411,6 +1476,22 @@ func (h *apiHandler) handleDeleteAttributeSet(w http.ResponseWriter, r *http.Req
 }
 
 func (h *apiHandler) handleDomainError(ctx context.Context, w http.ResponseWriter, err error) {
+	var problem *domain.Problem
+	if errors.As(err, &problem) {
+		status := http.StatusBadGateway
+		switch {
+		case errors.Is(problem.Kind, domain.ErrValidation):
+			status = http.StatusBadRequest
+		case errors.Is(problem.Kind, domain.ErrVersionConflict):
+			status = http.StatusConflict
+		case errors.Is(problem.Kind, domain.ErrNotFound):
+			status = http.StatusNotFound
+		case errors.Is(problem.Kind, domain.ErrForbidden):
+			status = http.StatusForbidden
+		}
+		writeProblem(ctx, h.logger, w, status, problem.Code, http.StatusText(status), problem.Message)
+		return
+	}
 	switch {
 	case errors.Is(err, domain.ErrValidation):
 		writeProblem(ctx, h.logger, w, http.StatusBadRequest, "VALIDATION_ERROR", "Validation Failed", err.Error())

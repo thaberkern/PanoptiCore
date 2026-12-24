@@ -93,6 +93,7 @@ type Component struct {
 	QualitySealExpiresAt             *time.Time        `json:"quality_seal_expires_at,omitempty"`
 	QualitySealReminderSentAt        *time.Time        `json:"quality_seal_reminder_sent_at,omitempty"`
 	QualitySealExpiringSoon          bool              `json:"quality_seal_expiring_soon,omitempty"`
+	TechRisk                         *TechRisk         `json:"tech_risk,omitempty"`
 	Tags                             []string          `json:"tags"`
 	Attributes                       map[string]any    `json:"attributes"`
 	Version                          int64             `json:"version"`
@@ -177,4 +178,9 @@ type APIToken struct {
 type APITokenCreated struct {
 	APIToken
 	Token string `json:"token"`
+}
+
+// ValidAt reports whether the relation is valid at a point in time. The last day is included.
+func (r Relation) ValidAt(at time.Time) bool {
+	return (r.ValidFrom == nil || !r.ValidFrom.After(at)) && (r.ValidTo == nil || r.ValidTo.AddDate(0, 0, 1).After(at))
 }

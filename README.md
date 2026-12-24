@@ -151,7 +151,7 @@ npm run build   # Runs vue-tsc --noEmit + Vite production build
 ├── backend/              # Go API, domain engines (arm, kpi, csvimport, mcp) & SQL migrations
 ├── frontend/             # Vue 3 + TypeScript + Pinia + Harbor Mint UI + Vue Flow
 ├── deploy/               # Docker Compose stack (PostgreSQL 16 + backend + frontend)
-├── adr/                  # Architecture Decision Records (ADR-0001..0007)
+├── adr/                  # Architecture Decision Records (ADR-0001..0010)
 ├── spec/                 # Numbered Functional & Technical Specs (SPEC-0001..0022)
 ├── docs/                 # VitePress documentation site (user, admin, operator & integration guides)
 ├── ARCHITECTURE.MD       # Architecture overview linking all ADRs & Specs

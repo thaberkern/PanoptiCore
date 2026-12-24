@@ -28,7 +28,7 @@ func TestKPIEndToEndAPI(t *testing.T) {
 
 	var listPage server.PageResponse[domain.KPIDefinition]
 	require.NoError(t, json.NewDecoder(rec.Body).Decode(&listPage))
-	assert.Equal(t, 8, listPage.Total)
+	assert.Equal(t, 9, listPage.Total)
 
 	// 2. Create custom KPI
 	createBody := `{
@@ -77,7 +77,7 @@ func TestKPIEndToEndAPI(t *testing.T) {
 
 	var evalPage server.PageResponse[domain.KPIEvaluation]
 	require.NoError(t, json.NewDecoder(recEval.Body).Decode(&evalPage))
-	assert.Equal(t, 9, evalPage.Total)
+	assert.Equal(t, 10, evalPage.Total)
 
 	// 6. Record snapshots & fetch history
 	reqSnap := httptest.NewRequest(http.MethodPost, "/api/v1/kpis/snapshots", bytes.NewBufferString(`{"scope_type":"global"}`))

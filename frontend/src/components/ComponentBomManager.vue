@@ -6,18 +6,30 @@ import { iconTrash } from "@/assets/icons";
 import { HButton, HIconButton, HTable, HTag } from "@/components/ui";
 import { apiClient, type BOMEntryDTO } from "@/api/client";
 import { confirmDelete } from "@/composables/confirmDelete";
+import { errorText } from "@/composables/useAction";
+import { technologyApi, type ComponentTechnologyDTO, type TechEntryDTO, type TechProductDTO, type VulnerabilityDTO } from "@/api/technology";
+import ComponentRiskPanel from "@/components/technology/ComponentRiskPanel.vue";
+import LevelTag from "@/components/technology/LevelTag.vue";
+import ProductPicker from "@/components/technology/ProductPicker.vue";
 import { useAuthStore } from "@/stores/auth";
+import { formatDate } from "@/utils/format";
+import { supportText } from "@/utils/technology";
 
 const props = defineProps<{
   componentId: string;
 }>();
 
-const { t } = useI18n();
+const emit = defineEmits<{ changed: [] }>();
+
+const { t, locale } = useI18n();
 const authStore = useAuthStore();
 
-const PACKAGE_TYPES = ["framework", "library", "runtime", "os", "container"];
+const PACKAGE_TYPES = ["framework", "library", "application", "runtime", "os", "container"];
 
 const entries = ref<BOMEntryDTO[]>([]);
+const technology = ref<ComponentTechnologyDTO | null>(null);
+/** Entry waiting for a choice of its technology. */
+const assigning = ref<BOMEntryDTO | null>(null);
 const includeChildren = ref(true);
 const importMode = ref<"replace" | "merge">("replace");
 const query = ref("");
@@ -48,9 +60,61 @@ async function loadBOM() {
   try {
     const res = await apiClient.listBOMEntries(authStore.accessToken, props.componentId, includeChildren.value);
     entries.value = res.items;
+    technology.value = await technologyApi.component(authStore.accessToken, props.componentId);
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : t("bom.errors.load");
   }
+}
+
+const techByEntry = computed(() => new Map(technology.value?.entries.map((e) => [e.entry_id, e])));
+const hasVulnerabilityData = computed(() => technology.value?.entries.some((e) => e.vulnerabilities) ?? false);
+
+function techLabel(tech: TechEntryDTO | undefined): string {
+  if (!tech) return "—";
+  if (tech.product) return tech.cycle ? `${tech.product.name} ${tech.cycle.cycle}` : tech.product.name;
+  if (tech.ignored) return t("tech.notRelevant");
+  return t(tech.relevant ? "tech.level.unknown" : "tech.notCovered");
+}
+function vulnerabilityText(v: VulnerabilityDTO): string {
+  const id = v.aliases.find((alias) => alias.startsWith("CVE-")) ?? v.id;
+  return `${id} (${t(`tech.severity.${v.severity}`)}${v.fixed_in ? `, ${t("tech.fixedIn", { version: v.fixed_in })}` : ""})`;
+}
+
+/** The server recalculates shortly after a change of the entries. */
+async function reload() {
+  await loadBOM();
+  setTimeout(() => {
+    void loadBOM();
+    emit("changed");
+  }, 1500);
+}
+
+async function assign(product: TechProductDTO | null) {
+  const entry = assigning.value;
+  assigning.value = null;
+  if (!authStore.accessToken || !entry) return;
+  statusMessage.value = "";
+  errorMessage.value = "";
+  try {
+    await technologyApi.assign(authStore.accessToken, [
+      {
+        name: entry.name,
+        vendor: entry.vendor,
+        package_type: entry.package_type,
+        ...(product ? { product_id: product.id } : { reset: true }),
+      },
+    ]);
+    statusMessage.value = t("tech.assigned");
+    await loadBOM();
+    emit("changed");
+  } catch (err) {
+    errorMessage.value = errorText(err);
+  }
+}
+
+async function onRiskChanged() {
+  await loadBOM();
+  emit("changed");
 }
 
 async function handleAdd() {
@@ -73,7 +137,7 @@ async function handleAdd() {
     newPurl.value = "";
     showAddForm.value = false;
     statusMessage.value = t("bom.addedSuccess");
-    await loadBOM();
+    await reload();
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : t("bom.errors.add");
   }
@@ -86,7 +150,7 @@ async function handleDelete(entry: BOMEntryDTO) {
   errorMessage.value = "";
   try {
     await apiClient.deleteBOMEntry(authStore.accessToken, props.componentId, entry.id);
-    entries.value = entries.value.filter((e) => e.id !== entry.id);
+    await reload();
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : t("bom.errors.remove");
   }
@@ -102,7 +166,7 @@ async function handleFileUpload(event: Event) {
     const text = await file.text();
     const res = await apiClient.importBOM(authStore.accessToken, props.componentId, text, importMode.value);
     statusMessage.value = t("bom.importSuccess", { count: res.imported, format: res.format });
-    await loadBOM();
+    await reload();
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : t("bom.errors.import");
   } finally {
@@ -184,6 +248,8 @@ onMounted(loadBOM);
     <p v-if="statusMessage" class="pc-alert pc-alert--ok" role="status">{{ statusMessage }}</p>
     <p v-if="errorMessage" class="pc-alert pc-alert--err" role="alert">{{ errorMessage }}</p>
 
+    <ComponentRiskPanel v-if="technology" :component-id="componentId" :technology="technology" @changed="onRiskChanged" />
+
     <div v-if="filteredEntries.length === 0" class="pc-empty">
       <p class="pc-empty__title">{{ t("bom.emptyTitle") }}</p>
       <p class="pc-empty__text">{{ t("bom.empty") }}</p>
@@ -194,6 +260,9 @@ onMounted(loadBOM);
         <tr>
           <th>{{ t("bom.colName") }}</th>
           <th>{{ t("bom.colVersion") }}</th>
+          <th>{{ t("tech.product") }}</th>
+          <th>{{ t("tech.supportEnd") }}</th>
+          <th v-if="hasVulnerabilityData">{{ t("tech.vulnerabilities") }}</th>
           <th>{{ t("bom.colVendor") }}</th>
           <th>{{ t("bom.colType") }}</th>
           <th>{{ t("bom.colLicense") }}</th>
@@ -206,6 +275,35 @@ onMounted(loadBOM);
       <tr v-for="entry in filteredEntries" :key="entry.id">
         <td class="bom__name">{{ entry.name }}</td>
         <td class="pc-mono">{{ entry.version }}</td>
+        <td>
+          <component
+            :is="authStore.canEdit ? 'button' : 'span'"
+            :class="{ 'bom__assign pc-name-link': authStore.canEdit }"
+            :type="authStore.canEdit ? 'button' : undefined"
+            :title="authStore.canEdit ? t('tech.pickProduct') : undefined"
+            @click="authStore.canEdit && (assigning = entry)"
+          >
+            {{ techLabel(techByEntry.get(entry.id)) }}
+          </component>
+        </td>
+        <td class="bom__support">
+          <template v-if="techByEntry.get(entry.id)?.relevant">
+            <LevelTag :level="techByEntry.get(entry.id)!.level" />
+            <span v-if="techByEntry.get(entry.id)?.cycle" class="bom__date">{{ supportText(techByEntry.get(entry.id)?.cycle?.security_support) }}</span>
+          </template>
+          <template v-else>—</template>
+        </td>
+        <td v-if="hasVulnerabilityData">
+          <template v-if="techByEntry.get(entry.id)?.vulnerabilities">
+            <ul v-if="techByEntry.get(entry.id)!.vulnerabilities!.findings.length > 0" class="bom__findings">
+              <li v-for="v in techByEntry.get(entry.id)!.vulnerabilities!.findings" :key="v.id" :title="v.summary">{{ vulnerabilityText(v) }}</li>
+            </ul>
+            <span v-else class="pc-muted">
+              {{ t("tech.vulnerabilitiesNone", { date: formatDate(techByEntry.get(entry.id)!.vulnerabilities!.checked_at, locale) }) }}
+            </span>
+          </template>
+          <span v-else class="pc-muted">{{ t("tech.vulnerabilitiesNotChecked") }}</span>
+        </td>
         <td>{{ entry.vendor || "—" }}</td>
         <td><HTag :label="entry.package_type" color="neutral" /></td>
         <td>{{ entry.license || "—" }}</td>
@@ -231,11 +329,40 @@ onMounted(loadBOM);
         </td>
       </tr>
     </HTable>
+    <ProductPicker v-if="assigning" :query="assigning.name" @close="assigning = null" @select="assign">
+      <HButton :label="t('tech.resetAssignment')" variant="ghost" @click="assign(null)" />
+    </ProductPicker>
   </div>
 </template>
 
 <style scoped lang="scss">
-.bom__name {
-  font-weight: 500;
+.bom {
+  &__name {
+    font-weight: 500;
+  }
+
+  &__assign {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  &__support {
+    white-space: nowrap;
+  }
+
+  &__date {
+    margin-left: 0.4rem;
+  }
+
+  &__findings {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8rem;
+  }
 }
 </style>
