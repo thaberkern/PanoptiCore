@@ -66,11 +66,11 @@ On other platforms, run `panopticore-api -reset-admin <email>` with the same `DA
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `KPI_SNAPSHOT_INTERVAL` | `24h` | Background interval for KPI trend snapshots. |
-| `QUALITY_SEAL_CHECK_INTERVAL` | `1h` | Background interval for expiring Quality Seals, creating and closing tasks, and preparing the daily email summary (from 6:00 in the time zone of the server). |
+| `QUALITY_SEAL_CHECK_INTERVAL` | `1h` | Background interval for expiring Quality Seals, creating and closing tasks, and preparing the daily email summary (from 6:00 UTC). |
 | `SMTP_HOST` / `SMTP_PORT` | `""` / `587` | SMTP server for emails. When `SMTP_HOST` is empty, no emails are created and tasks appear in the UI only. |
 | `SMTP_USER` / `SMTP_PASSWORD` | `""` | SMTP authentication credentials. |
-| `SMTP_FROM` | — | Sender address of the emails. |
-| `SMTP_TLS` | `true` | Enforce STARTTLS / TLS. |
+| `SMTP_FROM` | `noreply@panopticore.local` | Sender of the emails, also with a name: `PanoptiCore <noreply@example.com>`. |
+| `SMTP_TLS` | `true` | Require encryption: TLS on port 465, otherwise STARTTLS. If the server offers neither, nothing is sent. With `false`, STARTTLS is used only if the server offers it. |
 
 Emails are stored in the database before sending, so a restart loses none, and several instances send each email only once. Failed emails are repeated and shown under [Admin → Data → Email delivery](/admin-guide/#_8-undelivered-emails).
 

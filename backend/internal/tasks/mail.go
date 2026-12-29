@@ -43,7 +43,9 @@ func NewService(repo store.Repository, logger *slog.Logger, mailer mail.Mailer, 
 	}
 	return &Service{
 		repo: repo, logger: logger, mailer: mailer, baseURL: baseURL, sealInterval: sealInterval,
-		wake: make(chan struct{}, 1), now: func() time.Time { return time.Now().UTC() },
+		wake: make(chan struct{}, 1),
+		// PostgreSQL rounds to microseconds. A time rounded up would make a new email due only at the next run.
+		now: func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) },
 	}
 }
 

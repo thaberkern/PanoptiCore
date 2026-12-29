@@ -177,12 +177,12 @@ const shown = (text: string, questionId: string) => {
           <HTable :is-empty="results.proposals.length === 0">
             <template #head>
               <tr>
-                <th><input v-model="allSelected" type="checkbox" :aria-label="t('surveys.allStatus')" /></th>
+                <th><input v-model="allSelected" type="checkbox" :aria-label="t('surveys.selectAll')" /></th>
                 <th>{{ t("tasks.factSheet") }}</th>
                 <th>{{ t("surveys.question") }}</th>
                 <th>{{ t("surveys.currentValue") }}</th>
                 <th>{{ t("surveys.proposal") }}</th>
-                <th>{{ t("surveys.byPerson") }}</th>
+                <th>{{ t("surveys.person") }}</th>
               </tr>
             </template>
             <tr v-for="p in results.proposals" :key="keyOf(p)">

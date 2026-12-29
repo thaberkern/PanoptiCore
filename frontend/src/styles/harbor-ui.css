@@ -521,6 +521,11 @@
   font-size: 0.85rem;
   line-height: 1.5;
 }
+/* A text that is the whole empty state fills its container. */
+.pc-empty.pc-empty__text {
+  max-width: none;
+  margin: 0;
+}
 .pc-empty__icon {
   width: 40px;
   height: 40px;

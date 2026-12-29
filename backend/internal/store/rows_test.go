@@ -56,6 +56,17 @@ func RunRowContractSuite(t *testing.T, repo store.Repository) {
 		assert.Equal(t, 1, n)
 	})
 
+	t.Run("nil lists are stored as empty", func(t *testing.T) {
+		p := domain.TechProduct{ID: id + "-nil", Name: "No aliases", Source: domain.TechSourceCustom}
+		require.NoError(t, store.PutRows(ctx, repo, p))
+		assert.Nil(t, p.Aliases, "the argument stays unchanged")
+		got, err := store.FirstRow[domain.TechProduct](ctx, repo, store.Where{"id": p.ID})
+		require.NoError(t, err)
+		assert.Equal(t, []string{}, got.Aliases)
+		_, err = store.RemoveRows[domain.TechProduct](ctx, repo, store.Where{"id": p.ID})
+		require.NoError(t, err)
+	})
+
 	t.Run("a failed transaction leaves nothing behind", func(t *testing.T) {
 		failure := errors.New("stop")
 		var created domain.ComponentID

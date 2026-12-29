@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 
@@ -80,11 +81,33 @@ func PutRows[T Row](ctx context.Context, repo RowStore, rows ...T) error {
 		return nil
 	}
 	table, key := rows[0].Table()
-	raw, err := json.Marshal(rows)
+	raw, err := json.Marshal(withoutNil(rows))
 	if err != nil {
 		return fmt.Errorf("encoding rows of %s: %w", table, err)
 	}
 	return repo.PutRows(ctx, table, key, columnsOf(reflect.TypeFor[T]()), raw)
+}
+
+// withoutNil returns copies whose nil lists and maps are empty, as their columns are NOT NULL.
+func withoutNil[T Row](rows []T) []T {
+	out := slices.Clone(rows)
+	for i := range out {
+		row := reflect.ValueOf(&out[i]).Elem()
+		for j := range row.NumField() {
+			field := row.Field(j)
+			switch field.Kind() {
+			case reflect.Slice:
+				if field.IsNil() {
+					field.Set(reflect.MakeSlice(field.Type(), 0, 0))
+				}
+			case reflect.Map:
+				if field.IsNil() {
+					field.Set(reflect.MakeMap(field.Type()))
+				}
+			}
+		}
+	}
+	return out
 }
 
 // RemoveRows deletes all rows matching where and returns their number.

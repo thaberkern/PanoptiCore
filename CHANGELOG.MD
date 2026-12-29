@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-29
+
+### Fixed
+- **Technology risk with PostgreSQL:** The calculation failed as soon as one asset had no known product, so no risks were shown. Empty lists are now stored correctly.
+- **Emails:** `SMTP_TLS=true` now really requires encryption. Before, emails were sent unencrypted if the server did not offer STARTTLS. Mail servers without TLS need `SMTP_TLS=false`.
+- **Emails:** `SMTP_FROM` accepts a sender name, a server that does not answer blocks delivery for at most 30 seconds per email, and emails have a `Message-ID`.
+- **Emails:** *Send again* and new emails no longer wait for the next run in some cases with PostgreSQL.
+- Survey proposals: correct column title *Person*, and empty tables fill the full width.
+
 ## [0.21.0] - 2026-12-24
 
 ### Added
